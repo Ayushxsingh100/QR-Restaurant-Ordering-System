@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+export * from './phase1.ts';
+export { phase1Fixtures } from './phase1-fixtures.ts';
+
 export const scopeSchema = z.strictObject({
   restaurantId: z.uuid(),
   branchId: z.uuid(),
