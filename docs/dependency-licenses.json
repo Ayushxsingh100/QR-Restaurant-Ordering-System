@@ -1,5 +1,10 @@
 [
   {
+    "name": "@axe-core/playwright",
+    "version": "4.11.1",
+    "license": "MPL-2.0"
+  },
+  {
     "name": "@cacheable/memory",
     "version": "2.2.2",
     "license": "MIT"
@@ -375,6 +380,11 @@
     "license": "MIT"
   },
   {
+    "name": "axe-core",
+    "version": "4.11.4",
+    "license": "MPL-2.0"
+  },
+  {
     "name": "balanced-match",
     "version": "4.0.4",
     "license": "MIT"
@@ -718,6 +728,11 @@
     "name": "locate-path",
     "version": "6.0.0",
     "license": "MIT"
+  },
+  {
+    "name": "lucide-react",
+    "version": "0.468.0",
+    "license": "ISC"
   },
   {
     "name": "magic-string",

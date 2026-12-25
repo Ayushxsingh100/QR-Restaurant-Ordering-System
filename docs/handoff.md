@@ -6,4 +6,6 @@ Use [theme publishing contracts](theme-development/README.md) for the manifest a
 
 Integration touchpoints are the registry, manifest validation and minimal surface entry points. Request SDK extensions for typed menu, cart, kitchen and staff view models before implementing those interactions. Preserve the test fixture's headings or coordinate intentional changes to browser assertions. Keep tokens within the structured schema and use compiled assets with documented commercial-use rights.
 
-Current handoff artifacts are starter renderers and contracts. The four routes show a heading and fallback renderer. Antigravity's visual system and product UI begin after the phase scope is approved.
+At the backend handoff, the four routes showed a heading and fallback renderer. The frontend work extends those routes through the existing presentation boundary.
+
+The Phase 0 frontend branch integrates the approved presentation through the existing SDK. Its visual fixtures, ownership boundaries and missing application contracts are documented in the [frontend integration handoff](theme-development/frontend-integration.md).

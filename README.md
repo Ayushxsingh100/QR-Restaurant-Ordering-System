@@ -4,7 +4,7 @@ DineFlow QR is a multi-tenant restaurant ordering and operations platform. The G
 
 ## Local setup
 
-Use Node.js 24 LTS and pnpm 11.25.0. The four browser apps are minimal, independently built shells. The cloud API exposes process liveness and OpenAPI.
+Use Node.js 24 LTS and pnpm 11.25.0. The four browser apps are independently built surfaces with labelled Phase 0 design previews. The cloud API exposes process liveness and OpenAPI.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -32,5 +32,6 @@ Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.
 - [Disaster recovery](docs/disaster-recovery/README.md)
 - [Acceptance and project status](docs/acceptance/README.md)
 - [Phase 0 completion report](docs/acceptance/phase-0-report.md)
+- [Phase 0 frontend acceptance and screenshots](docs/acceptance/frontend-phase-0-report.md)
 - [Antigravity handoff](docs/handoff.md)
 - [Dependency licenses](docs/dependency-licenses.md)

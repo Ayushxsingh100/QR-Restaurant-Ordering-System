@@ -5,6 +5,14 @@ import type {
   Surface,
   ThemeViewProps,
 } from '@dineflow/theme-engine';
+import type { CustomerConcept } from './frontend/concepts.ts';
+import {
+  compiledCustomerThemes,
+  CustomerFoundation,
+} from './frontend/customer.tsx';
+import { OperationsFoundation } from './frontend/operations.tsx';
+import './frontend/base.css';
+import './frontend/customer.css';
 
 const fallback: CompiledTheme = {
   manifest: {
@@ -59,11 +67,48 @@ const defaultConfig = {
   density: 'comfortable',
 } as const;
 
+const operations: CompiledTheme = {
+  manifest: {
+    id: 'operations-foundation',
+    version: '1',
+    sdkVersion: 1,
+    visibility: 'shared',
+  },
+  View: OperationsFoundation,
+};
+
 export const themeRegistry = createThemeRegistry(
-  [standard],
+  [standard, operations, ...compiledCustomerThemes],
   fallback,
   defaultConfig,
 );
+
+// Registry inputs for this visual preview only. Real publication and scope
+// will come from the application layer once its read contracts are available.
+const previewPublications = Object.fromEntries(
+  [operations, ...compiledCustomerThemes].map(({ manifest }) => [
+    `${manifest.id}@${manifest.version}`,
+    { status: 'published' as const },
+  ]),
+);
+
+function renderPreview(
+  surface: Surface,
+  heading: string,
+  themeId: string,
+  configOverride: ThemeViewProps['config'],
+) {
+  const { theme, config } = themeRegistry.resolve({
+    restaurantId: 'design-preview',
+    restaurantAssignment: {
+      themeId,
+      version: '1',
+      config: configOverride,
+    },
+    publications: previewPublications,
+  });
+  return createElement(theme.View, { surface, heading, config });
+}
 
 export function FoundationSurface({
   surface,
@@ -72,9 +117,12 @@ export function FoundationSurface({
   surface: Surface;
   heading: string;
 }) {
-  const { theme, config } = themeRegistry.resolve({
-    restaurantId: '',
-    publications: {},
-  });
-  return createElement(theme.View, { surface, heading, config });
+  if (surface === 'customer') {
+    return createElement(CustomerFoundation, {
+      heading,
+      render: (concept: CustomerConcept) =>
+        renderPreview(surface, heading, concept.id, concept.config),
+    });
+  }
+  return renderPreview(surface, heading, operations.manifest.id, defaultConfig);
 }

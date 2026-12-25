@@ -18,6 +18,7 @@
     "licenses:inventory": "pnpm licenses list --json | node scripts/licenses.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.11.1",
     "@dineflow/authorization": "workspace:*",
     "@dineflow/billing-adapters": "workspace:*",
     "@dineflow/contracts": "workspace:*",
