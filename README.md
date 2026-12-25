@@ -1,0 +1,36 @@
+# DineFlow QR
+
+DineFlow QR is a multi-tenant restaurant ordering and operations platform. The GitHub repository is named QR Restaurant Ordering System. This branch establishes Phase 0 engineering foundations.
+
+## Local setup
+
+Use Node.js 24 LTS and pnpm 11.25.0. The four browser apps are minimal, independently built shells. The cloud API exposes process liveness and OpenAPI.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm format:check
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.0.1:3000/health/live` or `/openapi.json`. The listener defaults to loopback. Copy `.env.example` to `.env` only to override local settings. Run an individual browser app with `pnpm --filter @dineflow/customer-web dev`.
+
+## Engineering references
+
+- [Product requirements and roadmap](docs/product-requirements/README.md)
+- [Architecture and state machines](docs/architecture/README.md)
+- [Data ownership](docs/data-ownership/README.md)
+- [Database design](docs/architecture/database.md)
+- [SmartDukaan boundary](docs/smartdukaan-connect/README.md)
+- [Theme SDK and publishing](docs/theme-development/README.md)
+- [Security model](docs/security/README.md)
+- [Zero-cost deployment](docs/deployment/README.md)
+- [Disaster recovery](docs/disaster-recovery/README.md)
+- [Acceptance and project status](docs/acceptance/README.md)
+- [Phase 0 completion report](docs/acceptance/phase-0-report.md)
+- [Antigravity handoff](docs/handoff.md)
+- [Dependency licenses](docs/dependency-licenses.md)

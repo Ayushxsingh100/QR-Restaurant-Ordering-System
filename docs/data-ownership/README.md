@@ -1,0 +1,14 @@
+# Data ownership
+
+| Area                                                                       | Standalone authority           | Connected authority and DineFlow responsibility                                                                           |
+| -------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Catalogue identity, price and priced modifiers                             | DineFlow operational catalogue | SmartDukaan authority. DineFlow consumes an allowlisted read model, checks freshness and rejects unknown or stale prices. |
+| Menu labels, layout, publication and availability presentation             | DineFlow                       | DineFlow presentation references permitted external items. SmartDukaan remains authority for external stock availability. |
+| Physical table master                                                      | DineFlow                       | SmartDukaan authority. DineFlow tracks an operational table identity linked to its verified external mapping.             |
+| QR, guest sessions, cart and operational orders                            | DineFlow                       | DineFlow in both modes. Submitted orders record server-priced operational snapshots and independent status.               |
+| Financial table accounts, stock-coupled tickets and ingredient movements   | External system when used      | SmartDukaan authority. DineFlow tracks operational kitchen queue metadata and external delivery outcomes separately.      |
+| Invoices, payments, ledgers and financial records                          | External                       | SmartDukaan authority. DineFlow may persist reference IDs and provider-reported status only.                              |
+| Kitchen prep metadata, waiter requests, feedback and operational analytics | DineFlow                       | DineFlow in both modes, scoped to operational events.                                                                     |
+| Staff scope, theme publication, DineFlow feature entitlements              | DineFlow                       | DineFlow in both modes. A future entitlement integration may report data under a separate verified contract.              |
+
+Operating mode is a restaurant-level authority selector. The first supported changeover must freeze order admission, drain or reconcile pending operations, verify table and catalogue mapping, and record a founder-authorized audit trail. The migration intentionally blocks changing the mode while referenced rows retain the old mode. An explicit migration between authoritative models is future work. The standard runtime role must lack permission to change mode directly.
