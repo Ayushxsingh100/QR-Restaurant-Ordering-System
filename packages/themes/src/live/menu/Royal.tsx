@@ -4,11 +4,13 @@ export default function Royal({ blocks }: { blocks: ThemeBlocks }) {
     <>
       {blocks.hero}
       <div className="royal-course">
-        {blocks.categories}
-        <details className="royal-menu-search">
-          <summary>Search and dietary filters</summary>
-          {blocks.filters}
-        </details>
+        <div className="royal-course-index">
+          {blocks.categories}
+          <details className="royal-menu-search">
+            <summary>Search and dietary filters</summary>
+            {blocks.filters}
+          </details>
+        </div>
         {blocks.menu}
       </div>
     </>

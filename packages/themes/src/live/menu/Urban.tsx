@@ -1,15 +1,14 @@
 import type { ThemeBlocks } from './layout.ts';
+
 export default function Urban({ blocks }: { blocks: ThemeBlocks }) {
   return (
-    <>
+    <div className="urban-catalogue">
       {blocks.hero}
-      <div className="guest-rail">
-        <aside>{blocks.categories}</aside>
-        <div>
-          {blocks.filters}
-          {blocks.menu}
-        </div>
+      <div className="urban-catalogue-index">
+        {blocks.filters}
+        {blocks.categories}
       </div>
-    </>
+      {blocks.menu}
+    </div>
   );
 }

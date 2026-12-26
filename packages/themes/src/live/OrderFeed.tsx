@@ -127,7 +127,7 @@ function Card({
       <header>
         <div>
           <h3>{order.tableLabel}</h3>
-          <strong>{order.reference}</strong>
+          <span className="ticket-reference">{order.reference}</span>
         </div>
         <div>
           <strong>{states[order.status]}</strong>
@@ -453,7 +453,14 @@ export default function OrderFeed({
           <button>Apply order filters</button>
         </form>
       </details>
-      <p role="status" className="live-kitchen-status">
+      <p
+        role="status"
+        className={
+          request.error || notice || !kitchen
+            ? 'live-kitchen-status'
+            : 'sr-only'
+        }
+      >
         {request.pending
           ? 'Loading orders…'
           : request.error
@@ -479,7 +486,10 @@ export default function OrderFeed({
               {orders.length ? (
                 orders.map(ticket)
               ) : (
-                <p className="live-muted">No tickets</p>
+                <div className="queue-empty">
+                  <span aria-hidden="true">—</span>
+                  <p>No tickets</p>
+                </div>
               )}
             </section>
           ))}

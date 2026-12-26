@@ -649,20 +649,53 @@ function Directory({
         {request.data && !request.data.items.length && (
           <p>No restaurants match this view.</p>
         )}
-        <ul className="live-list">
-          {request.data?.items.map((row) => (
-            <li key={row.id}>
-              <strong>{row.name}</strong>
-              <span>
-                {row.archived ? 'Archived' : row.status} · {row.branches}{' '}
-                branches
-              </span>
-              <button type="button" onClick={() => setTenant(row)}>
-                Manage {row.name}
-              </button>
-            </li>
-          ))}
-        </ul>
+        {Boolean(request.data?.items.length) && (
+          <div
+            className="product-table-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Restaurant directory results"
+          >
+            <table className="product-table">
+              <thead>
+                <tr>
+                  <th scope="col">Restaurant</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Locations</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {request.data?.items.map((row) => (
+                  <tr key={row.id}>
+                    <th scope="row">
+                      <span className="table-name">
+                        <i aria-hidden="true">{row.name.slice(0, 1)}</i>
+                        {row.name}
+                      </span>
+                    </th>
+                    <td>
+                      <span
+                        className="table-status"
+                        data-status={row.archived ? 'archived' : row.status}
+                      >
+                        {row.archived ? 'Archived' : row.status}
+                      </span>
+                    </td>
+                    <td>{row.branches}</td>
+                    <td>
+                      <button type="button" onClick={() => setTenant(row)}>
+                        Manage<span className="sr-only"> {row.name}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
         <div className="live-actions">
           {cursor && (
             <button onClick={() => setCursor(undefined)}>
@@ -811,7 +844,19 @@ export default function FounderBusiness({
         </nav>
         <ReadStatus {...request} />
         {page === 'Dashboard' && request.data && (
-          <Panel title="Platform dashboard" intro={request.data.release}>
+          <section
+            className="product-overview"
+            aria-labelledby="founder-overview"
+          >
+            <header className="product-page-title">
+              <div>
+                <h2 id="founder-overview">Platform dashboard</h2>
+                <p>Restaurant portfolio</p>
+              </div>
+              <button type="button" className="live-primary" onClick={onboard}>
+                Onboard restaurant
+              </button>
+            </header>
             <dl className="live-operation-summary">
               <div>
                 <dt>Restaurants</dt>
@@ -826,65 +871,85 @@ export default function FounderBusiness({
                 <dd>{request.data.archived}</dd>
               </div>
               <div>
-                <dt>Branches</dt>
+                <dt>Locations</dt>
                 <dd>{request.data.branches}</dd>
               </div>
-              <div>
-                <dt>Database</dt>
-                <dd>Reachable</dd>
-              </div>
-              <div>
-                <dt>API process uptime</dt>
-                <dd>{Math.floor(request.data.uptimeSeconds / 60)} min</dd>
-              </div>
-              <div>
-                <dt>Database storage</dt>
-                <dd>
-                  {request.data.databaseBytes == null
-                    ? 'Unavailable'
-                    : Math.round(request.data.databaseBytes / 1048576) + ' MiB'}
-                </dd>
-              </div>
-              <div>
-                <dt>Database budget in use</dt>
-                <dd>
-                  {request.data.databasePercent == null
-                    ? 'Budget unavailable'
-                    : request.data.databasePercent + '%'}
-                </dd>
-              </div>
-              <div>
-                <dt>Media filesystem in use</dt>
-                <dd>
-                  {request.data.storagePercent == null
-                    ? 'Unavailable'
-                    : request.data.storagePercent + '%'}
-                </dd>
-              </div>
-              <div>
-                <dt>Encrypted backup</dt>
-                <dd>
-                  {request.data.backup?.state ?? 'Unavailable'}{' '}
-                  {request.data.backup?.observedAt &&
-                    new Date(request.data.backup.observedAt).toLocaleString()}
-                </dd>
-              </div>
             </dl>
-            {request.data.capacityWarning && (
-              <p role="status">
-                Capacity reached the {request.data.capacityWarning}% warning
-                threshold.
-              </p>
-            )}
-            {request.data.backup && request.data.backup.state !== 'ok' && (
-              <p role="alert">
-                Review the latest encrypted backup result before an update.
-              </p>
-            )}
-            <button className="live-primary" onClick={onboard}>
-              Onboard restaurant
-            </button>
-          </Panel>
+            <div className="founder-summary">
+              <section className="founder-directory-link">
+                <h3>Restaurant directory</h3>
+                <p>
+                  Find restaurants, view their locations, and manage access.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPage('Tenant directory')}
+                >
+                  Open directory <span aria-hidden="true">↗</span>
+                </button>
+              </section>
+              <details className="founder-health">
+                <summary>System health</summary>
+                <p>{request.data.release}</p>
+                <dl className="live-facts">
+                  <div>
+                    <dt>Database</dt>
+                    <dd>Reachable</dd>
+                  </div>
+                  <div>
+                    <dt>API process uptime</dt>
+                    <dd>{Math.floor(request.data.uptimeSeconds / 60)} min</dd>
+                  </div>
+                  <div>
+                    <dt>Database storage</dt>
+                    <dd>
+                      {request.data.databaseBytes == null
+                        ? 'Unavailable'
+                        : Math.round(request.data.databaseBytes / 1048576) +
+                          ' MiB'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Database budget in use</dt>
+                    <dd>
+                      {request.data.databasePercent == null
+                        ? 'Budget unavailable'
+                        : request.data.databasePercent + '%'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Media filesystem in use</dt>
+                    <dd>
+                      {request.data.storagePercent == null
+                        ? 'Unavailable'
+                        : request.data.storagePercent + '%'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Encrypted backup</dt>
+                    <dd>
+                      {request.data.backup?.state ?? 'Unavailable'}{' '}
+                      {request.data.backup?.observedAt &&
+                        new Date(
+                          request.data.backup.observedAt,
+                        ).toLocaleString()}
+                    </dd>
+                  </div>
+                </dl>
+                {request.data.capacityWarning && (
+                  <p role="status">
+                    Capacity reached the {request.data.capacityWarning}% warning
+                    threshold.
+                  </p>
+                )}
+                {request.data.backup && request.data.backup.state !== 'ok' && (
+                  <p role="alert">
+                    Review the latest encrypted backup result before an update.
+                  </p>
+                )}
+              </details>
+            </div>
+          </section>
         )}
         {page === 'Tenant directory' && platform && (
           <Directory

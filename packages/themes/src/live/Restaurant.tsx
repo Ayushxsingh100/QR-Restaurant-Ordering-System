@@ -47,6 +47,73 @@ type Page =
   | 'business'
   | 'automation';
 
+export function initialWorkspace() {
+  const params = new URLSearchParams(window.location.search);
+  const restaurantId = id.safeParse(params.get('restaurant'));
+  const branchId = id.safeParse(params.get('location'));
+  return restaurantId.success && branchId.success
+    ? { restaurantId: restaurantId.data, branchId: branchId.data }
+    : undefined;
+}
+
+function LocationSwitch({
+  token,
+  scope,
+  change,
+  owner,
+}: {
+  token: string;
+  scope: Scope;
+  change: (next: Scope) => void;
+  owner: boolean;
+}) {
+  const request = useRead(
+    (signal) =>
+      owner
+        ? api('listBranches', {
+            token,
+            params: scope,
+            branchId: scope.branchId,
+            query: { limit: 50 },
+            signal,
+          })
+        : Promise.resolve(undefined),
+    scope.restaurantId + ':' + scope.branchId + ':' + owner,
+  );
+  return (
+    <details className="workspace-switch">
+      <summary>Switch location</summary>
+      {owner && <ReadStatus {...request} />}
+      {request.data && (
+        <Select
+          label="Location"
+          value={scope.branchId}
+          onChange={(e) =>
+            change({ ...scope, branchId: e.currentTarget.value })
+          }
+        >
+          {!request.data.items.some(
+            (location) => location.id === scope.branchId,
+          ) && <option value={scope.branchId}>Current location</option>}
+          {request.data.items.map((location) => (
+            <option
+              key={location.id}
+              value={location.id}
+              disabled={!location.active}
+            >
+              {location.name}
+            </option>
+          ))}
+        </Select>
+      )}
+      <details className="location-manual">
+        <summary>Use a workspace reference</summary>
+        <ContextPicker onSelect={change} initial={scope} />
+      </details>
+    </details>
+  );
+}
+
 export function ContextPicker({
   onSelect,
   initial,
@@ -342,57 +409,84 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
       <ReadStatus {...request} />
       {request.data && (
         <>
-          <ul className="live-list">
-            {request.data.items.map((member) => (
-              <li key={member.staffId}>
-                <strong>{member.name}</strong>
-                <span>
-                  {member.role} · {member.active ? 'Active' : 'Inactive'}
-                </span>
-                {member.role !== 'owner' && (
-                  <form
-                    className="live-actions"
-                    onSubmit={(e) => {
-                      const values = form(e);
-                      void task.run(async () => {
-                        await api('updateStaff', {
-                          token,
-                          params: { ...scope, staffId: member.staffId },
-                          body: {
-                            role: value(
-                              values,
-                              'role',
-                            ) as (typeof roles)[number],
-                            active: values.has('active'),
-                          },
-                        });
-                        request.reload();
-                      }, 'Staff access saved.');
-                    }}
-                  >
-                    <Select
-                      label={'Role for ' + member.name}
-                      name="role"
-                      defaultValue={member.role}
-                    >
-                      {roles.map((role) => (
-                        <option key={role}>{role}</option>
-                      ))}
-                    </Select>
-                    <label className="live-check">
-                      <input
-                        name="active"
-                        type="checkbox"
-                        defaultChecked={member.active}
-                      />
-                      Active
-                    </label>
-                    <button disabled={task.busy}>Save access</button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div
+            className="product-table-scroll"
+            tabIndex={0}
+            role="region"
+            aria-label="Staff directory"
+          >
+            <table className="product-table staff-table">
+              <thead>
+                <tr>
+                  <th scope="col">Team member</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Access</th>
+                </tr>
+              </thead>
+              <tbody>
+                {request.data.items.map((member) => (
+                  <tr key={member.staffId}>
+                    <th scope="row">{member.name}</th>
+                    <td className="staff-role">{member.role}</td>
+                    <td>
+                      <span
+                        className="table-status"
+                        data-status={member.active ? 'active' : 'inactive'}
+                      >
+                        {member.active ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td>
+                      {member.role !== 'owner' ? (
+                        <form
+                          className="live-actions"
+                          onSubmit={(e) => {
+                            const values = form(e);
+                            void task.run(async () => {
+                              await api('updateStaff', {
+                                token,
+                                params: { ...scope, staffId: member.staffId },
+                                body: {
+                                  role: value(
+                                    values,
+                                    'role',
+                                  ) as (typeof roles)[number],
+                                  active: values.has('active'),
+                                },
+                              });
+                              request.reload();
+                            }, 'Staff access saved.');
+                          }}
+                        >
+                          <Select
+                            label={'Role for ' + member.name}
+                            name="role"
+                            defaultValue={member.role}
+                          >
+                            {roles.map((role) => (
+                              <option key={role}>{role}</option>
+                            ))}
+                          </Select>
+                          <label className="live-check">
+                            <input
+                              name="active"
+                              type="checkbox"
+                              defaultChecked={member.active}
+                            />
+                            Active
+                          </label>
+                          <button disabled={task.busy}>Save access</button>
+                        </form>
+                      ) : (
+                        'Owner'
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {request.data.items.length === 0 && (
             <p>No staff memberships on this page.</p>
           )}
@@ -544,6 +638,15 @@ function BranchWorkspace({
     <BusinessStyle appearance={appearance.data?.appearance}>
       <Workbench
         label="Restaurant workspace"
+        context={profile.data?.branding.displayName}
+        actions={
+          automation &&
+          active && (
+            <Suspense fallback={null}>
+              <Notifications token={token} scope={scope} />
+            </Suspense>
+          )
+        }
         active={active}
         select={setPage}
         groups={[
@@ -567,10 +670,12 @@ function BranchWorkspace({
           },
         ]}
         tools={
-          <details className="workspace-switch">
-            <summary>Change workspace</summary>
-            <ContextPicker onSelect={change} initial={scope} />
-          </details>
+          <LocationSwitch
+            token={token}
+            scope={scope}
+            change={change}
+            owner={Boolean(profile.data)}
+          />
         }
       >
         <div
@@ -578,12 +683,6 @@ function BranchWorkspace({
             'business-stack' + (serviceOnly ? ' waiter-workspace' : '')
           }
         >
-          {profile.data && (
-            <header className="workspace-context">
-              <span>Restaurant</span>
-              <strong>{profile.data.branding.displayName}</strong>
-            </header>
-          )}
           {pending && !active && <Loading label="Checking workspace access" />}
           {!pending && !active && (
             <Panel
@@ -592,17 +691,14 @@ function BranchWorkspace({
               }
               intro={
                 denied
-                  ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
-                  : 'Check the selected IDs and your connection.'
+                  ? 'Your account has no supported permissions here. Choose another location or ask your restaurant owner.'
+                  : 'Check your connection and try opening this location again.'
               }
             >
               <button onClick={retry}>Retry</button>
             </Panel>
           )}
           <Suspense fallback={<Loading />}>
-            {automation && active && (
-              <Notifications token={token} scope={scope} />
-            )}
             {active === 'automation' && (
               <AutomationWorkspace
                 token={token}
@@ -634,6 +730,7 @@ function BranchWorkspace({
                 scope={scope}
                 initial={menu.data}
                 mode={profile.data?.mode}
+                currency={profile.data?.currency}
                 ordering={ordering}
                 business={business}
               />
@@ -666,7 +763,7 @@ function Owner({
   business: boolean;
   automation: boolean;
 }) {
-  const [scope, select] = useState<Scope>();
+  const [scope, select] = useState<Scope | undefined>(initialWorkspace);
   return scope ? (
     <BranchWorkspace
       key={scope.restaurantId + scope.branchId}
@@ -679,8 +776,8 @@ function Owner({
     />
   ) : (
     <Panel
-      title="Open a branch"
-      intro="Enter the restaurant and branch IDs supplied by your administrator. DineFlow verifies your access before showing management tools."
+      title="Open your location"
+      intro="Open the workspace link from your restaurant, or enter the references provided by your manager."
     >
       <ContextPicker onSelect={select} />
     </Panel>

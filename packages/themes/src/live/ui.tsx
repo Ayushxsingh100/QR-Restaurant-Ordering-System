@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type {
   FormEvent,
   InputHTMLAttributes,
@@ -6,6 +6,25 @@ import type {
   SelectHTMLAttributes,
 } from 'react';
 import { ApiError } from './api.ts';
+import {
+  ArrowDownUp,
+  BookOpen,
+  Building2,
+  ChartNoAxesCombined,
+  CirclePlus,
+  ClipboardList,
+  LayoutDashboard,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Palette,
+  Search,
+  Settings2,
+  UsersRound,
+  Utensils,
+  Workflow,
+  X,
+} from 'lucide-react';
 import { Mark } from '../frontend/primitives.tsx';
 
 export const headings = {
@@ -16,6 +35,23 @@ export const headings = {
 };
 export type AppSurface = keyof typeof headings;
 
+const navigationIcons = {
+  business: ChartNoAxesCombined,
+  operations: ClipboardList,
+  tables: Utensils,
+  menu: BookOpen,
+  staff: UsersRound,
+  branches: Building2,
+  profile: Settings2,
+  automation: Workflow,
+  directory: Building2,
+  onboard: CirclePlus,
+  policy: Settings2,
+  themes: Palette,
+  visual: LayoutDashboard,
+  health: Workflow,
+};
+
 export function Workbench<T extends string>({
   label,
   groups,
@@ -23,6 +59,8 @@ export function Workbench<T extends string>({
   select,
   tools,
   children,
+  context,
+  actions,
 }: {
   label: string;
   groups: { label: string; entries: { id: T; label: string }[] }[];
@@ -30,30 +68,170 @@ export function Workbench<T extends string>({
   select: (id: T) => void;
   tools?: ReactNode;
   children: ReactNode;
+  context?: string | undefined;
+  actions?: ReactNode;
 }) {
+  const [compact, setCompact] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const [query, setQuery] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const entries = groups.flatMap((group) => group.entries);
+  const current = entries.find(({ id }) => id === active);
+  const matches = entries.filter((entry) =>
+    entry.label.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  function navigate(id: T) {
+    select(id);
+    setMobile(false);
+    dialog.current?.close();
+  }
+  function openSearch() {
+    setQuery('');
+    dialog.current?.showModal();
+  }
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        openSearch();
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
   return (
-    <div className="workbench">
-      <nav className="workbench-nav" aria-label={label}>
+    <div className="workbench" data-compact={compact} data-menu-open={mobile}>
+      <button
+        type="button"
+        className="workbench-scrim"
+        onClick={() => setMobile(false)}
+        aria-label="Close navigation"
+      />
+      <nav
+        className="workbench-nav"
+        id="management-navigation"
+        aria-label={label}
+      >
+        <div className="workbench-identity">
+          <span className="workbench-avatar" aria-hidden="true">
+            {(context || label).slice(0, 1)}
+          </span>
+          <div>
+            <strong>
+              {context ||
+                (label.startsWith('Founder') ? 'DineFlow' : 'Restaurant')}
+            </strong>
+            <small>{label}</small>
+          </div>
+        </div>
+        <button
+          className="workbench-find"
+          type="button"
+          title="Find a page"
+          onClick={openSearch}
+        >
+          <Search size={16} aria-hidden="true" />
+          <span>Find a page</span>
+          <kbd>Ctrl K</kbd>
+        </button>
         {groups
           .filter(({ entries }) => entries.length)
           .map(({ label, entries }) => (
             <div className="workbench-group" key={label}>
               <p>{label}</p>
-              {entries.map(({ id, label }) => (
-                <button
-                  type="button"
-                  key={id}
-                  aria-current={active === id ? 'page' : undefined}
-                  onClick={() => select(id)}
-                >
-                  {label}
-                </button>
-              ))}
+              {entries.map(({ id, label }) => {
+                const Icon =
+                  navigationIcons[id as keyof typeof navigationIcons] ??
+                  ArrowDownUp;
+                return (
+                  <button
+                    type="button"
+                    key={id}
+                    title={label}
+                    aria-label={label}
+                    aria-current={active === id ? 'page' : undefined}
+                    onClick={() => navigate(id)}
+                  >
+                    <Icon size={17} strokeWidth={1.7} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
             </div>
           ))}
-        {tools}
+        {tools && <div className="workbench-tools">{tools}</div>}
       </nav>
+      <div className="workbench-heading">
+        <div>
+          <button
+            type="button"
+            className="workbench-collapse"
+            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => setCompact(!compact)}
+          >
+            {compact ? (
+              <PanelLeftOpen size={18} />
+            ) : (
+              <PanelLeftClose size={18} />
+            )}
+          </button>
+          <button
+            type="button"
+            className="workbench-mobile-toggle"
+            aria-label="Open navigation"
+            aria-expanded={mobile}
+            aria-controls="management-navigation"
+            onClick={() => setMobile(!mobile)}
+          >
+            <Menu size={20} />
+          </button>
+          <span>{current?.label ?? label}</span>
+        </div>
+        <div className="workbench-header-actions">
+          {actions}
+          <button
+            type="button"
+            aria-label="Find a page"
+            className="workbench-header-search"
+            onClick={openSearch}
+          >
+            <Search size={19} />
+          </button>
+        </div>
+      </div>
       <div className="workbench-content">{children}</div>
+      <dialog
+        ref={dialog}
+        className="product-dialog workbench-search"
+        aria-labelledby="workspace-search-title"
+      >
+        <header>
+          <h2 id="workspace-search-title">Find a page</h2>
+          <button
+            type="button"
+            aria-label="Close search"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={18} />
+          </button>
+        </header>
+        <Field
+          label="Search navigation"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+        <ul>
+          {matches.map(({ id, label }) => (
+            <li key={id}>
+              <button type="button" onClick={() => navigate(id)}>
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {!matches.length && <p>No pages match your search.</p>}
+      </dialog>
     </div>
   );
 }
@@ -62,13 +240,19 @@ export function Workspace({
   surface,
   children,
   utilities,
+  signIn = false,
 }: {
   surface: AppSurface;
   children: ReactNode;
   utilities?: ReactNode;
+  signIn?: boolean;
 }) {
   return (
-    <div className="df-preview df-live" data-surface={surface}>
+    <div
+      className="df-preview df-live"
+      data-surface={surface}
+      data-sign-in={signIn || undefined}
+    >
       <a className="skip-preview" href="#workspace">
         Skip to content
       </a>
@@ -280,30 +464,38 @@ export function Confirm({
   action: () => void;
   disabled?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <div className="live-notice">
-      <p>{text}?</p>
-      <div className="live-actions">
-        <button
-          type="button"
-          className="live-danger"
-          disabled={disabled}
-          onClick={() => {
-            setOpen(false);
-            action();
-          }}
-        >
-          Confirm
-        </button>
-        <button type="button" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </div>
-    </div>
-  ) : (
-    <button type="button" disabled={disabled} onClick={() => setOpen(true)}>
-      {text}
-    </button>
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => dialog.current?.showModal()}
+      >
+        {text}
+      </button>
+      <dialog ref={dialog} className="product-dialog" aria-labelledby={title}>
+        <header>
+          <h2 id={title}>{text}?</h2>
+        </header>
+        <div className="live-actions">
+          <button type="button" onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="live-primary"
+            disabled={disabled}
+            onClick={() => {
+              dialog.current?.close();
+              action();
+            }}
+          >
+            Confirm
+          </button>
+        </div>
+      </dialog>
+    </>
   );
 }

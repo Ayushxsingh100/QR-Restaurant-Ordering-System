@@ -196,7 +196,10 @@ export function BrandingFields({
           defaultValue={branding?.tagline}
           readOnly={readOnly}
         />
-        {!hideLogo && (
+      </div>
+      {!hideLogo && (
+        <details className="profile-advanced">
+          <summary>Use a previously uploaded logo</summary>
           <Field
             label="Existing logo media ID"
             name="logoMediaId"
@@ -209,8 +212,8 @@ export function BrandingFields({
                 })}
             readOnly={readOnly}
           />
-        )}
-      </div>
+        </details>
+      )}
     </fieldset>
   );
 }

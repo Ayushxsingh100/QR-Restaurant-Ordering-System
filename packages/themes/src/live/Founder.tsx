@@ -131,20 +131,19 @@ function Onboard({
           <Hours name="Operating hours" />
           <BrandingFields hideLogo />
           <p className="live-muted">
-            Upload media from the branch workspace after onboarding, then use
-            the media ID for the restaurant logo.
+            You can upload the restaurant logo after creating the first
+            location.
           </p>
         </fieldset>
         <fieldset hidden={step !== 3} data-step="3">
           <legend>Initial configuration</legend>
           <Select label="Operating mode" name="mode">
             <option value="standalone">Standalone</option>
-            <option value="smartdukaan">SmartDukaan-connected record</option>
+            <option value="smartdukaan">Connected with SmartDukaan</option>
           </Select>
           <p className="live-muted">
-            The owner invitation is created with the restaurant. Choose an
-            eligible published theme after the restaurant is created. Connected
-            provider operations are unavailable in this phase.
+            The owner invitation is created with the restaurant. You can choose
+            a published theme after creating the restaurant.
           </p>
         </fieldset>
         <div className="live-actions">

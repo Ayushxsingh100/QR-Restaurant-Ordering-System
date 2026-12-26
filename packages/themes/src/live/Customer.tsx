@@ -424,10 +424,14 @@ function DigitalMenu({
         aria-label="Restaurant welcome"
       >
         <div className="guest-welcome-copy">
+          <span className="guest-menu-caption">{t('À la carte', 'मेनू')}</span>
           <h2>{restaurant.branding.displayName}</h2>
           {(restaurant.branding.tagline || welcome) && (
             <p>{restaurant.branding.tagline || welcome}</p>
           )}
+          <a className="guest-browse" href="#digital-menu-items">
+            {t('Browse menu', 'मेनू देखें')} <span aria-hidden="true">↓</span>
+          </a>
         </div>
         {firstPhoto && (
           <img
@@ -436,6 +440,9 @@ function DigitalMenu({
             src={firstPhoto}
             decoding="async"
             fetchPriority="high"
+            onError={(event) => {
+              event.currentTarget.hidden = true;
+            }}
             referrerPolicy="no-referrer"
           />
         )}
@@ -447,6 +454,7 @@ function DigitalMenu({
           type="search"
           label={t('Search dishes', 'व्यंजन खोजें')}
           value={query}
+          placeholder={t('Find a dish', 'व्यंजन खोजें')}
           onChange={(e) => search(e.currentTarget.value)}
         />
         <Select
@@ -525,6 +533,9 @@ function DigitalMenu({
                         alt=""
                         loading="lazy"
                         decoding="async"
+                        onError={(event) => {
+                          event.currentTarget.hidden = true;
+                        }}
                         referrerPolicy="no-referrer"
                       />
                     )}
@@ -787,6 +798,9 @@ function DigitalMenu({
               alt=""
               width={40}
               height={40}
+              onError={(event) => {
+                event.currentTarget.hidden = true;
+              }}
               referrerPolicy="no-referrer"
             />
           )}

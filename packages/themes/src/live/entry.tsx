@@ -6,6 +6,7 @@ import '../frontend/base.css';
 import './live.css';
 import './business.css';
 import './refinement.css';
+import './product.css';
 
 const Preview = lazy(async () => ({
   default: (await import('../index.ts')).FoundationSurface,
@@ -50,7 +51,7 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
       <Workspace surface={surface}>
         <Panel
           title="Service unavailable"
-          intro="The Phase 1 API is currently unavailable for this workspace."
+          intro="We couldn�t connect to this workspace. Check your connection and try again."
         >
           <button type="button" onClick={discovery.reload}>
             Retry connection

@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import { useState } from 'react';
 import { notificationKind } from '@dineflow/contracts';
 import { api } from './api.ts';
@@ -119,8 +120,14 @@ export default function Notifications({
       className="live-panel notification-disclosure"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>Notifications</summary>
-      {open && <Feed token={token} scope={scope} />}
+      <summary>
+        <Bell size={16} aria-hidden="true" /> <span>Notifications</span>
+      </summary>
+      {open && (
+        <div className="notification-panel">
+          <Feed token={token} scope={scope} />
+        </div>
+      )}
     </details>
   );
 }

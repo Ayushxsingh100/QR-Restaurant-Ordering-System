@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DineFlow QR · Demo workspace</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        font:
+          15px system-ui,
+          sans-serif;
+        color: #202b25;
+        background: #f4f6f3;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+      }
+      a:focus-visible {
+        outline: 2px solid #347456;
+        outline-offset: 4px;
+      }
+      .top {
+        background: #fff;
+        border-bottom: 1px solid #e1e7e1;
+      }
+      .top div {
+        min-height: 62px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        max-width: 1110px;
+        margin: auto;
+        padding: 0 22px;
+      }
+      .top strong {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        letter-spacing: -0.02em;
+      }
+      .top strong b {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        background: #214c3a;
+        color: #fff;
+        border-radius: 8px;
+        font-size: 0.78rem;
+      }
+      .top small {
+        font-size: 0.75rem;
+        color: #57665d;
+      }
+      main {
+        max-width: 1110px;
+        margin: auto;
+        padding: 32px 22px 54px;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr 0.94fr;
+        min-height: 365px;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #173c30;
+        color: #fff;
+      }
+      .hero:not(:has(img)) {
+        grid-template-columns: 1fr;
+      }
+      .copy {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        flex-direction: column;
+        padding: clamp(24px, 5vw, 62px);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          500 clamp(2.9rem, 6.4vw, 5.7rem)/0.91 Georgia,
+          serif;
+        letter-spacing: -0.07em;
+      }
+      .copy p {
+        margin: 0 0 14px;
+        color: #d7e5dd;
+        font-size: 0.85rem;
+      }
+      .copy small {
+        margin: 15px 0 22px;
+        color: #d7e5dd;
+        font-size: 0.94rem;
+      }
+      .hero img {
+        height: 100%;
+        width: 100%;
+        min-height: 245px;
+        object-fit: cover;
+        object-position: center;
+        max-height: 405px;
+      }
+      .hero a {
+        background: #fff;
+        color: #173c30;
+        padding: 11px 14px;
+        border-radius: 6px;
+        text-decoration: none;
+        font-weight: 700;
+      }
+      .hero a:hover {
+        background: #e4eee6;
+      }
+      .choices {
+        margin-top: 29px;
+      }
+      .choices h2 {
+        font-size: 1.5rem;
+        letter-spacing: -0.045em;
+        margin-bottom: 10px;
+      }
+      .destinations {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border: 1px solid #dbe4dc;
+        background: #fff;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .destinations a {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 18px;
+        text-decoration: none;
+        border-bottom: 1px solid #e4e8e4;
+        min-height: 76px;
+      }
+      .destinations a:nth-child(odd) {
+        border-right: 1px solid #e4e8e4;
+      }
+      .destinations a:hover {
+        background: #ecf4ee;
+      }
+      .destinations a:last-child {
+        border-bottom: 0;
+      }
+      .destinations strong,
+      .destinations small {
+        display: block;
+      }
+      .destinations small {
+        font-size: 0.78rem;
+        color: #536158;
+        margin-top: 4px;
+      }
+      .destinations i {
+        font-style: normal;
+        font-size: 1.1rem;
+        color: #275640;
+      }
+      footer {
+        color: #536158;
+        font-size: 0.76rem;
+        padding-top: 20px;
+      }
+      @media (max-width: 620px) {
+        main {
+          padding: 14px 13px 30px;
+        }
+        .top div {
+          padding-inline: 14px;
+        }
+        .hero {
+          display: flex;
+          flex-direction: column-reverse;
+          min-height: 0;
+        }
+        .hero img {
+          height: 150px;
+          min-height: 0;
+        }
+        .copy {
+          padding: 20px;
+        }
+        .copy small {
+          margin: 12px 0 18px;
+        }
+        .destinations {
+          grid-template-columns: 1fr;
+        }
+        .destinations a:nth-child(odd) {
+          border-right: 0;
+        }
+        .choices {
+          margin-top: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <strong><b aria-hidden="true">DF</b> DineFlow QR</strong
+        ><small>Local demonstration</small>
+      </div>
+    </header>
+    <main>
+      <section class="hero" aria-labelledby="venue">
+        <div class="copy">
+          <p>Demo restaurant</p>
+          <h1 id="venue">{{NAME}}</h1>
+          <small>Try the guest experience from Table 01.</small>
+          <a href="{{MENU}}"
+            >Open customer menu <span aria-hidden="true">↗</span></a
+          >
+        </div>
+        {{HERO}}
+      </section>
+      <section class="choices" aria-labelledby="workspaces">
+        <h2 id="workspaces">Workspaces</h2>
+        <div class="destinations">
+          <a href="{{OWNER}}"
+            ><span
+              ><strong>Restaurant dashboard</strong
+              ><small>Menu, team and business activity</small></span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="{{KITCHEN}}"
+            ><span
+              ><strong>Kitchen display</strong
+              ><small>Incoming tickets and preparation</small></span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="{{WAITER}}"
+            ><span
+              ><strong>Waiter workspace</strong
+              ><small>Table requests and orders ready to serve</small></span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="/founder/"
+            ><span
+              ><strong>Founder console</strong
+              ><small>Restaurants, onboarding and Theme Studio</small></span
+            ><i aria-hidden="true">↗</i></a
+          >
+          <a href="{{DISPLAY}}"
+            ><span
+              ><strong>TV menu</strong
+              ><small>Full-screen display for the dining room</small></span
+            ><i aria-hidden="true">↗</i></a
+          >
+        </div>
+      </section>
+      <footer>
+        Use the matching account for each role. Credentials are stored in the
+        local demo folder.
+      </footer>
+    </main>
+  </body>
+</html>

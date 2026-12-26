@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { api } from './api.ts';
+import { Fragment, useState } from 'react';
+import { api, money } from './api.ts';
 import { uploadImage } from './uploadImage.ts';
 import type { Body, Output, Scope } from './api.ts';
 import { Hours, readHours } from './profile.tsx';
@@ -676,14 +676,27 @@ export default function MenuAdmin({
   mode,
   ordering,
   business,
+  currency,
 }: Access & {
   initial: Menu;
   mode: Output<'getRestaurant'>['mode'] | undefined;
   ordering: boolean;
   business: boolean;
+  currency?: string | undefined;
 }) {
   const [menu, setMenu] = useState(initial);
   const [cursor, setCursor] = useState<string>();
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [editing, setEditing] = useState<string>();
+  const categoryNames = new Map(
+    menu.categories.map((entry) => [entry.id, entry.name]),
+  );
+  const visibleItems = menu.items.filter(
+    (item) =>
+      (!category || item.categoryId === category) &&
+      item.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+  );
   const [section, setSection] = useState<'items' | 'categories'>('items');
   const page = useTask();
   const stations = useRead(
@@ -715,7 +728,7 @@ export default function MenuAdmin({
   return (
     <Panel
       title="Menu management"
-      intro="Manage dishes, categories and guest availability for the selected branch. Prices are operational menu prices in minor units."
+      intro="Manage dishes, categories and what guests can order."
     >
       <nav className="live-nav" aria-label="Menu management">
         <button
@@ -844,29 +857,111 @@ export default function MenuAdmin({
                 : 'Create a category before adding your first dish.'}
             </p>
           )}
-          {menu.items.map((item) => (
-            <details key={item.id}>
-              <summary>
-                {item.name} ·{' '}
-                {item.available && item.visible ? 'Available' : 'Unavailable'}
-              </summary>
-              <ItemEditor
-                token={token}
-                scope={scope}
-                item={item}
-                categories={menu.categories}
-                refresh={() => load(cursor)}
+          {Boolean(menu.items.length) && (
+            <div className="menu-list-tools">
+              <Field
+                label="Search dishes"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
               />
-              {ordering && (
-                <StationEditor
-                  token={token}
-                  scope={scope}
-                  itemId={item.id}
-                  names={stations.data?.names ?? []}
-                />
-              )}
-            </details>
-          ))}
+              <Select
+                label="Category"
+                value={category}
+                onChange={(event) => setCategory(event.currentTarget.value)}
+              >
+                <option value="">All categories</option>
+                {menu.categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          {Boolean(menu.items.length) && !visibleItems.length && (
+            <p role="status">No dishes match these filters on this page.</p>
+          )}
+          {Boolean(visibleItems.length) && (
+            <div
+              className="product-table-scroll"
+              tabIndex={0}
+              role="region"
+              aria-label="Menu items"
+            >
+              <table className="product-table owner-menu-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Dish</th>
+                    <th scope="col">Category</th>
+                    {currency && <th scope="col">Price</th>}
+                    <th scope="col">Availability</th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleItems.map((item) => {
+                    const available = item.available && item.visible;
+                    const isEditing = editing === item.id;
+                    return (
+                      <Fragment key={item.id}>
+                        <tr>
+                          <th scope="row">{item.name}</th>
+                          <td>{categoryNames.get(item.categoryId) ?? '—'}</td>
+                          {currency && (
+                            <td>{money(item.priceMinor, currency)}</td>
+                          )}
+                          <td>
+                            <span
+                              className="table-status"
+                              data-status={available ? 'active' : 'inactive'}
+                            >
+                              {available ? 'Available' : 'Unavailable'}
+                            </span>
+                          </td>
+                          <td>
+                            <button
+                              type="button"
+                              aria-expanded={isEditing}
+                              onClick={() =>
+                                setEditing(isEditing ? undefined : item.id)
+                              }
+                            >
+                              {isEditing ? 'Close' : 'Edit'}
+                              <span className="sr-only"> {item.name}</span>
+                            </button>
+                          </td>
+                        </tr>
+                        {isEditing && (
+                          <tr className="menu-edit-row">
+                            <td colSpan={currency ? 5 : 4}>
+                              <ItemEditor
+                                token={token}
+                                scope={scope}
+                                item={item}
+                                categories={menu.categories}
+                                refresh={() => load(cursor)}
+                              />
+                              {ordering && (
+                                <StationEditor
+                                  token={token}
+                                  scope={scope}
+                                  itemId={item.id}
+                                  names={stations.data?.names ?? []}
+                                />
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="live-actions">
             {cursor && (
               <button disabled={page.busy} onClick={() => load()}>

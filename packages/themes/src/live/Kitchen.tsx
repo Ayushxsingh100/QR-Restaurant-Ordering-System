@@ -1,9 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ChefHat, Maximize, Minimize, Moon, Sun } from 'lucide-react';
+import {
+  ChefHat,
+  CircleDot,
+  Maximize,
+  Minimize,
+  Moon,
+  Sun,
+} from 'lucide-react';
 import { api } from './api.ts';
 import type { Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
-import { ContextPicker } from './Restaurant.tsx';
+import { ContextPicker, initialWorkspace } from './Restaurant.tsx';
 import { BusinessStyle } from './BusinessDesign.tsx';
 import {
   Check,
@@ -174,7 +181,23 @@ function LiveQueue({
         <header className="live-kitchen-header">
           <div>
             <ChefHat size={25} aria-hidden="true" />
-            <h2>Kitchen queue</h2>
+            <div>
+              <h2>Kitchen queue</h2>
+              <p
+                className="kitchen-connection"
+                data-connected={Boolean(online && request.data)}
+                role="status"
+              >
+                <CircleDot size={13} aria-hidden="true" />
+                {!online
+                  ? 'Offline'
+                  : request.pending
+                    ? 'Connecting…'
+                    : request.data
+                      ? 'Branch connection verified'
+                      : 'Connection unavailable'}
+              </p>
+            </div>
           </div>
           <div className="live-actions">
             <button
@@ -188,6 +211,13 @@ function LiveQueue({
               )}{' '}
               {showLight ? 'Dark mode' : 'Light mode'}
             </button>
+            {automation && request.data && (
+              <div className="kitchen-header-notifications">
+                <Suspense fallback={null}>
+                  <Notifications token={token} scope={scope} />
+                </Suspense>
+              </div>
+            )}
             {document.fullscreenEnabled && (
               <button
                 aria-pressed={fullscreen}
@@ -209,22 +239,8 @@ function LiveQueue({
             )}
           </div>
         </header>
-        <p role="status" className="live-kitchen-status">
-          {!online
-            ? 'Device offline'
-            : request.pending
-              ? 'Checking branch access'
-              : request.data
-                ? 'Branch connection verified'
-                : 'Branch connection unavailable'}
-        </p>
         <ReadStatus {...request} />
         <TaskStatus task={task} />
-        {automation && request.data && (
-          <Suspense fallback={<Loading />}>
-            <Notifications token={token} scope={scope} />
-          </Suspense>
-        )}
         {request.data &&
           (ordering ? (
             <Tickets token={token} scope={scope} />
@@ -255,11 +271,13 @@ function KitchenWorkspace({
   business: boolean;
   automation: boolean;
 }) {
-  const [scope, select] = useState<Scope>();
+  const [scope, select] = useState<Scope | undefined>(initialWorkspace);
   return (
     <>
       <details className="live-panel kitchen-branch-picker" open={!scope}>
-        <summary>{scope ? 'Change branch' : 'Open a kitchen branch'}</summary>
+        <summary>
+          {scope ? 'Switch location' : 'Open a kitchen location'}
+        </summary>
         <ContextPicker onSelect={select} />
       </details>
       {scope ? (
@@ -274,7 +292,7 @@ function KitchenWorkspace({
       ) : (
         <Panel
           title="Kitchen display access"
-          intro="Enter the restaurant and branch IDs provided by your restaurant administrator."
+          intro="Open the kitchen link from your restaurant, or enter the workspace references from your manager."
         />
       )}
     </>
