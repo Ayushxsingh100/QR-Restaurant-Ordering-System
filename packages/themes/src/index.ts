@@ -5,6 +5,7 @@ import type {
   Surface,
   ThemeViewProps,
 } from '@dineflow/theme-engine';
+import { emergencyManifest, standardManifest } from './catalogue.ts';
 import type { CustomerConcept } from './frontend/concepts.ts';
 import {
   compiledCustomerThemes,
@@ -15,12 +16,7 @@ import './frontend/base.css';
 import './frontend/customer.css';
 
 const fallback: CompiledTheme = {
-  manifest: {
-    id: 'emergency',
-    version: '1',
-    sdkVersion: 1,
-    visibility: 'shared',
-  },
+  manifest: emergencyManifest,
   View({ heading, config }: ThemeViewProps) {
     return createElement(
       'main',
@@ -37,12 +33,7 @@ const fallback: CompiledTheme = {
 };
 
 const standard: CompiledTheme = {
-  manifest: {
-    id: 'standard',
-    version: '1',
-    sdkVersion: 1,
-    visibility: 'shared',
-  },
+  manifest: standardManifest,
   View({ heading, config }: ThemeViewProps) {
     return createElement(
       'main',

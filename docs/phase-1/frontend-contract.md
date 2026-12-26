@@ -1,6 +1,6 @@
 # Phase 1 frontend contract v1.0.0
 
-This checkpoint publishes a frontend integration boundary before implementing the HTTP handlers. Develop against the [OpenAPI specification](openapi.v1.json), [TypeScript validators](../../packages/contracts/src/phase1.ts) and [synthetic fixtures](../../packages/contracts/src/phase1-fixtures.ts). Use `phase1Endpoints` to derive types with Zod input and output inference. Regenerate OpenAPI with `node scripts/phase1-openapi.mjs`. The per-operation implementation flag and the runtime `GET /v1/capabilities` response distinguish contract shape from live availability. Phase 0 liveness and renderers continue to work.
+The first contract checkpoint was published at commit `f57f7c874632bff5568a1c6152c78a71c3c4ebd1`. Develop against the [OpenAPI specification](openapi.v1.json), [TypeScript validators](../../packages/contracts/src/phase1.ts) and [synthetic fixtures](../../packages/contracts/src/phase1-fixtures.ts). Use `phase1Endpoints` to derive types with Zod input and output inference. Regenerate OpenAPI with `node scripts/phase1-openapi.mjs`. The per-operation implementation flag and the runtime `GET /v1/capabilities` response distinguish contract shape from live availability. Phase 0 liveness and renderers continue to work. The founder policy request gained an optional branding configuration since the checkpoint.
 
 ## Transport and permissions
 

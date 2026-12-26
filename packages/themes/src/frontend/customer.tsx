@@ -2,6 +2,7 @@ import { createElement, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { ArrowDownRight, Leaf, MapPin, Search } from 'lucide-react';
 import type { CompiledTheme, ThemeViewProps } from '@dineflow/theme-engine';
+import { customerManifest } from '../catalogue.ts';
 import {
   categories,
   customerConcepts,
@@ -186,12 +187,7 @@ export function CustomerScene({
 
 export const compiledCustomerThemes: readonly CompiledTheme[] =
   customerConcepts.map((concept) => ({
-    manifest: {
-      id: concept.id,
-      version: '1',
-      sdkVersion: 1,
-      visibility: 'shared',
-    },
+    manifest: customerManifest(concept),
     View({ config, heading, surface }) {
       if (surface !== 'customer')
         return createElement('main', null, createElement('h1', null, heading));

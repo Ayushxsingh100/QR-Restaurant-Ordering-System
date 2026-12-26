@@ -1,0 +1,175 @@
+import { z } from 'zod';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import {
+  contractVersion,
+  id,
+  phase1Endpoints,
+  phase1Implemented,
+} from '@dineflow/contracts';
+import type { Phase1Operation } from '@dineflow/contracts';
+import openapi from '../../../../docs/phase-1/openapi.v1.json' with { type: 'json' };
+import { authHandlers } from './auth.ts';
+import { diningHandlers } from './dining.ts';
+import { mediaScope, readMedia, upload } from './media.ts';
+import { menuHandlers } from './menu.ts';
+import { organizationHandlers } from './organization.ts';
+import { phaseErrorResponse, routeStatus } from './route-errors.ts';
+import { PhaseError, fail, setScope } from './runtime.ts';
+import type { Runtime } from './runtime.ts';
+import type { Context, Handlers } from './request.ts';
+import { parameter } from './request.ts';
+import { themeHandlers } from './themes.ts';
+
+type RoutedOperation = Exclude<Phase1Operation, 'capabilities' | 'publicMedia'>;
+const handlers: Handlers<RoutedOperation> = {
+  ...authHandlers,
+  ...diningHandlers,
+  ...menuHandlers,
+  ...organizationHandlers,
+  ...themeHandlers,
+  uploadMedia: upload,
+};
+
+function singleHeader(request: FastifyRequest, name: string) {
+  const value = request.headers[name];
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value))
+    fail(400, 'INVALID_INPUT', 'Repeated request header');
+  return undefined;
+}
+
+function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
+  const value = schema.safeParse(input);
+  if (!value.success)
+    fail(400, 'INVALID_INPUT', 'Request fields failed validation');
+  return value.data;
+}
+
+function rate(key: Phase1Operation) {
+  if (
+    key === 'joinDining' ||
+    key === 'login' ||
+    key === 'recover' ||
+    key === 'acceptInvite' ||
+    key === 'enrollMfa' ||
+    key === 'verifyMfa'
+  )
+    return 12;
+  if (key === 'publicMenu' || key === 'publicMedia') return 45;
+  if (key === 'uploadMedia') return 10;
+  return 120;
+}
+
+export async function registerPhase1(
+  parent: FastifyInstance,
+  runtime?: Runtime,
+) {
+  await parent.register(async (api) => {
+    api.addHook('onRequest', async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      reply.header('X-Content-Type-Options', 'nosniff');
+      reply.header('Referrer-Policy', 'no-referrer');
+    });
+    api.setErrorHandler((error, request, reply) => {
+      const status = routeStatus(error);
+      if (status >= 500)
+        request.log.error(
+          { requestId: request.id, status },
+          'Phase 1 request failed',
+        );
+      if (status === 429 && !reply.hasHeader('retry-after'))
+        reply.header('Retry-After', '60');
+      reply.code(status).send(phaseErrorResponse(error, status, request.id));
+    });
+    api.get(
+      '/v1/openapi.json',
+      { schema: { hide: true } },
+      async () => openapi,
+    );
+    api.get('/v1/capabilities', { schema: { hide: true } }, async () => ({
+      contractVersion,
+      release: runtime ? 'ready' : 'checkpoint',
+      capabilities: {
+        ...Object.fromEntries(
+          Object.keys(phase1Endpoints).map((key) => [
+            key,
+            key === 'capabilities' ||
+            (runtime && phase1Implemented.includes(key as Phase1Operation))
+              ? 'implemented'
+              : 'planned',
+          ]),
+        ),
+        smartDukaanMenuWrites: 'unsupported',
+        smartDukaanKitchenProcessing: 'unsupported',
+        orderSubmission: 'planned',
+        kitchenTicketProcessing: 'planned',
+        financialBilling: 'unsupported',
+      },
+    }));
+
+    function register<K extends Exclude<Phase1Operation, 'capabilities'>>(
+      key: K,
+    ) {
+      const endpoint = phase1Endpoints[key];
+      api.route({
+        method: endpoint.method,
+        url: endpoint.path.replace(/\{(\w+)\}/g, ':$1'),
+        schema: { hide: true },
+        config: { rateLimit: { max: rate(key), timeWindow: '1 minute' } },
+        ...(key === 'uploadMedia' ? { bodyLimit: 2_850_000 } : {}),
+        handler: async (request, reply) => {
+          if (!runtime)
+            fail(503, 'UNAVAILABLE', 'Phase 1 storage is not configured');
+          const params = parse(z.record(z.string(), id), request.params ?? {});
+          const body =
+            'body' in endpoint ? parse(endpoint.body, request.body) : undefined;
+          const query =
+            'query' in endpoint
+              ? parse(endpoint.query, request.query)
+              : undefined;
+          const branch = singleHeader(request, 'x-dineflow-branch');
+          const context = {
+            runtime,
+            params,
+            body,
+            query,
+            access: endpoint.access,
+            authorization: singleHeader(request, 'authorization'),
+            branchHeader: branch === undefined ? undefined : parse(id, branch),
+            idempotencyKey: singleHeader(request, 'idempotency-key'),
+          };
+
+          if (key === 'publicMedia') {
+            const mediaId = parameter(context, 'mediaId');
+            const { ticket } = parse(phase1Endpoints.publicMedia.query, query);
+            const scope = mediaScope(runtime, mediaId, ticket);
+            const data = await runtime.run(async (db) => {
+              await setScope(db, scope);
+              return readMedia(runtime, db, mediaId);
+            });
+            return reply.type('image/webp').send(Buffer.from(data));
+          }
+
+          const handler = handlers[key as RoutedOperation] as unknown as (
+            input: Context<K>,
+          ) => Promise<unknown>;
+          const result = await handler(context as Context<K>);
+          const response = endpoint.response.safeParse(result);
+          if (!response.success)
+            throw new PhaseError(
+              500,
+              'INTERNAL_ERROR',
+              'Response contract validation failed',
+            );
+          return reply
+            .code('code' in endpoint ? endpoint.code : 200)
+            .send(response.data);
+        },
+      });
+    }
+
+    for (const key of Object.keys(phase1Endpoints) as Phase1Operation[]) {
+      if (key !== 'capabilities') register(key);
+    }
+  });
+}

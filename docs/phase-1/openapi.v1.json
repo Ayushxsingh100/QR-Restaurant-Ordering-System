@@ -11,7 +11,7 @@
         "operationId": "capabilities",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "responses": {
           "200": {
@@ -94,7 +94,7 @@
         "operationId": "login",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -235,7 +235,7 @@
         "operationId": "enrollMfa",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -327,7 +327,7 @@
         "operationId": "verifyMfa",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -427,7 +427,7 @@
         "operationId": "acceptInvite",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -519,7 +519,7 @@
         "operationId": "issueRecovery",
         "description": "Active staff session or verified founder session.",
         "x-dineflow-access": "staff",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -611,7 +611,7 @@
         "operationId": "recover",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -709,7 +709,7 @@
         "operationId": "authSession",
         "description": "Active staff session or verified founder session.",
         "x-dineflow-access": "staff",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -792,7 +792,7 @@
         "operationId": "logout",
         "description": "Active staff session or verified founder session.",
         "x-dineflow-access": "staff",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -865,7 +865,7 @@
         "operationId": "onboard",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -1295,7 +1295,7 @@
         "operationId": "getRestaurant",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -1512,7 +1512,7 @@
         "operationId": "updateRestaurant",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -1854,7 +1854,7 @@
         "operationId": "restaurantPolicy",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -1885,6 +1885,34 @@
                   "customization": {
                     "type": "string",
                     "enum": ["founder-only", "branding"]
+                  },
+                  "branding": {
+                    "type": "object",
+                    "properties": {
+                      "displayName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "tagline": {
+                        "type": "string",
+                        "maxLength": 240
+                      },
+                      "logoMediaId": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": ["displayName", "tagline", "logoMediaId"],
+                    "additionalProperties": false
                   }
                 },
                 "required": ["status", "customization"],
@@ -2086,7 +2114,7 @@
         "operationId": "listBranches",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2234,7 +2262,7 @@
         "operationId": "createBranch",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2366,7 +2394,7 @@
         "operationId": "updateBranch",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2498,7 +2526,7 @@
         "operationId": "listStaff",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2659,7 +2687,7 @@
         "operationId": "inviteStaff",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2786,7 +2814,7 @@
         "operationId": "updateStaff",
         "description": "Active restaurant owner membership in the verified branch.",
         "x-dineflow-access": "owner",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -2927,7 +2955,7 @@
         "operationId": "createCategory",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -3061,7 +3089,7 @@
         "operationId": "updateCategory",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -3202,7 +3230,7 @@
         "operationId": "deleteCategory",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -3304,7 +3332,7 @@
         "operationId": "listMenu",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -3678,7 +3706,7 @@
         "operationId": "createItem",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -4164,7 +4192,7 @@
         "operationId": "updateItem",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -4657,7 +4685,7 @@
         "operationId": "deleteItem",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -4759,7 +4787,7 @@
         "operationId": "uploadMedia",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -4910,7 +4938,7 @@
         "operationId": "listTables",
         "description": "Active owner, manager or waiter membership in the requested branch.",
         "x-dineflow-access": "service",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5099,7 +5127,7 @@
         "operationId": "createTable",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5312,7 +5340,7 @@
         "operationId": "updateTable",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5534,7 +5562,7 @@
         "operationId": "getQr",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5638,7 +5666,7 @@
         "operationId": "rotateQr",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5742,7 +5770,7 @@
         "operationId": "revokeQr",
         "description": "Active owner or manager membership in the requested branch.",
         "x-dineflow-access": "management",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5844,7 +5872,7 @@
         "operationId": "openDining",
         "description": "Active owner, manager or waiter membership in the requested branch.",
         "x-dineflow-access": "service",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -5998,7 +6026,7 @@
         "operationId": "closeDining",
         "description": "Active owner, manager or waiter membership in the requested branch.",
         "x-dineflow-access": "service",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6113,7 +6141,7 @@
         "operationId": "themeRegistry",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6280,7 +6308,7 @@
         "operationId": "themeDraft",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6493,7 +6521,7 @@
         "operationId": "publishTheme",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6654,7 +6682,7 @@
         "operationId": "themeAssignments",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6834,7 +6862,7 @@
         "operationId": "assignTheme",
         "description": "Founder bearer session established with MFA.",
         "x-dineflow-access": "founder",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -6992,7 +7020,7 @@
         "operationId": "publicMenu",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -7524,7 +7552,7 @@
         "operationId": "joinDining",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "requestBody": {
           "required": true,
@@ -7624,7 +7652,7 @@
         "operationId": "guestSession",
         "description": "Active guest credential bound to an unexpired, open dining session.",
         "x-dineflow-access": "guest",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [
           {
             "opaqueBearer": []
@@ -7703,7 +7731,7 @@
         "operationId": "publicMedia",
         "description": "No bearer session. Credential, challenge, QR and signed media routes validate the specific proof supplied.",
         "x-dineflow-access": "public",
-        "x-implementation-status": "planned",
+        "x-implementation-status": "implemented",
         "security": [],
         "parameters": [
           {

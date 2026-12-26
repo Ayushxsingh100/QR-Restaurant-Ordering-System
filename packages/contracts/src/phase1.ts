@@ -448,6 +448,7 @@ export const phase1Endpoints = {
     body: z.strictObject({
       status: restaurant.shape.status,
       customization: restaurant.shape.customization,
+      branding: branding.optional(),
     }),
     response: restaurant,
   },
@@ -692,7 +693,52 @@ export const phase1Endpoints = {
 } as const satisfies Record<string, Endpoint>;
 
 export type Phase1Operation = keyof typeof phase1Endpoints;
-export const phase1Implemented: readonly Phase1Operation[] = [];
+export const phase1Implemented: readonly Phase1Operation[] = [
+  'capabilities',
+  'login',
+  'enrollMfa',
+  'verifyMfa',
+  'acceptInvite',
+  'issueRecovery',
+  'recover',
+  'authSession',
+  'logout',
+  'onboard',
+  'getRestaurant',
+  'updateRestaurant',
+  'restaurantPolicy',
+  'listBranches',
+  'createBranch',
+  'updateBranch',
+  'listStaff',
+  'inviteStaff',
+  'updateStaff',
+  'createCategory',
+  'updateCategory',
+  'deleteCategory',
+  'listMenu',
+  'createItem',
+  'updateItem',
+  'deleteItem',
+  'uploadMedia',
+  'listTables',
+  'createTable',
+  'updateTable',
+  'getQr',
+  'rotateQr',
+  'revokeQr',
+  'openDining',
+  'closeDining',
+  'themeRegistry',
+  'themeDraft',
+  'publishTheme',
+  'themeAssignments',
+  'assignTheme',
+  'publicMenu',
+  'joinDining',
+  'guestSession',
+  'publicMedia',
+];
 
 export function phase1JsonSchema(value: z.ZodType) {
   const json = z.toJSONSchema(value, { io: 'input' });

@@ -33,5 +33,8 @@ Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.
 - [Acceptance and project status](docs/acceptance/README.md)
 - [Phase 0 completion report](docs/acceptance/phase-0-report.md)
 - [Phase 0 frontend acceptance and screenshots](docs/acceptance/frontend-phase-0-report.md)
+- [Phase 1 frontend API contract](docs/phase-1/frontend-contract.md)
+- [Phase 1 local setup and security boundaries](docs/phase-1/operations.md)
+- [Phase 1 backend acceptance report](docs/phase-1/acceptance.md)
 - [Antigravity handoff](docs/handoff.md)
 - [Dependency licenses](docs/dependency-licenses.md)

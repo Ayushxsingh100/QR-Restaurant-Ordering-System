@@ -6,14 +6,21 @@
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --watch src/server.ts",
     "build": "esbuild src/server.ts --bundle --platform=node --target=node24 --format=esm --packages=external --external:@dineflow/* --outfile=dist/server.mjs",
-    "start": "node --env-file-if-exists=../../.env dist/server.mjs"
+    "start": "node --env-file-if-exists=../../.env dist/server.mjs",
+    "bootstrap:founder": "node --env-file-if-exists=../../.env src/phase1/bootstrap-founder.ts"
   },
   "dependencies": {
     "@dineflow/configuration": "workspace:*",
     "@dineflow/contracts": "workspace:*",
+    "@dineflow/database": "workspace:*",
+    "@dineflow/qr-engine": "workspace:*",
+    "@dineflow/themes": "workspace:*",
     "@fastify/rate-limit": "11.3.1",
     "@fastify/swagger": "9.10.0",
     "fastify": "5.12.10",
+    "otpauth": "9.6.0",
+    "pg": "8.23.1",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   }
 }

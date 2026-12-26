@@ -4,8 +4,13 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import { z } from 'zod';
 import { apiErrorSchema, healthResponseSchema } from '@dineflow/contracts';
+import { registerPhase1 } from './phase1/routes.ts';
+import type { Runtime } from './phase1/runtime.ts';
 
-export async function buildApp(logger: FastifyServerOptions['logger'] = false) {
+export async function buildApp(
+  logger: FastifyServerOptions['logger'] = false,
+  runtime?: Runtime,
+) {
   const api = Fastify({
     logger,
     bodyLimit: 32 * 1024,
@@ -76,6 +81,8 @@ export async function buildApp(logger: FastifyServerOptions['logger'] = false) {
   api.get('/openapi.json', { schema: { hide: true } }, async () =>
     api.swagger(),
   );
+
+  await registerPhase1(api, runtime);
 
   return api;
 }
