@@ -88,7 +88,14 @@ export function registerTechnicalAlerts(
     if (busy) return;
     busy = true;
     try {
-      if (capacity())
+      const measured = await runtime.capacity?.().catch(() => undefined);
+      if (
+        capacity() ||
+        Math.max(
+          measured?.database.percent ?? 0,
+          measured?.storage.percent ?? 0,
+        ) >= 70
+      )
         pending.set(
           'database_capacity',
           (pending.get('database_capacity') ?? 0) + 1,

@@ -1,10 +1,10 @@
 # DineFlow QR
 
-DineFlow QR is a multi-tenant restaurant ordering and operations platform. The GitHub repository is named QR Restaurant Ordering System. This branch establishes Phase 0 engineering foundations.
+DineFlow QR is a multi-tenant restaurant ordering and operations platform. The current standalone release candidate is `v1.0.0-rc.1`. The [installation and operations guide](docs/deployment/commercial-release.md) covers venue setup, portable backups, and the remaining launch checks.
 
 ## Local setup
 
-Use Node.js 24 LTS and pnpm 11.25.0. The four browser apps are independently built surfaces with labelled Phase 0 design previews. The cloud API exposes process liveness and OpenAPI.
+Use Node.js 24 LTS and pnpm 11.25.0. The four browser apps have live workflows and clearly labelled design previews. The API exposes liveness, release readiness and OpenAPI.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -41,5 +41,6 @@ Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.
 - [Phase 2 standalone ordering and local operation](docs/phase-2/ordering.md)
 - [Phase 3 business management and theme development](docs/phase-3/business-and-themes.md)
 - [Phase 4 integration and automation setup](docs/phase-4/integration-and-automation.md)
+- [v1.0.0 release candidate and installation](docs/deployment/commercial-release.md)
 - [Antigravity handoff](docs/handoff.md)
 - [Dependency licenses](docs/dependency-licenses.md)

@@ -64,6 +64,7 @@ async function setup(
     ...(ordering ? ['0003_phase2_ordering'] : []),
     ...(business ? ['0004_phase3_business'] : []),
     ...(automation ? ['0005_phase4_automation'] : []),
+    ...(automation ? ['0006_phase5_release'] : []),
   ]) {
     await db.exec(
       await readFile(
@@ -93,6 +94,7 @@ async function setup(
     ordering,
     business,
     automation,
+    releaseStorage: automation,
     run: role('dineflow_runtime'),
     lookup: role('dineflow_lookup'),
     key: Buffer.alloc(32, 11),
@@ -967,7 +969,52 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     });
     await expect(ticket.getByText('No garnish')).toBeVisible();
     await ticket.getByRole('button', { name: 'Accept order' }).click();
-    await ticket.getByRole('button', { name: 'Start preparation' }).click();
+    const cook = await call('login', undefined, {
+      email: accounts.kitchen,
+      password,
+    });
+    if (cook.status !== 'authenticated')
+      throw new Error('Expected kitchen session');
+    const accepted = await call(
+      'staffOrders',
+      scoped + '/orders',
+      undefined,
+      cook.accessToken,
+    );
+    const acceptedOrder = accepted.items.find((entry) => entry.id === order.id);
+    if (!acceptedOrder?.lines[0])
+      throw new Error('Expected an accepted kitchen item');
+    const kitchenPath =
+      scoped +
+      '/orders/' +
+      order.id +
+      '/items/' +
+      acceptedOrder.lines[0].id +
+      '/action';
+    const prepare = { action: 'prepare', version: acceptedOrder.version };
+    const replayKey = { 'idempotency-key': 'phase-five-kitchen-prepare' };
+    const prepared = await call(
+      'kitchenTicketProcessing',
+      kitchenPath,
+      prepare,
+      cook.accessToken,
+      replayKey,
+    );
+    const replayed = await call(
+      'kitchenTicketProcessing',
+      kitchenPath,
+      prepare,
+      cook.accessToken,
+      replayKey,
+    );
+    expect(replayed).toEqual(prepared);
+    const wrongReplay = await backend.app.inject({
+      method: 'POST',
+      url: kitchenPath,
+      payload: { action: 'ready', version: prepared.version },
+      headers: { ...replayKey, authorization: 'Bearer ' + cook.accessToken },
+    });
+    expect(wrongReplay.statusCode).toBe(409);
     await ticket.getByRole('button', { name: 'Mark ready' }).click();
     await expect(
       ticket.getByText('Ready for service', { exact: true }),
@@ -1049,6 +1096,30 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     await expect(page.getByText('Water · Completed')).toBeVisible({
       timeout: 20000,
     });
+    const bill = await call(
+      'requestService',
+      undefined,
+      { kind: 'bill' },
+      guest.guestToken,
+    );
+    expect(bill.kind).toBe('bill');
+    const billPath = scoped + '/service-requests/' + bill.id + '/action';
+    await call(
+      'serviceAction',
+      billPath,
+      { action: 'acknowledge' },
+      waiter.accessToken,
+    );
+    expect(
+      (
+        await call(
+          'serviceAction',
+          billPath,
+          { action: 'complete' },
+          waiter.accessToken,
+        )
+      ).status,
+    ).toBe('fulfilled');
     await reflow(service);
 
     const guestB = await call('joinDining', undefined, {
@@ -1156,6 +1227,35 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       headers: { authorization: 'Bearer ' + guest.guestToken },
     });
     expect(closed.statusCode).toBe(409);
+    const regular = await call(
+      'openDining',
+      scoped + '/tables/' + table.id + '/sessions',
+      {
+        durationMinutes: 60,
+        requirePin: false,
+      },
+      staff.accessToken,
+    );
+    expect(
+      (
+        await call(
+          'closeDining',
+          scoped + '/sessions/' + regular.id + '/close',
+          undefined,
+          staff.accessToken,
+        )
+      ).status,
+    ).toBe('closed');
+    expect(
+      (
+        await call(
+          'getQr',
+          scoped + '/tables/' + table.id + '/qr',
+          undefined,
+          staff.accessToken,
+        )
+      ).token,
+    ).toBe(qr.token);
   } finally {
     await backend.close();
   }

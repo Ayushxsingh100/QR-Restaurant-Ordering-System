@@ -1,3 +1,3 @@
 # Deployment
 
-Deployment configuration is reserved for a qualified host. Keep environment-specific secrets outside Git and limit runtime permissions. Phase 0 includes CI checks and builds only. See [deployment policy](../../docs/deployment/README.md).
+Phase 5 provides a Caddy reverse proxy, a systemd API service and a scheduled encrypted backup configuration for existing Linux hardware. Set deployment paths, account permissions, DNS and secrets before starting the services. Use the [commercial release guide](../../docs/deployment/commercial-release.md).

@@ -18,6 +18,7 @@ async function start() {
         ],
       },
       phase1?.runtime,
+      config.DINEFLOW_DEPLOYMENT === 'production',
     );
     if (phase1) {
       registerTechnicalAlerts(

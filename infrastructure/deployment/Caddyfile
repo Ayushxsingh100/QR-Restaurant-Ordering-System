@@ -1,0 +1,35 @@
+{$DINEFLOW_HOSTNAME} {
+    encode zstd gzip
+    header {
+        -Server
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy no-referrer
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        Strict-Transport-Security "max-age=31536000"
+        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; form-action 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
+    @api path /v1/* /health/live /health/ready
+    handle @api {
+        reverse_proxy 127.0.0.1:3000
+    }
+    redir /restaurant /restaurant/
+    redir /kitchen /kitchen/
+    redir /founder /founder/
+    handle_path /restaurant/* {
+        root * /srv/dineflow/current/apps/restaurant-admin/dist
+        file_server
+    }
+    handle_path /kitchen/* {
+        root * /srv/dineflow/current/apps/kitchen-display/dist
+        file_server
+    }
+    handle_path /founder/* {
+        root * /srv/dineflow/current/apps/founder-admin/dist
+        file_server
+    }
+    handle {
+        root * /srv/dineflow/current/apps/customer-web/dist
+        file_server
+    }
+}

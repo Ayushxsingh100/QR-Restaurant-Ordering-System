@@ -34,6 +34,7 @@ import {
 import { allocateInvite, readRestaurant } from './organization.ts';
 import { lookupQr, publicTable, qrResult } from './dining.ts';
 import { logoUrl } from './media.ts';
+import release from '../../../../package.json' with { type: 'json' };
 import { unseal } from './secrets.ts';
 import { menuClock, requireStandalone } from './menu.ts';
 
@@ -491,7 +492,11 @@ export const businessHandlers: Handlers<BusinessOperation> = {
       return paginate(rows, limit);
     });
   },
-  founderDashboard(ctx) {
+  async founderDashboard(ctx) {
+    const [capacity, backup] = await Promise.all([
+      ctx.runtime.capacity?.().catch(() => undefined),
+      ctx.runtime.backupStatus?.().catch(() => undefined),
+    ]);
     return authorized(ctx, async ({ db }) => {
       await setFlag(db, 'platform_directory', 'yes');
       const counts = required(
@@ -507,13 +512,25 @@ export const businessHandlers: Handlers<BusinessOperation> = {
         (SELECT count(*)::int FROM dineflow.branches) AS branches FROM dineflow.restaurants`,
         ),
       );
+      const platform = await readPlatform(db);
+      const percent = Math.max(
+        capacity?.database.percent ?? 0,
+        capacity?.storage.percent ?? 0,
+      );
+      const warning = [...platform.warningThresholds]
+        .sort((a, b) => Number(b) - Number(a))
+        .find((level) => percent >= Number(level));
       return {
         ...counts,
-        release: 'Phase 3 · API v1',
+        release: 'DineFlow QR ' + release.version + ' · API v1',
         database: 'reachable',
         uptimeSeconds: Math.floor(process.uptime()),
-        databaseBytes: null,
-        platform: await readPlatform(db),
+        databaseBytes: capacity?.database.bytes ?? null,
+        databasePercent: capacity?.database.percent ?? null,
+        storagePercent: capacity?.storage.percent ?? null,
+        capacityWarning: warning ?? null,
+        ...(backup ? { backup } : {}),
+        platform,
       };
     });
   },

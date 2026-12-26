@@ -134,6 +134,9 @@ export async function registerPhase1(
         smartDukaanMenuWrites: 'unsupported',
         smartDukaanKitchenProcessing: 'unsupported',
         financialBilling: 'unsupported',
+        kitchenOperationReplay: runtime?.releaseStorage
+          ? 'implemented'
+          : 'planned',
       },
     }));
 
@@ -168,6 +171,25 @@ export async function registerPhase1(
               'CAPABILITY_UNAVAILABLE',
               'Automation storage is not enabled',
             );
+          if (
+            runtime.enforceCapacity &&
+            (key === 'onboard' || key === 'uploadMedia')
+          ) {
+            const measured = await runtime.capacity?.().catch(() => undefined);
+            const limit = key === 'onboard' ? 85 : 95;
+            if (
+              !measured ||
+              Math.max(
+                measured.database.percent ?? 0,
+                measured.storage.percent,
+              ) >= limit
+            )
+              fail(
+                503,
+                'UNAVAILABLE',
+                'New onboarding or uploads are paused while infrastructure capacity is reviewed',
+              );
+          }
           const params = parse(z.record(z.string(), id), request.params ?? {});
           const body =
             'body' in endpoint ? parse(endpoint.body, request.body) : undefined;

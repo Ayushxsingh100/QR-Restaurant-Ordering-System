@@ -1,6 +1,6 @@
 {
   "name": "dineflow-qr",
-  "version": "0.0.0",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -15,7 +15,9 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "licenses:inventory": "pnpm licenses list --json | node scripts/licenses.mjs"
+    "licenses:inventory": "pnpm licenses list --json | node scripts/licenses.mjs",
+    "release": "node scripts/release.mjs",
+    "edge": "node --disable-warning=ExperimentalWarning apps/edge-service/src/server.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.1",

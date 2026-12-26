@@ -64,6 +64,9 @@ function Printable({
         <a href={shareWhatsApp(card.qr.url)} target="_blank" rel="noreferrer">
           Share table QR link on WhatsApp
         </a>
+        <a href={card.qr.url} target="_blank" rel="noreferrer">
+          Open table menu for staff-assisted ordering
+        </a>
       </div>
     </>
   );

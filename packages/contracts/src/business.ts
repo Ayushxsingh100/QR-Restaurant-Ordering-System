@@ -510,6 +510,15 @@ export const businessEndpoints = {
       database: z.literal('reachable'),
       uptimeSeconds: quantity,
       databaseBytes: quantity.nullable(),
+      databasePercent: quantity.nullable().optional(),
+      storagePercent: quantity.nullable().optional(),
+      capacityWarning: z.enum(['50', '70', '85', '95']).nullable().optional(),
+      backup: z
+        .strictObject({
+          state: z.enum(['ok', 'failed', 'stale', 'unknown']),
+          observedAt: stamp.nullable(),
+        })
+        .optional(),
       platform: settings,
     }),
   },

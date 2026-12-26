@@ -1,3 +1,14 @@
 # Backups
 
-Future encrypted export and restore automation belongs here. Use founder-controlled destinations and a separate credential with minimal rights. See [recovery requirements](../../docs/disaster-recovery/README.md).
+Run backups with a dedicated database export operator, a private founder-controlled directory and a backup key separate from the application key. PostgreSQL custom dumps include DineFlow and the dedicated database's public migration ledger. The encrypted bundle includes all referenced private media and an optional consistent SQLite snapshot. Keep the application and backup keys in independent recoverable custody.
+
+```sh
+node --env-file=/etc/dineflow/operator.env scripts/release.mjs backup
+node --env-file=/etc/dineflow/operator.env scripts/release.mjs verify-backup /path/to/backup.dqb
+```
+
+Set `DINEFLOW_BACKUP_DATABASE_URL`, `DINEFLOW_BACKUP_DIR`, `DINEFLOW_MEDIA_DIR`, `DINEFLOW_BACKUP_KEY` and `DINEFLOW_BACKUP_KEEP` in the operator file. Set `DINEFLOW_EDGE_DATABASE` only if that protected SQLite file is available. The export operator must be able to read all forced-RLS rows in the dedicated database. Use the scheduled [backup service](../deployment/dineflow-backup.service) and [daily timer](../deployment/dineflow-backup.timer), or a private host scheduler. Set `DINEFLOW_BACKUP_STATUS_FILE` in both environment files. For the supplied root-run timer, give the status directory owner `root`, group `dineflow`, and mode `2750` so the API can read the status file without reading the backup archive or key. The founder dashboard flags a failed or stale run. Monitor the timer exit status as well.
+
+Restore into an empty, isolated PostgreSQL database with the two group roles provisioned. Set `DINEFLOW_RESTORE_URL`, an absolute unused `DINEFLOW_RESTORE_MEDIA_DIR`, and an unused `DINEFLOW_RESTORE_EDGE_DATABASE` when the bundle contains SQLite. Run `node --env-file=/etc/dineflow/operator.env scripts/release.mjs restore /path/to/backup.dqb`, then verify the restored orders, images, original QR links, access roles and edge queue before switching traffic. Run the API in production mode against the verified target only after the old writer is fenced. Physical PostgreSQL recovery and catch-up of orders after the last backup require an infrastructure-specific plan.
+
+Daily scheduling implies a recovery point of up to approximately one backup interval, with extra exposure if a job fails. A 15-minute objective needs a qualified 15-minute backup schedule or WAL archival and independent disk capacity. The synthetic PostgreSQL 17.12 drill measured 1.1 seconds to back up and 2.5 seconds to restore. It recovered the original QR token, order, media and pending SQLite action, and rejected a modified archive. These timings exclude venue cutover and do not establish a production recovery objective. Temporary plaintext is staged only under a private directory. Use encrypted disks and restrict directory ACLs, and schedule cleanup of abandoned private staging directories after a process or host failure.

@@ -1,4 +1,4 @@
-import { idempotencyKeySchema } from '@dineflow/contracts';
+import { idempotencyKeySchema, orderView } from '@dineflow/contracts';
 import { canTransition } from '@dineflow/order-engine';
 import type { Context, Handlers } from './request.ts';
 import { authorized, parameter } from './request.ts';
@@ -300,6 +300,41 @@ export const orderCommands: Handlers<
       const id = parameter(ctx, 'orderId');
       const item = parameter(ctx, 'orderItemId');
       const order = required(await lockOrder(db, id), 'Order unavailable');
+      const operation = ctx.idempotencyKey;
+      if (
+        operation &&
+        (!ctx.runtime.releaseStorage ||
+          !idempotencyKeySchema.safeParse(operation).success)
+      )
+        fail(
+          400,
+          'INVALID_INPUT',
+          'Kitchen retry requires an enabled idempotency store and a valid key',
+        );
+      const fingerprint = digest(JSON.stringify([item, action, version]));
+      if (operation) {
+        const prior = await one<{
+          actor: string;
+          fingerprint: string;
+          response: unknown;
+        }>(
+          db,
+          `
+          SELECT actor_id AS actor,request_digest AS fingerprint,response
+          FROM dineflow.kitchen_operation_receipts WHERE order_id=$1 AND operation_id=$2
+        `,
+          [id, operation],
+        );
+        if (prior) {
+          if (prior.actor !== actor.id || prior.fingerprint !== fingerprint)
+            fail(
+              409,
+              'CONFLICT',
+              'This kitchen operation key was used with different details or credentials',
+            );
+          return orderView.parse(prior.response);
+        }
+      }
       if (order.version !== version)
         fail(409, 'STALE_REVISION', 'Refresh this order before updating it');
       if (!['accepted', 'in_progress', 'ready'].includes(order.status))
@@ -343,7 +378,7 @@ export const orderCommands: Handlers<
               ? 'completed'
               : order.status;
       await audit(db, actor, 'kitchen_item.' + action, item);
-      return updateOrder(
+      const result = await updateOrder(
         db,
         actor,
         id,
@@ -352,6 +387,15 @@ export const orderCommands: Handlers<
         next,
         'item_' + action,
       );
+      if (operation)
+        await db.query(
+          `
+          INSERT INTO dineflow.kitchen_operation_receipts(restaurant_id,branch_id,order_id,operation_id,actor_id,request_digest,response)
+          VALUES(dineflow.current_restaurant(),dineflow.current_branch(),$1,$2,$3,$4,$5::jsonb)
+        `,
+          [id, operation, actor.id, fingerprint, JSON.stringify(result)],
+        );
+      return result;
     });
   },
 };

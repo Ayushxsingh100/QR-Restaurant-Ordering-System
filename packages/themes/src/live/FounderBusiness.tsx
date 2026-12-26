@@ -839,13 +839,48 @@ export default function FounderBusiness({
               </div>
               <div>
                 <dt>Database storage</dt>
-                <dd>{request.data.databaseBytes ?? 'Unavailable'}</dd>
+                <dd>
+                  {request.data.databaseBytes == null
+                    ? 'Unavailable'
+                    : Math.round(request.data.databaseBytes / 1048576) + ' MiB'}
+                </dd>
               </div>
               <div>
-                <dt>Hosted capacity</dt>
-                <dd>Unavailable</dd>
+                <dt>Database budget in use</dt>
+                <dd>
+                  {request.data.databasePercent == null
+                    ? 'Budget unavailable'
+                    : request.data.databasePercent + '%'}
+                </dd>
+              </div>
+              <div>
+                <dt>Media filesystem in use</dt>
+                <dd>
+                  {request.data.storagePercent == null
+                    ? 'Unavailable'
+                    : request.data.storagePercent + '%'}
+                </dd>
+              </div>
+              <div>
+                <dt>Encrypted backup</dt>
+                <dd>
+                  {request.data.backup?.state ?? 'Unavailable'}{' '}
+                  {request.data.backup?.observedAt &&
+                    new Date(request.data.backup.observedAt).toLocaleString()}
+                </dd>
               </div>
             </dl>
+            {request.data.capacityWarning && (
+              <p role="status">
+                Capacity reached the {request.data.capacityWarning}% warning
+                threshold.
+              </p>
+            )}
+            {request.data.backup && request.data.backup.state !== 'ok' && (
+              <p role="alert">
+                Review the latest encrypted backup result before an update.
+              </p>
+            )}
             <button className="live-primary" onClick={onboard}>
               Onboard restaurant
             </button>

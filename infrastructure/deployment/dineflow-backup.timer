@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily DineFlow backup schedule
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=2m
+
+[Install]
+WantedBy=timers.target

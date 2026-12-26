@@ -9,6 +9,7 @@ export default defineConfig([
       '**/coverage/**',
       'playwright-report/**',
       'test-results/**',
+      '.release-drill/**',
     ],
   },
   { files: ['**/*.{js,mjs}'], extends: [eslint.configs.recommended] },

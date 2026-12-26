@@ -27,6 +27,17 @@ export interface Runtime {
   readonly ordering?: boolean;
   readonly business?: boolean;
   readonly automation?: boolean;
+  readonly releaseStorage?: boolean;
+  readonly enforceCapacity?: boolean;
+  readonly readiness?: () => Promise<void>;
+  readonly backupStatus?: () => Promise<{
+    state: 'ok' | 'failed' | 'stale' | 'unknown';
+    observedAt: string | null;
+  }>;
+  readonly capacity?: () => Promise<{
+    database: { bytes: number; budget: number | null; percent: number | null };
+    storage: { bytes: number; budget: number; percent: number };
+  }>;
   readonly run: Transaction;
   readonly lookup: Transaction;
   readonly key: Buffer;
@@ -43,12 +54,13 @@ export interface Actor {
 }
 
 export class PhaseError extends Error {
-  constructor(
-    readonly statusCode: number,
-    readonly code: ErrorCode,
-    message: string,
-  ) {
+  readonly statusCode: number;
+  readonly code: ErrorCode;
+
+  constructor(statusCode: number, code: ErrorCode, message: string) {
     super(message);
+    this.statusCode = statusCode;
+    this.code = code;
   }
 }
 

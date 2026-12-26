@@ -1,4 +1,6 @@
-import { readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { access, mkdir, readFile, statfs } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
 import pg from 'pg';
 import { z } from 'zod';
 import { localMedia } from './media.ts';
@@ -39,12 +41,29 @@ const settings = z.object({
     ),
   DINEFLOW_MEDIA_DIR: z.string().min(1),
   DINEFLOW_PG_CA_FILE: z.string().min(1).optional(),
+  DINEFLOW_DATABASE_BUDGET_BYTES: z.coerce.number().int().positive().optional(),
+  DINEFLOW_BACKUP_STATUS_FILE: z.string().refine(isAbsolute).optional(),
+  DINEFLOW_BACKUP_FRESHNESS_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(15)
+    .max(10080)
+    .default(1560),
 });
 
 export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
   if (!env.DINEFLOW_DATABASE_URL && !env.DINEFLOW_LOOKUP_DATABASE_URL)
     return undefined;
   const config = settings.parse(env);
+  const production = env.DINEFLOW_DEPLOYMENT === 'production';
+  if (
+    production &&
+    (!isAbsolute(config.DINEFLOW_MEDIA_DIR) ||
+      new Set(Buffer.from(config.DINEFLOW_SECRET_KEY, 'base64url')).size < 8)
+  )
+    throw new Error(
+      'Production requires an absolute media path and an independently generated key',
+    );
   const applicationUrl = new URL(config.DINEFLOW_DATABASE_URL);
   const lookupUrl = new URL(config.DINEFLOW_LOOKUP_DATABASE_URL);
   if (
@@ -65,6 +84,7 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
     max,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 3_000,
+    query_timeout: 6_000,
     ssl:
       !ca && loopback(url)
         ? false
@@ -90,14 +110,102 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       enabled: boolean;
       business: boolean;
       automation: boolean;
+      release: boolean;
     }>(
-      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation",
+      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release",
     );
+    if (
+      production &&
+      !(
+        schema?.release &&
+        schema.automation &&
+        schema.business &&
+        schema.enabled
+      )
+    )
+      throw new Error('Production schema is incomplete');
+    await mkdir(config.DINEFLOW_MEDIA_DIR, { recursive: true, mode: 0o700 });
+    await access(config.DINEFLOW_MEDIA_DIR, constants.W_OK);
+    let capacitySample:
+      ReturnType<NonNullable<Runtime['capacity']>> | undefined;
+    let nextSample = 0;
+    const capacity: NonNullable<Runtime['capacity']> = () => {
+      if (capacitySample && Date.now() < nextSample) return capacitySample;
+      nextSample = Date.now() + 30000;
+      capacitySample = Promise.all([
+        pool.query<{ bytes: number }>(
+          'SELECT pg_database_size(current_database())::float8 AS bytes',
+        ),
+        statfs(config.DINEFLOW_MEDIA_DIR),
+      ]).then(([db, fs]) => {
+        const bytes = db.rows[0]?.bytes ?? 0;
+        const budget = config.DINEFLOW_DATABASE_BUDGET_BYTES ?? null;
+        const disk = fs.blocks * fs.bsize;
+        const used = (fs.blocks - fs.bavail) * fs.bsize;
+        return {
+          database: {
+            bytes,
+            budget,
+            percent: budget ? Math.floor((bytes / budget) * 100) : null,
+          },
+          storage: {
+            bytes: used,
+            budget: disk,
+            percent: Math.floor((used / disk) * 100),
+          },
+        };
+      });
+      return capacitySample;
+    };
     const runtime: Runtime = {
       run: transaction(pool),
       ordering: schema?.enabled === true,
       business: schema?.business === true,
       automation: schema?.automation === true,
+      releaseStorage: schema?.release === true,
+      enforceCapacity: production,
+      readiness: async () => {
+        await Promise.all([
+          pool.query('SELECT 1'),
+          lookup.query('SELECT 1'),
+          statfs(config.DINEFLOW_MEDIA_DIR),
+        ]);
+      },
+      capacity,
+      ...(config.DINEFLOW_BACKUP_STATUS_FILE
+        ? {
+            backupStatus: async () => {
+              try {
+                const header = z
+                  .strictObject({
+                    state: z.enum(['ok', 'failed']),
+                    observedAt: z.iso.datetime(),
+                    elapsedMs: z.number(),
+                  })
+                  .parse(
+                    JSON.parse(
+                      await readFile(
+                        config.DINEFLOW_BACKUP_STATUS_FILE ?? '',
+                        'utf8',
+                      ),
+                    ),
+                  );
+                const stale =
+                  Date.now() - Date.parse(header.observedAt) >
+                  config.DINEFLOW_BACKUP_FRESHNESS_MINUTES * 60000;
+                return {
+                  state:
+                    header.state === 'ok' && stale
+                      ? ('stale' as const)
+                      : header.state,
+                  observedAt: header.observedAt,
+                };
+              } catch {
+                return { state: 'unknown' as const, observedAt: null };
+              }
+            },
+          }
+        : {}),
       lookup: transaction(lookup),
       key: Buffer.from(config.DINEFLOW_SECRET_KEY, 'base64url'),
       publicUrl: new URL(config.DINEFLOW_PUBLIC_BASE_URL),

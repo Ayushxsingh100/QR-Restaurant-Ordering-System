@@ -6,16 +6,18 @@ import { z } from 'zod';
 import { apiErrorSchema, healthResponseSchema } from '@dineflow/contracts';
 import { registerPhase1 } from './phase1/routes.ts';
 import type { Runtime } from './phase1/runtime.ts';
+import release from '../../../package.json' with { type: 'json' };
 
 export async function buildApp(
   logger: FastifyServerOptions['logger'] = false,
   runtime?: Runtime,
+  production = false,
 ) {
   const api = Fastify({
     logger,
     bodyLimit: 32 * 1024,
     logController: new Fastify.LogController({ disableRequestLogging: true }),
-    trustProxy: false,
+    trustProxy: production ? '127.0.0.1' : false,
     requestTimeout: 10_000,
   });
 
@@ -29,6 +31,19 @@ export async function buildApp(
             ? 'BAD_REQUEST'
             : 'INTERNAL_ERROR',
     requestId,
+  });
+  api.addHook('onRequest', async (request, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'no-referrer');
+    reply.header('X-Frame-Options', 'DENY');
+    if (
+      production &&
+      request.headers['sec-fetch-site'] === 'cross-site' &&
+      request.method !== 'GET' &&
+      request.method !== 'HEAD'
+    ) {
+      return reply.code(403).send(respond(403, request.id));
+    }
   });
 
   api.setErrorHandler((error, request, reply) => {
@@ -59,7 +74,7 @@ export async function buildApp(
   await api.register(swagger, {
     openapi: {
       openapi: '3.1.0',
-      info: { title: 'DineFlow QR', version: '0.0.0' },
+      info: { title: 'DineFlow QR', version: release.version },
     },
   });
 
@@ -76,6 +91,24 @@ export async function buildApp(
       },
     },
     async () => ({ status: 'ok' as const }),
+  );
+
+  api.get(
+    '/health/ready',
+    { schema: { hide: true } },
+    async (_request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      try {
+        if (!runtime?.readiness || !runtime.releaseStorage)
+          throw new Error('Release storage unavailable');
+        await runtime.readiness();
+        return { status: 'ready', version: release.version };
+      } catch {
+        return reply
+          .code(503)
+          .send({ status: 'unavailable', version: release.version });
+      }
+    },
   );
 
   api.get('/openapi.json', { schema: { hide: true } }, async () =>
