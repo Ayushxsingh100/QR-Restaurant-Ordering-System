@@ -26,6 +26,7 @@ export interface MediaStore {
 export interface Runtime {
   readonly ordering?: boolean;
   readonly business?: boolean;
+  readonly automation?: boolean;
   readonly run: Transaction;
   readonly lookup: Transaction;
   readonly key: Buffer;
@@ -97,7 +98,10 @@ export function setFlag(
     | 'lookup_digest'
     | 'invitation_digest'
     | 'platform_directory'
-    | 'inventory',
+    | 'inventory'
+    | 'notification_recipient'
+    | 'technical_worker'
+    | 'push_worker',
   value: string,
 ) {
   return db.query('SELECT set_config($1, $2, true)', [

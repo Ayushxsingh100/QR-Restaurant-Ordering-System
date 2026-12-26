@@ -1,4 +1,5 @@
 import type { OperatingMode, TenantScope } from '@dineflow/core';
+export * from './connected.ts';
 
 export const capabilities = [
   'catalogue',

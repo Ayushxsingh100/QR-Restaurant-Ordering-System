@@ -156,6 +156,20 @@ export function localClock(timezone: string) {
   };
 }
 
+export function restaurantIsOpen(
+  hours: Awaited<ReturnType<typeof readRestaurant>>['hours'],
+  timezone: string,
+) {
+  const clock = localClock(timezone);
+  return (
+    !hours.length ||
+    hours.some(
+      ({ day, opens, closes }) =>
+        day === clock.day && opens <= clock.time && clock.time < closes,
+    )
+  );
+}
+
 async function protectUnfinished(db: Sql, sessionId: string) {
   await db.query(
     'SELECT session_id FROM dineflow.dining_sessions WHERE session_id=$1 FOR UPDATE',
@@ -376,7 +390,17 @@ export const diningHandlers: Handlers<
     return authorized(ctx, async (auth) => {
       requireDiningPermission(auth);
       const { db, actor } = auth;
-      requireStandalone((await readRestaurant(db)).mode);
+      const restaurant = await readRestaurant(db);
+      requireStandalone(restaurant.mode);
+      if (
+        ctx.runtime.automation &&
+        !restaurantIsOpen(restaurant.hours, restaurant.timezone)
+      )
+        fail(
+          409,
+          'CAPABILITY_UNAVAILABLE',
+          'The restaurant is outside its configured opening hours',
+        );
       await requireFeature(db, 'guest', ctx.runtime.business);
       const tableId = parameter(ctx, 'tableId');
       required(

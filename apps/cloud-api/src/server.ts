@@ -1,6 +1,8 @@
 import { readApiConfig } from '@dineflow/configuration';
 import { buildApp } from './app.ts';
 import { phase1Connection } from './phase1/connection.ts';
+import { registerTechnicalAlerts } from './phase1/technical-alerts.ts';
+import { registerBrowserPush } from './phase1/browser-push.ts';
 
 async function start() {
   const config = readApiConfig(process.env);
@@ -17,7 +19,16 @@ async function start() {
       },
       phase1?.runtime,
     );
-    if (phase1) api.addHook('onClose', () => phase1.close());
+    if (phase1) {
+      registerTechnicalAlerts(
+        api,
+        phase1.runtime,
+        process.env,
+        phase1.poolUnderPressure,
+      );
+      registerBrowserPush(api, phase1.runtime, process.env);
+      api.addHook('onClose', () => phase1.close());
+    }
 
     for (const signal of ['SIGINT', 'SIGTERM'] as const) {
       process.once(signal, () => {

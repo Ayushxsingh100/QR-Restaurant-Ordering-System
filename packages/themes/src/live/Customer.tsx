@@ -5,6 +5,7 @@ import { contrast } from '../frontend/contrast.ts';
 import { api, ApiError, mediaUrl, money } from './api.ts';
 import type { Output } from './api.ts';
 import type { CartLine, Translate } from './GuestOrdering.tsx';
+import { shareWhatsApp } from './sharing.ts';
 import {
   Field,
   form,
@@ -320,6 +321,15 @@ function DigitalMenu({
     capability.data?.capabilities.orderSubmission === 'implemented';
   const business =
     capability.data?.capabilities.publicPresentation === 'implemented';
+  const automation =
+    capability.data?.capabilities.publicAutomation === 'implemented';
+  const extras = useRead(
+    (signal) =>
+      automation
+        ? api('publicAutomation', { signal, body: { qrToken } })
+        : Promise.resolve(undefined),
+    'guest-automation:' + automation,
+  );
   const presentation = useRead(
     (signal) =>
       business
@@ -472,7 +482,11 @@ function DigitalMenu({
             {filtered.map((item) => {
               const image = mediaUrl(item.imageUrl);
               return (
-                <li key={item.id} className="customer-dish">
+                <li
+                  key={item.id}
+                  id={'dish-' + item.id}
+                  className="customer-dish"
+                >
                   {image && (
                     <img
                       className="menu-photo live-food"
@@ -497,6 +511,27 @@ function DigitalMenu({
                       )}
                     </p>
                     <h3>{item.name}</h3>
+                    {extras.data?.suggestions.featured.includes(item.id) && (
+                      <span>{t('Featured', 'विशेष')}</span>
+                    )}
+                    {extras.data?.popular.includes(item.id) && (
+                      <span>{t('Popular', 'लोकप्रिय')}</span>
+                    )}
+                    {extras.data?.suggestions.recommendations
+                      .filter((row) => row.item === item.id)
+                      .map((row) => {
+                        const suggested = filtered.find(
+                          (dish) => dish.id === row.addOn,
+                        );
+                        return suggested ? (
+                          <p key={row.addOn}>
+                            {t('Pairs with', 'इसके साथ आज़माएँ')}{' '}
+                            <a href={'#dish-' + suggested.id}>
+                              {suggested.name}
+                            </a>
+                          </p>
+                        ) : null;
+                      })}
                     <p>{item.description}</p>
                     <strong>{price(item.priceMinor)}</strong>
                     <details
@@ -609,6 +644,7 @@ function DigitalMenu({
             change={setCart}
             t={t}
             language={language}
+            automation={automation}
             lock={setLocked}
             onClosed={() => {
               setClosed(true);
@@ -725,6 +761,28 @@ function DigitalMenu({
           </button>
         )}
       </header>
+      {extras.data && (
+        <div className="visual-nav">
+          {extras.data.whatsapp && (
+            <a
+              href={shareWhatsApp(extras.data.message, extras.data.whatsapp)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
+            </a>
+          )}
+          {extras.data.displayUrl && (
+            <a
+              href={shareWhatsApp(extras.data.displayUrl)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('Share menu', 'मेनू साझा करें')}
+            </a>
+          )}
+        </div>
+      )}
       {visual && visual.navigation !== 'none' && (
         <nav
           className="visual-nav"

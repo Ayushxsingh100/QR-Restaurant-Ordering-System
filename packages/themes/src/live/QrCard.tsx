@@ -3,6 +3,7 @@ import qrcode from 'qrcode-generator';
 import { api, ApiError, mediaUrl } from './api.ts';
 import type { Output, Scope } from './api.ts';
 import { Confirm, TaskStatus, useTask } from './ui.tsx';
+import { shareWhatsApp } from './sharing.ts';
 
 type Card = { qr: Output<'getQr'>; logo?: string; brand?: string };
 const filename = (label: string) =>
@@ -60,6 +61,9 @@ function Printable({
         <button type="button" onClick={() => window.print()}>
           Print table card
         </button>
+        <a href={shareWhatsApp(card.qr.url)} target="_blank" rel="noreferrer">
+          Share table QR link on WhatsApp
+        </a>
       </div>
     </>
   );

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   contractVersion,
   businessEndpoints,
+  automationEndpoints,
   id,
   orderingEndpoints,
   phase1Endpoints,
@@ -23,6 +24,8 @@ import { parameter } from './request.ts';
 import { themeHandlers } from './themes.ts';
 import { orderingHandlers } from './ordering.ts';
 import { businessHandlers } from './business.ts';
+import { automationHandlers } from './automation.ts';
+import { notificationWorker } from './browser-push.ts';
 
 type RoutedOperation = Exclude<Phase1Operation, 'capabilities' | 'publicMedia'>;
 const handlers: Handlers<RoutedOperation> = {
@@ -33,6 +36,7 @@ const handlers: Handlers<RoutedOperation> = {
   ...themeHandlers,
   ...orderingHandlers,
   ...businessHandlers,
+  ...automationHandlers,
   uploadMedia: upload,
 };
 
@@ -98,6 +102,17 @@ export async function registerPhase1(
       { schema: { hide: true } },
       async () => openapi,
     );
+    api.get(
+      '/v1/notification-worker.js',
+      { schema: { hide: true } },
+      async (_request, reply) => {
+        if (!runtime?.automation)
+          fail(404, 'NOT_FOUND', 'Notification worker is unavailable');
+        return reply
+          .type('application/javascript; charset=utf-8')
+          .send(notificationWorker);
+      },
+    );
     api.get('/v1/capabilities', { schema: { hide: true } }, async () => ({
       contractVersion,
       release: runtime ? 'ready' : 'checkpoint',
@@ -109,7 +124,9 @@ export async function registerPhase1(
             (runtime &&
               (phase1Implemented.includes(key as Phase1Operation) ||
                 (runtime.ordering && Object.hasOwn(orderingEndpoints, key)) ||
-                (runtime.business && Object.hasOwn(businessEndpoints, key))))
+                (runtime.business && Object.hasOwn(businessEndpoints, key)) ||
+                (runtime.automation &&
+                  Object.hasOwn(automationEndpoints, key))))
               ? 'implemented'
               : 'planned',
           ]),
@@ -144,6 +161,12 @@ export async function registerPhase1(
               409,
               'CAPABILITY_UNAVAILABLE',
               'Business management storage is not enabled',
+            );
+          if (Object.hasOwn(automationEndpoints, key) && !runtime.automation)
+            fail(
+              409,
+              'CAPABILITY_UNAVAILABLE',
+              'Automation storage is not enabled',
             );
           const params = parse(z.record(z.string(), id), request.params ?? {});
           const body =

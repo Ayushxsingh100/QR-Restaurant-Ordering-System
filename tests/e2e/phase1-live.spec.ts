@@ -13,6 +13,7 @@ import {
 import type { Transaction } from '../../apps/cloud-api/src/phase1/runtime.ts';
 import { customerThemeCatalogue } from '@dineflow/themes/catalogue';
 import {
+  automationDefaults,
   defaultVisualTheme,
   phase1Endpoints,
   phase1Fixtures,
@@ -54,6 +55,7 @@ async function setup(
   context: BrowserContext,
   ordering = false,
   business = false,
+  automation = false,
 ) {
   const db = new PGlite();
   for (const migration of [
@@ -61,6 +63,7 @@ async function setup(
     '0002_phase1',
     ...(ordering ? ['0003_phase2_ordering'] : []),
     ...(business ? ['0004_phase3_business'] : []),
+    ...(automation ? ['0005_phase4_automation'] : []),
   ]) {
     await db.exec(
       await readFile(
@@ -89,6 +92,7 @@ async function setup(
   const app = await buildApp(false, {
     ordering,
     business,
+    automation,
     run: role('dineflow_runtime'),
     lookup: role('dineflow_lookup'),
     key: Buffer.alloc(32, 11),
@@ -667,7 +671,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     'The customer is resized to 320 px within this workflow.',
   );
   test.setTimeout(120_000);
-  const backend = await setup(context, true, true);
+  const backend = await setup(context, true, true, true);
   try {
     async function call<K extends keyof typeof phase1Endpoints>(
       key: K,
@@ -1002,6 +1006,37 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       guest.guestToken,
     );
     expect(duplicate.id).toBe(requested.id);
+    const staffFeed = await call(
+      'staffNotifications',
+      scoped + '/automation/notifications',
+      undefined,
+      staff.accessToken,
+    );
+    expect(
+      staffFeed.items.filter((item) => item.reference === requested.id),
+    ).toEqual([
+      expect.objectContaining({ kind: 'service_request', read: false }),
+    ]);
+    const guestFeed = await call(
+      'guestNotifications',
+      undefined,
+      undefined,
+      guest.guestToken,
+    );
+    const ready = guestFeed.items.find((item) => item.kind === 'kitchen_ready');
+    expect(ready).toBeTruthy();
+    if (!ready) throw new Error('Expected a kitchen ready notification');
+    await call(
+      'guestReadNotification',
+      undefined,
+      { id: ready.id },
+      guest.guestToken,
+    );
+    expect(
+      (
+        await call('guestNotifications', undefined, undefined, guest.guestToken)
+      ).items.find((item) => item.id === ready.id)?.read,
+    ).toBe(true);
     await service
       .getByRole('button', { name: 'Service requests', exact: true })
       .click();
@@ -1020,6 +1055,16 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       qrToken: qr.token,
       pin,
     });
+    expect(
+      (
+        await call(
+          'guestNotifications',
+          undefined,
+          undefined,
+          guestB.guestToken,
+        )
+      ).items,
+    ).toHaveLength(0);
     const lines = [
       {
         itemId: item.id,
@@ -1125,7 +1170,7 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
     'This workflow includes a 320 px customer check and desktop administration.',
   );
   test.setTimeout(120_000);
-  const backend = await setup(context, true, true);
+  const backend = await setup(context, true, true, true);
   try {
     async function call<K extends keyof typeof phase1Endpoints>(
       key: K,
@@ -1219,6 +1264,86 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
       '/v1/business/founder/restaurants/' + org.restaurant.id;
     const founderHeaders = { authorization: 'Bearer ' + platform.accessToken };
     const ownerHeaders = { authorization: 'Bearer ' + staff.accessToken };
+    const setupProvider = await call(
+      'saveOwnerIntegration',
+      scope + '/automation/integration',
+      {
+        organizationRef: 'test-org',
+        branchRef: 'test-branch',
+        secretAlias: 'SYNTHETIC_PROVIDER_ALIAS',
+        enabled: true,
+      },
+      staff.accessToken,
+    );
+    expect(setupProvider.health).toBe('unverified');
+    expect(JSON.stringify(setupProvider)).not.toContain(
+      'SYNTHETIC_PROVIDER_ALIAS',
+    );
+    const checkedProvider = await call(
+      'checkOwnerIntegration',
+      scope + '/automation/integration/check',
+      undefined,
+      staff.accessToken,
+    );
+    expect(checkedProvider.checkedAt).not.toBeNull();
+    expect(
+      checkedProvider.capabilities.every(
+        (item) => item.status === 'unverified',
+      ),
+    ).toBe(true);
+    const unrelated = await backend.app.inject({
+      method: 'GET',
+      url:
+        '/v1/restaurants/' +
+        second.restaurant.id +
+        '/branches/' +
+        second.branch.id +
+        '/automation/integration',
+      headers: ownerHeaders,
+    });
+    expect(unrelated.statusCode).toBe(403);
+    const unqualified = await backend.app.inject({
+      method: 'PUT',
+      url:
+        '/v1/founder/restaurants/' +
+        org.restaurant.id +
+        '/branches/' +
+        org.branch.id +
+        '/integration/mode',
+      headers: founderHeaders,
+      payload: { mode: 'smartdukaan' },
+    });
+    expect(unqualified.statusCode).toBe(409);
+    await call(
+      'saveAutomation',
+      scope + '/automation',
+      {
+        ...automationDefaults,
+        displayEnabled: true,
+        whatsapp: '+919876543210',
+        message: 'Hello from the synthetic menu',
+      },
+      staff.accessToken,
+    );
+    const automation = await call(
+      'branchAutomation',
+      scope + '/automation',
+      undefined,
+      staff.accessToken,
+    );
+    if (!automation.displayUrl)
+      throw new Error('Expected the read-only menu link');
+    const display = new URL(automation.displayUrl).searchParams.get('display');
+    expect(
+      (await call('digitalMenu', '/v1/public/displays/' + display)).restaurant,
+    ).toBe(profile.name);
+    await call(
+      'saveFounderDemo',
+      undefined,
+      { enabled: true },
+      platform.accessToken,
+    );
+    expect(await call('publicDemo')).toEqual({ enabled: true });
     const stations = { names: ['Grill', 'Cold station'] };
     await call(
       'setKitchenStations',

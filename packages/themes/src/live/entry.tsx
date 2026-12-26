@@ -13,6 +13,9 @@ const Customer = lazy(() => import('./Customer.tsx'));
 const Restaurant = lazy(() => import('./Restaurant.tsx'));
 const Kitchen = lazy(() => import('./Kitchen.tsx'));
 const Founder = lazy(() => import('./Founder.tsx'));
+const DigitalMenu = lazy(async () => ({
+  default: (await import('./AutomationWorkspace.tsx')).DigitalMenu,
+}));
 
 const params = new URLSearchParams(window.location.search);
 function takeQrFragment() {
@@ -60,11 +63,49 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
     discovery.data.capabilities.orderSubmission === 'implemented';
   const business =
     discovery.data.capabilities.founderDirectory === 'implemented';
+  const automation =
+    discovery.data.capabilities.branchAutomation === 'implemented';
   if (surface === 'restaurant-admin')
-    return <Restaurant ordering={ordering} business={business} />;
+    return (
+      <Restaurant
+        ordering={ordering}
+        business={business}
+        automation={automation}
+      />
+    );
   if (surface === 'kitchen')
-    return <Kitchen ordering={ordering} business={business} />;
-  return <Founder business={business} />;
+    return (
+      <Kitchen
+        ordering={ordering}
+        business={business}
+        automation={automation}
+      />
+    );
+  return <Founder business={business} automation={automation} />;
+}
+
+function Demo({ heading }: { heading: string }) {
+  const request = useRead((signal) => api('publicDemo', { signal }), 'demo');
+  if (request.pending)
+    return (
+      <Workspace surface="customer">
+        <Loading />
+      </Workspace>
+    );
+  if (!request.data?.enabled)
+    return (
+      <Workspace surface="customer">
+        <Panel title="Demonstration mode is unavailable" />
+      </Workspace>
+    );
+  return (
+    <>
+      <p className="live-notice" role="status">
+        Demonstration mode. Synthetic menu and order data.
+      </p>
+      <Preview surface="customer" heading={heading} />
+    </>
+  );
 }
 
 export function Application({
@@ -93,7 +134,13 @@ export function Application({
         </Workspace>
       }
     >
-      {surface === 'customer' && scan.token !== null ? (
+      {surface === 'customer' && params.has('display') ? (
+        <Workspace surface="customer">
+          <DigitalMenu id={params.get('display') ?? ''} />
+        </Workspace>
+      ) : surface === 'customer' && params.get('demo') === '1' ? (
+        <Demo heading={heading} />
+      ) : surface === 'customer' && scan.token !== null ? (
         <Customer key={scan.revision} qrToken={scan.token} />
       ) : params.get('preview') === '1' ? (
         <Preview surface={surface} heading={heading} />

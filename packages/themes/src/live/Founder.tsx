@@ -28,6 +28,9 @@ import {
 
 const Studio = lazy(() => import('./Studio.tsx'));
 const FounderBusiness = lazy(() => import('./FounderBusiness.tsx'));
+const FounderAutomation = lazy(async () => ({
+  default: (await import('./AutomationWorkspace.tsx')).FounderAutomation,
+}));
 const VisualStudio = lazy(() => import('./VisualStudio.tsx'));
 type Created = Output<'onboard'>;
 type RecordView = {
@@ -413,9 +416,23 @@ function Configuration({
   );
 }
 
-function Console({ token, business }: { token: string; business: boolean }) {
+function Console({
+  token,
+  business,
+  automation,
+}: {
+  token: string;
+  business: boolean;
+  automation: boolean;
+}) {
   const [page, setPage] = useState<
-    'directory' | 'onboard' | 'policy' | 'themes' | 'health' | 'visual'
+    | 'directory'
+    | 'onboard'
+    | 'policy'
+    | 'themes'
+    | 'health'
+    | 'visual'
+    | 'automation'
   >('directory');
   const [records, setRecords] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState<RecordView>();
@@ -428,6 +445,7 @@ function Console({ token, business }: { token: string; business: boolean }) {
     ...(business
       ? { visual: 'Visual Theme Studio' }
       : { health: 'Service status' }),
+    ...(automation ? { automation: 'Integrations & automation' } : {}),
   } as const;
   function change(record: RecordView) {
     const existing = records.find(
@@ -457,6 +475,11 @@ function Console({ token, business }: { token: string; business: boolean }) {
           </button>
         ))}
       </nav>
+      {page === 'automation' && automation && (
+        <Suspense fallback={<Loading />}>
+          <FounderAutomation token={token} />
+        </Suspense>
+      )}
       {page === 'directory' && business && (
         <Suspense fallback={<Loading />}>
           <FounderBusiness
@@ -585,10 +608,18 @@ function Console({ token, business }: { token: string; business: boolean }) {
   );
 }
 
-export default function FounderApp({ business }: { business: boolean }) {
+export default function FounderApp({
+  business,
+  automation,
+}: {
+  business: boolean;
+  automation: boolean;
+}) {
   return (
     <Auth surface="founder">
-      {(token) => <Console token={token} business={business} />}
+      {(token) => (
+        <Console token={token} business={business} automation={automation} />
+      )}
     </Auth>
   );
 }

@@ -30,6 +30,10 @@ const Menu = lazy(() => import('./MenuAdmin.tsx'));
 const Tables = lazy(() => import('./TableAdmin.tsx'));
 const Operations = lazy(() => import('./Operations.tsx'));
 const BusinessWorkspace = lazy(() => import('./BusinessWorkspace.tsx'));
+const AutomationWorkspace = lazy(async () => ({
+  default: (await import('./AutomationWorkspace.tsx')).BranchAutomation,
+}));
+const Notifications = lazy(() => import('./Notifications.tsx'));
 type Restaurant = Output<'getRestaurant'>;
 type Branch = Output<'createBranch'>;
 type Page =
@@ -39,7 +43,8 @@ type Page =
   | 'menu'
   | 'tables'
   | 'operations'
-  | 'business';
+  | 'business'
+  | 'automation';
 
 export function ContextPicker({
   onSelect,
@@ -460,12 +465,14 @@ function BranchWorkspace({
   change,
   ordering,
   business,
+  automation,
 }: {
   token: string;
   scope: Scope;
   change: (scope: Scope) => void;
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   const profile = useRead(
     (signal) =>
@@ -513,6 +520,11 @@ function BranchWorkspace({
     { id: 'staff', label: 'Staff', access: Boolean(profile.data) },
     { id: 'menu', label: 'Menu', access: Boolean(menu.data) },
     { id: 'tables', label: 'Tables & QR', access: Boolean(tables.data) },
+    {
+      id: 'automation',
+      label: 'Integrations & automation',
+      access: automation && Boolean(profile.data),
+    },
   ];
   const available = nav.filter((item) => item.access);
   const active =
@@ -563,6 +575,16 @@ function BranchWorkspace({
           </nav>
         )}
         <Suspense fallback={<Loading />}>
+          {automation && active && (
+            <Notifications token={token} scope={scope} />
+          )}
+          {active === 'automation' && (
+            <AutomationWorkspace
+              token={token}
+              scope={scope}
+              items={menu.data?.items ?? []}
+            />
+          )}
           {active === 'business' && (
             <BusinessWorkspace
               token={token}
@@ -611,10 +633,12 @@ function Owner({
   token,
   ordering,
   business,
+  automation,
 }: {
   token: string;
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   const [scope, select] = useState<Scope>();
   return scope ? (
@@ -625,6 +649,7 @@ function Owner({
       change={select}
       ordering={ordering}
       business={business}
+      automation={automation}
     />
   ) : (
     <Panel
@@ -639,14 +664,21 @@ function Owner({
 export default function RestaurantApp({
   ordering,
   business,
+  automation,
 }: {
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   return (
     <Auth surface="restaurant-admin">
       {(token) => (
-        <Owner token={token} ordering={ordering} business={business} />
+        <Owner
+          token={token}
+          ordering={ordering}
+          business={business}
+          automation={automation}
+        />
       )}
     </Auth>
   );

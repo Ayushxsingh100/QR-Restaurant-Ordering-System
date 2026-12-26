@@ -10,6 +10,7 @@
     "bootstrap:founder": "node --env-file-if-exists=../../.env src/phase1/bootstrap-founder.ts"
   },
   "dependencies": {
+    "@dineflow/billing-adapters": "workspace:*",
     "@dineflow/configuration": "workspace:*",
     "@dineflow/contracts": "workspace:*",
     "@dineflow/database": "workspace:*",
@@ -22,6 +23,7 @@
     "otpauth": "9.6.0",
     "pg": "8.23.1",
     "sharp": "0.35.6",
+    "web-push": "3.6.7",
     "zod": "4.6.7"
   }
 }

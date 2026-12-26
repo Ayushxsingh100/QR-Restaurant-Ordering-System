@@ -22,4 +22,6 @@ The Phase 0 frontend branch integrates the approved presentation through the exi
 
 ## Cost and release limits
 
+Phase 4 adds migration `0005` and the migration-gated integration, notification, and automation API. The [Phase 4 guide](phase-4/integration-and-automation.md) records which controls are available and which provider contracts are required before live activation.
+
 Mandatory expenditure is INR 0. Use commercially suitable open-source dependencies and assets with notices. External infrastructure, provider access, paid services and production deployment are outside the foundation. Phase 0 previews use synthetic operational data. Phase 1 has separate local acceptance for its implemented scope. Hosted database roles and pooling, founder authentication and recovery qualification, hardware and assistive technology checks, localized font coverage and commercial asset budgets remain release considerations.

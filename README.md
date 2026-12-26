@@ -40,5 +40,6 @@ Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.
 - [Phase 1 frontend acceptance and screenshots](docs/phase-1/frontend-acceptance.md)
 - [Phase 2 standalone ordering and local operation](docs/phase-2/ordering.md)
 - [Phase 3 business management and theme development](docs/phase-3/business-and-themes.md)
+- [Phase 4 integration and automation setup](docs/phase-4/integration-and-automation.md)
 - [Antigravity handoff](docs/handoff.md)
 - [Dependency licenses](docs/dependency-licenses.md)

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { api, ApiError, money } from './api.ts';
 import type { Body, Output } from './api.ts';
 import { usePolling } from './poll.ts';
 import { Field, form, Select, useTask, value } from './ui.tsx';
+import { shareWhatsApp } from './sharing.ts';
+const Notifications = lazy(() => import('./Notifications.tsx'));
 
 export type CartLine = Body<'orderQuote'>['lines'][number] & {
   key: string;
@@ -70,6 +72,7 @@ export default function GuestOrdering({
   change,
   t,
   language,
+  automation,
   lock,
   onClosed,
 }: {
@@ -78,6 +81,7 @@ export default function GuestOrdering({
   change: (cart: CartLine[]) => void;
   t: Translate;
   language: string;
+  automation: boolean;
   lock: (locked: boolean) => void;
   onClosed: () => void;
 }) {
@@ -312,6 +316,11 @@ export default function GuestOrdering({
         {orderRead.data && !orders.length && (
           <p>{t('No orders on this page.', 'इस पृष्ठ पर कोई ऑर्डर नहीं है।')}</p>
         )}
+        {automation && (
+          <Suspense fallback={null}>
+            <Notifications token={token} />
+          </Suspense>
+        )}
         <ul className="live-order-list">
           {[...orders]
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -320,6 +329,17 @@ export default function GuestOrdering({
                 <strong>
                   {order.reference} · {translated(orderLabels[order.status])}
                 </strong>
+                {automation && (
+                  <a
+                    href={shareWhatsApp(
+                      t('Order reference ', 'ऑर्डर संदर्भ ') + order.reference,
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t('Share order reference', 'ऑर्डर संदर्भ साझा करें')}
+                  </a>
+                )}
                 <p>
                   {new Date(order.createdAt).toLocaleTimeString(language, {
                     hour: 'numeric',

@@ -17,6 +17,7 @@ import {
 } from './ui.tsx';
 
 const OrderFeed = lazy(() => import('./OrderFeed.tsx'));
+const Notifications = lazy(() => import('./Notifications.tsx'));
 
 function Tickets({ token, scope }: { token: string; scope: Scope }) {
   const request = useRead(
@@ -113,11 +114,13 @@ function LiveQueue({
   scope,
   ordering,
   business,
+  automation,
 }: {
   token: string;
   scope: Scope;
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   const request = useRead(
     (signal) =>
@@ -214,6 +217,11 @@ function LiveQueue({
         </p>
         <ReadStatus {...request} />
         <TaskStatus task={task} />
+        {automation && request.data && (
+          <Suspense fallback={<Loading />}>
+            <Notifications token={token} scope={scope} />
+          </Suspense>
+        )}
         {request.data &&
           (ordering ? (
             <Tickets token={token} scope={scope} />
@@ -237,10 +245,12 @@ function KitchenWorkspace({
   token,
   ordering,
   business,
+  automation,
 }: {
   token: string;
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   const [scope, select] = useState<Scope>();
   return (
@@ -256,6 +266,7 @@ function KitchenWorkspace({
           scope={scope}
           ordering={ordering}
           business={business}
+          automation={automation}
         />
       ) : (
         <Panel
@@ -270,9 +281,11 @@ function KitchenWorkspace({
 export default function KitchenApp({
   ordering,
   business,
+  automation,
 }: {
   ordering: boolean;
   business: boolean;
+  automation: boolean;
 }) {
   return (
     <Auth surface="kitchen">
@@ -281,6 +294,7 @@ export default function KitchenApp({
           token={token}
           ordering={ordering}
           business={business}
+          automation={automation}
         />
       )}
     </Auth>
