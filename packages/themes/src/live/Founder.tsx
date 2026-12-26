@@ -27,6 +27,8 @@ import {
 } from './ui.tsx';
 
 const Studio = lazy(() => import('./Studio.tsx'));
+const FounderBusiness = lazy(() => import('./FounderBusiness.tsx'));
+const VisualStudio = lazy(() => import('./VisualStudio.tsx'));
 type Created = Output<'onboard'>;
 type RecordView = {
   restaurant: Created['restaurant'];
@@ -411,9 +413,9 @@ function Configuration({
   );
 }
 
-function Console({ token }: { token: string }) {
+function Console({ token, business }: { token: string; business: boolean }) {
   const [page, setPage] = useState<
-    'directory' | 'onboard' | 'policy' | 'themes' | 'health'
+    'directory' | 'onboard' | 'policy' | 'themes' | 'health' | 'visual'
   >('directory');
   const [records, setRecords] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState<RecordView>();
@@ -423,7 +425,9 @@ function Console({ token }: { token: string }) {
     onboard: 'Onboarding',
     policy: 'Configuration',
     themes: 'Theme Studio',
-    health: 'Service status',
+    ...(business
+      ? { visual: 'Visual Theme Studio' }
+      : { health: 'Service status' }),
   } as const;
   function change(record: RecordView) {
     const existing = records.find(
@@ -453,7 +457,23 @@ function Console({ token }: { token: string }) {
           </button>
         ))}
       </nav>
-      {page === 'directory' && (
+      {page === 'directory' && business && (
+        <Suspense fallback={<Loading />}>
+          <FounderBusiness
+            token={token}
+            onboard={() => {
+              setOnboardCycle((value) => value + 1);
+              setPage('onboard');
+            }}
+          />
+        </Suspense>
+      )}
+      {page === 'visual' && business && (
+        <Suspense fallback={<Loading />}>
+          <VisualStudio token={token} />
+        </Suspense>
+      )}
+      {page === 'directory' && !business && (
         <Panel
           title="Restaurant directory"
           intro="Restaurants created or updated in this sign-in are shown here. A cross-restaurant directory and complete branch overview are unavailable in this API revision."
@@ -565,6 +585,10 @@ function Console({ token }: { token: string }) {
   );
 }
 
-export default function FounderApp() {
-  return <Auth surface="founder">{(token) => <Console token={token} />}</Auth>;
+export default function FounderApp({ business }: { business: boolean }) {
+  return (
+    <Auth surface="founder">
+      {(token) => <Console token={token} business={business} />}
+    </Auth>
+  );
 }

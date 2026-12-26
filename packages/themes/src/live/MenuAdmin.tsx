@@ -9,8 +9,10 @@ import {
   Field,
   form,
   Panel,
+  ReadStatus,
   Select,
   TaskStatus,
+  useRead,
   useTask,
   value,
 } from './ui.tsx';
@@ -477,7 +479,12 @@ function CategoryEditor({
   );
 }
 
-function StationEditor({ token, scope, itemId }: Access & { itemId: string }) {
+function StationEditor({
+  token,
+  scope,
+  itemId,
+  names,
+}: Access & { itemId: string; names: string[] }) {
   const task = useTask();
   return (
     <form
@@ -501,6 +508,7 @@ function StationEditor({ token, scope, itemId }: Access & { itemId: string }) {
       <Field
         label="Kitchen station override"
         name="station"
+        list={names.length ? 'branch-kitchen-stations' : undefined}
         maxLength={60}
         placeholder="Leave blank to route by category"
       />
@@ -510,21 +518,182 @@ function StationEditor({ token, scope, itemId }: Access & { itemId: string }) {
   );
 }
 
+function MenuBatch({
+  token,
+  scope,
+  records,
+  kind,
+  refresh,
+}: Access & {
+  records: { id: string; name: string; sortOrder: number }[];
+  kind: 'category' | 'item';
+  refresh: () => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const task = useTask();
+  const ordered = [...records].sort(
+    (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name),
+  );
+  const visible = ordered.filter((item) =>
+    item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
+  );
+  function write(changes: Body<'menuBatch'>['changes']) {
+    void task.run(async () => {
+      await api('menuBatch', { token, params: scope, body: { kind, changes } });
+      refresh();
+    }, 'Menu changes saved.');
+  }
+  function move(index: number, offset: number) {
+    const first = ordered[index],
+      second = ordered[index + offset];
+    if (!first || !second) return;
+    [ordered[index], ordered[index + offset]] = [second, first];
+    const start = Math.min(10001 - ordered.length, ordered[0]?.sortOrder ?? 0);
+    write(ordered.map((row, index) => ({ id: row.id, order: start + index })));
+  }
+  const current = selected.filter((id) =>
+    records.some((item) => item.id === id),
+  );
+  return (
+    <details>
+      <summary>Reorder and bulk availability</summary>
+      <Field
+        label="Search this menu page"
+        type="search"
+        value={search}
+        onChange={(event) => setSearch(event.currentTarget.value)}
+      />
+      <div className="live-actions">
+        <button
+          disabled={!current.length || task.busy}
+          onClick={() => write(current.map((id) => ({ id, available: true })))}
+        >
+          Make selected available
+        </button>
+        <button
+          disabled={!current.length || task.busy}
+          onClick={() => write(current.map((id) => ({ id, available: false })))}
+        >
+          Make selected unavailable
+        </button>
+      </div>
+      <ul className="live-list">
+        {visible.map((row) => {
+          const index = ordered.indexOf(row);
+          return (
+            <li key={row.id}>
+              <Check
+                label={row.name}
+                disabled={!selected.includes(row.id) && current.length >= 100}
+                checked={selected.includes(row.id)}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  setSelected((previous) =>
+                    checked
+                      ? [...previous, row.id]
+                      : previous.filter((id) => id !== row.id),
+                  );
+                }}
+              />
+              <button
+                type="button"
+                disabled={index === 0 || task.busy}
+                aria-label={'Move ' + row.name + ' up'}
+                onClick={() => move(index, -1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                disabled={index === ordered.length - 1 || task.busy}
+                aria-label={'Move ' + row.name + ' down'}
+                onClick={() => move(index, 1)}
+              >
+                ↓
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <TaskStatus task={task} />
+    </details>
+  );
+}
+
+function CategorySchedule({ token, scope, id }: Access & { id: string }) {
+  const request = useRead(
+    (signal) =>
+      api('categorySchedule', {
+        token,
+        params: { ...scope, categoryId: id },
+        signal,
+      }),
+    id,
+  );
+  const task = useTask();
+  return (
+    <>
+      <ReadStatus {...request} />
+      {request.data && (
+        <form
+          className="live-form"
+          onSubmit={(event) => {
+            const windows = readHours(form(event));
+            void task.run(async () => {
+              await api('updateCategorySchedule', {
+                token,
+                params: { ...scope, categoryId: id },
+                body: { windows },
+              });
+              request.reload();
+            }, 'Category schedule saved.');
+          }}
+        >
+          <Hours name="Category availability" initial={request.data.windows} />
+          <button disabled={task.busy}>Save category schedule</button>
+        </form>
+      )}
+      <TaskStatus task={task} />
+    </>
+  );
+}
+
+function CategoryScheduleDisclosure(props: Access & { id: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Category availability schedule</summary>
+      {open && <CategorySchedule {...props} />}
+    </details>
+  );
+}
+
 export default function MenuAdmin({
   token,
   scope,
   initial,
   mode,
   ordering,
+  business,
 }: Access & {
   initial: Menu;
   mode: Output<'getRestaurant'>['mode'] | undefined;
   ordering: boolean;
+  business: boolean;
 }) {
   const [menu, setMenu] = useState(initial);
   const [cursor, setCursor] = useState<string>();
   const [section, setSection] = useState<'items' | 'categories'>('items');
   const page = useTask();
+  const stations = useRead(
+    (signal) =>
+      business && mode === 'standalone'
+        ? api('listKitchenStations', { token, params: scope, signal })
+        : Promise.resolve({ names: [] as string[] }),
+    [business, mode, scope.restaurantId, scope.branchId].join(':'),
+  );
+  const stationTask = useTask();
   const load = (next?: string) =>
     void page.run(async () => {
       setMenu(
@@ -565,6 +734,62 @@ export default function MenuAdmin({
         </button>
       </nav>
       <TaskStatus task={page} />
+      {business && ordering && (
+        <details>
+          <summary>Kitchen stations</summary>
+          <ReadStatus {...stations} />
+          {stations.data && (
+            <form
+              className="live-form"
+              onSubmit={(event) => {
+                const names = value(form(event), 'stationNames')
+                  .split(/\r?\n/)
+                  .map((name) => name.trim())
+                  .filter(Boolean);
+                void stationTask.run(async () => {
+                  await api('setKitchenStations', {
+                    token,
+                    params: scope,
+                    body: { names },
+                  });
+                  stations.reload();
+                }, 'Branch stations saved.');
+              }}
+            >
+              <label className="live-field">
+                Kitchen station names, one per line
+                <textarea
+                  name="stationNames"
+                  maxLength={2440}
+                  defaultValue={stations.data.names.join('\n')}
+                  rows={5}
+                />
+              </label>
+              <button disabled={stationTask.busy}>Save kitchen stations</button>
+              <p className="live-muted">
+                These names are suggested when routing dishes. Existing item
+                routes and category defaults stay in effect.
+              </p>
+            </form>
+          )}
+          <TaskStatus task={stationTask} />
+        </details>
+      )}
+      <datalist id="branch-kitchen-stations">
+        {stations.data?.names.map((name) => (
+          <option value={name} key={name} />
+        ))}
+      </datalist>
+      {business && (
+        <MenuBatch
+          key={section + cursor}
+          token={token}
+          scope={scope}
+          kind={section === 'items' ? 'item' : 'category'}
+          records={section === 'items' ? menu.items : menu.categories}
+          refresh={() => load(cursor)}
+        />
+      )}
       {section === 'categories' ? (
         <>
           <details key="new-category">
@@ -589,6 +814,13 @@ export default function MenuAdmin({
                 category={cat}
                 refresh={() => load(cursor)}
               />
+              {business && (
+                <CategoryScheduleDisclosure
+                  token={token}
+                  scope={scope}
+                  id={cat.id}
+                />
+              )}
             </details>
           ))}
         </>
@@ -626,7 +858,12 @@ export default function MenuAdmin({
                 refresh={() => load(cursor)}
               />
               {ordering && (
-                <StationEditor token={token} scope={scope} itemId={item.id} />
+                <StationEditor
+                  token={token}
+                  scope={scope}
+                  itemId={item.id}
+                  names={stations.data?.names ?? []}
+                />
               )}
             </details>
           ))}

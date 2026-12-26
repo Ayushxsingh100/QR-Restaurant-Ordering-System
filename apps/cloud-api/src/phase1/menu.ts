@@ -9,6 +9,7 @@ import type { Handlers } from './request.ts';
 import { audit, fail, missing, one, paginate, required } from './runtime.ts';
 import type { Sql } from './runtime.ts';
 import { readRestaurant } from './organization.ts';
+import { requireFeature } from './business-policy.ts';
 
 type Category = z.output<typeof menuCategory>;
 type Item = z.output<typeof menuItem>;
@@ -38,11 +39,24 @@ export async function menuClock(db: Sql, write: boolean) {
   return { revision: row.menu_revision, timezone: row.timezone };
 }
 
-export async function categoriesIn(db: Sql, publicOnly: boolean) {
+type Clock = { day: number; time: string };
+const categorySchedule = (
+  column: string,
+  day: string,
+  time: string,
+) => `(jsonb_array_length(${column})=0 OR EXISTS (
+  SELECT 1 FROM jsonb_to_recordset(${column}) AS w(day integer, opens text, closes text)
+  WHERE w.day=${day} AND w.opens<=${time}::text AND w.closes>${time}::text))`;
+export async function categoriesIn(
+  db: Sql,
+  publicOnly: boolean,
+  schedule?: Clock,
+) {
   const { rows } = await db.query<Category>(
     `SELECT ${categoryColumns} FROM dineflow.menu_categories
-    WHERE archived_at IS NULL AND (NOT $1 OR visible) ORDER BY sort_order,category_id LIMIT 200`,
-    [publicOnly],
+    WHERE archived_at IS NULL AND (NOT $1 OR visible)
+    ${schedule ? 'AND ' + categorySchedule('weekly_hours', '$2', '$3') : ''} ORDER BY sort_order,category_id LIMIT 200`,
+    schedule ? [publicOnly, schedule.day, schedule.time] : [publicOnly],
   );
   return rows;
 }
@@ -86,9 +100,11 @@ export async function orderableItems(
   db: Sql,
   ids: string[],
   local: { day: number; time: string },
+  scheduled?: boolean,
 ) {
   const result = await db.query<ReceivedItem>(
-    `${itemRows} AND m.menu_item_id=ANY($1::uuid[]) AND cardinality($1::uuid[]) <= $2 AND ${publicAvailability}`,
+    `${itemRows} AND m.menu_item_id=ANY($1::uuid[]) AND cardinality($1::uuid[]) <= $2 AND ${publicAvailability}
+    ${scheduled ? 'AND ' + categorySchedule('c.weekly_hours', '$3', '$4') : ''}`,
     [ids, 30, local.day, local.time],
   );
   return result.rows.map(itemFrom);
@@ -99,12 +115,15 @@ export async function itemsIn(
   cursor: string | undefined,
   limit: number,
   local?: { day: number; time: string },
+  scheduled?: boolean,
 ) {
   const result = await db.query<ReceivedItem>(
     `${itemRows}
-    AND ($1::uuid IS NULL OR m.menu_item_id>$1)
+    AND ($1::uuid IS NULL OR (m.sort_order,m.menu_item_id) >
+      (SELECT sort_order,menu_item_id FROM dineflow.menu_items WHERE menu_item_id=$1))
     AND ($3::integer IS NULL OR (${publicAvailability}))
-    ORDER BY m.menu_item_id LIMIT $2`,
+    ${scheduled && local ? 'AND ' + categorySchedule('c.weekly_hours', '$3', '$4') : ''}
+    ORDER BY m.sort_order,m.menu_item_id LIMIT $2`,
     [cursor ?? null, limit + 1, local?.day ?? null, local?.time ?? null],
   );
   return paginate(result.rows.map(itemFrom), limit);
@@ -277,6 +296,7 @@ export const menuHandlers: Handlers<
 > = {
   createCategory(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       await menuClock(db, true);
       const count = await one<{ count: number }>(
@@ -300,6 +320,7 @@ export const menuHandlers: Handlers<
   },
   updateCategory(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       await menuClock(db, true);
       const category = required(
@@ -321,6 +342,7 @@ export const menuHandlers: Handlers<
   },
   deleteCategory(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       await menuClock(db, true);
       const category = parameter(ctx, 'categoryId');
@@ -361,6 +383,7 @@ export const menuHandlers: Handlers<
   },
   createItem(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       const item = await writeItems(db, ctx.body);
       await audit(db, actor, 'menu.item_created', item.id);
       return item;
@@ -368,6 +391,7 @@ export const menuHandlers: Handlers<
   },
   updateItem(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       const item = await writeItems(db, ctx.body, parameter(ctx, 'itemId'));
       await audit(db, actor, 'menu.item_updated', item.id);
       return item;
@@ -375,6 +399,7 @@ export const menuHandlers: Handlers<
   },
   deleteItem(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
+      await requireFeature(db, 'menu', ctx.runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       await menuClock(db, true);
       const itemId = parameter(ctx, 'itemId');

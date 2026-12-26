@@ -4,6 +4,7 @@ import { Loading, Panel, Workspace, useRead } from './ui.tsx';
 import type { AppSurface } from './ui.tsx';
 import '../frontend/base.css';
 import './live.css';
+import './business.css';
 
 const Preview = lazy(async () => ({
   default: (await import('../index.ts')).FoundationSurface,
@@ -57,9 +58,13 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
   if (surface === 'customer') return <Customer qrToken={null} />;
   const ordering =
     discovery.data.capabilities.orderSubmission === 'implemented';
-  if (surface === 'restaurant-admin') return <Restaurant ordering={ordering} />;
-  if (surface === 'kitchen') return <Kitchen ordering={ordering} />;
-  return <Founder />;
+  const business =
+    discovery.data.capabilities.founderDirectory === 'implemented';
+  if (surface === 'restaurant-admin')
+    return <Restaurant ordering={ordering} business={business} />;
+  if (surface === 'kitchen')
+    return <Kitchen ordering={ordering} business={business} />;
+  return <Founder business={business} />;
 }
 
 export function Application({

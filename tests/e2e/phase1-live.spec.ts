@@ -12,7 +12,12 @@ import {
 } from '../../apps/cloud-api/src/phase1/secrets.ts';
 import type { Transaction } from '../../apps/cloud-api/src/phase1/runtime.ts';
 import { customerThemeCatalogue } from '@dineflow/themes/catalogue';
-import { phase1Endpoints, phase1Fixtures } from '@dineflow/contracts';
+import {
+  defaultVisualTheme,
+  phase1Endpoints,
+  phase1Fixtures,
+  policyDefaults,
+} from '@dineflow/contracts';
 
 test.use({ actionTimeout: 15_000, navigationTimeout: 15_000 });
 
@@ -45,12 +50,17 @@ const sharp = requireApi('sharp') as (input: Buffer) => {
   metadata(): Promise<{ width: number; height: number }>;
 };
 
-async function setup(context: BrowserContext, ordering = false) {
+async function setup(
+  context: BrowserContext,
+  ordering = false,
+  business = false,
+) {
   const db = new PGlite();
   for (const migration of [
     '0001_foundation',
     '0002_phase1',
     ...(ordering ? ['0003_phase2_ordering'] : []),
+    ...(business ? ['0004_phase3_business'] : []),
   ]) {
     await db.exec(
       await readFile(
@@ -78,6 +88,7 @@ async function setup(context: BrowserContext, ordering = false) {
   let loseOrderResponse = false;
   const app = await buildApp(false, {
     ordering,
+    business,
     run: role('dineflow_runtime'),
     lookup: role('dineflow_lookup'),
     key: Buffer.alloc(32, 11),
@@ -99,7 +110,7 @@ async function setup(context: BrowserContext, ordering = false) {
     const url = new URL(req.url());
     const payload = req.postDataBuffer();
     const response = await app.inject({
-      method: req.method() as 'GET' | 'POST' | 'PUT' | 'DELETE',
+      method: req.method() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
       url: url.pathname + url.search,
       headers: Object.fromEntries(
         Object.entries(await req.allHeaders()).filter(([key]) =>
@@ -656,7 +667,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     'The customer is resized to 320 px within this workflow.',
   );
   test.setTimeout(120_000);
-  const backend = await setup(context, true);
+  const backend = await setup(context, true, true);
   try {
     async function call<K extends keyof typeof phase1Endpoints>(
       key: K,
@@ -1100,6 +1111,388 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       headers: { authorization: 'Bearer ' + guest.guestToken },
     });
     expect(closed.statusCode).toBe(409);
+  } finally {
+    await backend.close();
+  }
+});
+
+test('Phase 3 manages a restaurant on the verified operational and publishing APIs', async ({
+  context,
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== 'desktop',
+    'This workflow includes a 320 px customer check and desktop administration.',
+  );
+  test.setTimeout(120_000);
+  const backend = await setup(context, true, true);
+  try {
+    async function call<K extends keyof typeof phase1Endpoints>(
+      key: K,
+      url: string = phase1Endpoints[key].path,
+      payload?: object,
+      token?: string,
+      headers: Record<string, string> = {},
+    ): Promise<ReturnType<(typeof phase1Endpoints)[K]['response']['parse']>> {
+      const endpoint = phase1Endpoints[key];
+      const response = await backend.app.inject({
+        url,
+        method: endpoint.method,
+        headers: {
+          ...headers,
+          ...(token ? { authorization: 'Bearer ' + token } : {}),
+        },
+        ...(payload ? { payload } : {}),
+      });
+      expect(response.statusCode, response.body).toBe(
+        'code' in endpoint ? endpoint.code : 200,
+      );
+      return endpoint.response.parse(response.json()) as ReturnType<
+        (typeof phase1Endpoints)[K]['response']['parse']
+      >;
+    }
+    await page.goto(at('founder') + '/?live=1');
+    await signIn(page, founder);
+    await page.getByLabel('Founder setup code').fill(backend.setupCode);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const uri = await page.locator('output').textContent();
+    if (!uri) throw new Error('MFA enrollment URI unavailable');
+    await page
+      .getByLabel('Six-digit authenticator code')
+      .fill(URI.parse(uri.trim()).generate());
+    const auth = page.waitForResponse((r) =>
+      r.url().endsWith('/v1/auth/mfa/verify'),
+    );
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const platform = phase1Endpoints.verifyMfa.response.parse(
+      await (await auth).json(),
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Platform dashboard' }),
+    ).toBeVisible();
+
+    const profile = {
+      name: 'Studio Test Cafe',
+      slug: 'studio-test-cafe',
+      contactEmail: null,
+      contactPhone: null,
+      timezone: 'Asia/Kolkata',
+      currency: 'INR',
+      language: 'en-IN',
+      hours: [],
+      branding: {
+        displayName: 'Studio Test Cafe',
+        tagline: '',
+        logoMediaId: null,
+      },
+    };
+    const branch = {
+      name: 'Main branch',
+      timezone: 'Asia/Kolkata',
+      active: true,
+    };
+    const add = async (slug: string, email: string) =>
+      call(
+        'onboard',
+        undefined,
+        {
+          profile: { ...profile, slug },
+          branch,
+          owner: { email, name: 'Test owner' },
+          mode: 'standalone',
+        },
+        platform.accessToken,
+        { 'idempotency-key': 'studio-onboard-' + slug },
+      );
+    const org = await add(profile.slug, owner);
+    const second = await add('other-studio-test', 'other-owner@example.test');
+    await call('acceptInvite', undefined, {
+      invitationToken: org.ownerInvitation.invitationToken,
+      password,
+    });
+    const staff = await call('login', undefined, { email: owner, password });
+    if (staff.status !== 'authenticated')
+      throw new Error('Expected restaurant owner');
+    const base = '/v1/restaurants/' + org.restaurant.id;
+    const scope = base + '/branches/' + org.branch.id;
+    const platformTenant =
+      '/v1/business/founder/restaurants/' + org.restaurant.id;
+    const founderHeaders = { authorization: 'Bearer ' + platform.accessToken };
+    const ownerHeaders = { authorization: 'Bearer ' + staff.accessToken };
+    const stations = { names: ['Grill', 'Cold station'] };
+    await call(
+      'setKitchenStations',
+      scope + '/business/kitchen-stations',
+      stations,
+      staff.accessToken,
+    );
+    expect(
+      await call(
+        'listKitchenStations',
+        scope + '/business/kitchen-stations',
+        undefined,
+        staff.accessToken,
+      ),
+    ).toEqual(stations);
+    const branchOwners = await call(
+      'branchOwners',
+      platformTenant + '/branches/' + org.branch.id + '/owners',
+      undefined,
+      platform.accessToken,
+    );
+    expect(branchOwners.items).toEqual([
+      expect.objectContaining({ email: owner, active: true }),
+    ]);
+    const table = await call(
+      'createTable',
+      scope + '/tables',
+      {
+        label: 'Window 1',
+        seats: 4,
+        active: true,
+        available: true,
+        sortOrder: 0,
+        floor: null,
+      },
+      staff.accessToken,
+    );
+    await call(
+      'floorLayout',
+      scope + '/business/floor',
+      { id: table.id, x: 28, y: 42 },
+      staff.accessToken,
+    );
+    const tables = await call(
+      'listTables',
+      scope + '/tables',
+      undefined,
+      staff.accessToken,
+    );
+    expect(tables.items[0]?.floor).toEqual({ x: 28, y: 42 });
+    const bulk = await call(
+      'bulkQr',
+      scope + '/business/qr',
+      { ids: [table.id] },
+      staff.accessToken,
+    );
+    const qr = await call(
+      'getQr',
+      scope + '/tables/' + table.id + '/qr',
+      undefined,
+      staff.accessToken,
+    );
+    expect(bulk.cards[0]?.url).toBe(qr.url);
+    const policy = {
+      ...policyDefaults,
+      maxTables: 1,
+      delegateThemes: true,
+      hidePlatformAllowed: true,
+    };
+    const forbidden = await backend.app.inject({
+      method: 'PUT',
+      url: platformTenant + '/entitlements',
+      payload: policy,
+      headers: ownerHeaders,
+    });
+    expect(forbidden.statusCode).toBe(403);
+    await call(
+      'putBusinessPolicy',
+      platformTenant + '/entitlements',
+      policy,
+      platform.accessToken,
+    );
+    const limited = await backend.app.inject({
+      method: 'POST',
+      url: scope + '/tables',
+      payload: {
+        label: 'Another table',
+        seats: 2,
+        active: true,
+        available: true,
+        sortOrder: 0,
+        floor: null,
+      },
+      headers: ownerHeaders,
+    });
+    expect(limited.statusCode).toBe(409);
+
+    const dashboard = await context.newPage();
+    await dashboard.goto(at('restaurant') + '/?live=1');
+    await signIn(dashboard, owner);
+    await dashboard.getByLabel('Restaurant ID').fill(org.restaurant.id);
+    await dashboard.getByLabel('Branch ID').fill(org.branch.id);
+    await dashboard.getByRole('button', { name: 'Open workspace' }).click();
+    await expect(
+      dashboard.getByText('Operational ordered value', { exact: true }),
+    ).toBeVisible();
+    await dashboard
+      .getByRole('button', { name: 'Analytics', exact: true })
+      .click();
+    await expect(
+      dashboard.getByRole('heading', { name: 'Peak ordering hours' }),
+    ).toBeVisible();
+    await reflow(dashboard);
+    const report = await call(
+      'businessAnalytics',
+      scope + '/business/analytics?from=2026-01-01&to=2026-01-31',
+      undefined,
+      staff.accessToken,
+    );
+    expect(report.orders).toBe(0);
+    const csv = await call(
+      'operationalExport',
+      scope + '/business/export?from=2026-01-01&to=2026-01-31',
+      undefined,
+      staff.accessToken,
+    );
+    expect(csv.csv).toContain('Operational ordered minor units');
+
+    const grant = await call(
+      'grantSupport',
+      scope + '/business/support',
+      { reason: 'Review the branch operational report', minutes: 15 },
+      staff.accessToken,
+    );
+    const support =
+      platformTenant + '/branches/' + org.branch.id + '/support/' + grant.id;
+    await call(
+      'founderSupport',
+      support,
+      { from: '2026-01-01', to: '2026-01-31' },
+      platform.accessToken,
+    );
+    await call(
+      'revokeSupport',
+      scope + '/business/support/' + grant.id,
+      undefined,
+      staff.accessToken,
+    );
+    const denied = await backend.app.inject({
+      method: 'POST',
+      url: support,
+      payload: { from: '2026-01-01', to: '2026-01-31' },
+      headers: founderHeaders,
+    });
+    expect(denied.statusCode).toBe(403);
+    const audit = await call(
+      'founderAudit',
+      '/v1/business/founder/audit?search=support.report_accessed',
+      undefined,
+      platform.accessToken,
+    );
+    expect(audit.items).toHaveLength(1);
+
+    await page
+      .getByRole('button', { name: 'Visual Theme Studio', exact: true })
+      .click();
+    await page.getByLabel('Design name').fill('Studio release');
+    await page.getByLabel('Cards', { exact: true }).selectOption('list');
+    await page.getByRole('button', { name: 'Move menu up' }).click();
+    const draftResponse = page.waitForResponse((r) =>
+      r.url().endsWith('/studio/draft'),
+    );
+    await page.getByRole('button', { name: 'Save visual draft' }).click();
+    const draft = phase1Endpoints.saveVisualDraft.response.parse(
+      await (await draftResponse).json(),
+    );
+    expect(draft.config.cards).toBe('list');
+    await page.getByRole('button', { name: 'Publish visual version' }).click();
+    const releaseResponse = page.waitForResponse((r) =>
+      r.url().endsWith('/studio/release'),
+    );
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    expect(
+      phase1Endpoints.releaseVisual.response.parse(
+        await (await releaseResponse).json(),
+      ).status,
+    ).toBe('published');
+    const key = { themeId: draft.themeId, version: draft.version };
+    const assign = (id: string, theme: typeof key, expectedRevision: number) =>
+      call(
+        'assignTheme',
+        '/v1/restaurants/' + id + '/theme-assignments',
+        { branchId: null, theme, expectedRevision },
+        platform.accessToken,
+      );
+    await assign(org.restaurant.id, key, 0);
+    const next = await call(
+      'saveVisualDraft',
+      undefined,
+      {
+        themeId: draft.themeId,
+        name: draft.name,
+        base: draft.base,
+        exclusiveRestaurantId: null,
+        config: { ...draft.config, cards: 'compact' },
+      },
+      platform.accessToken,
+    );
+    await call(
+      'releaseVisual',
+      undefined,
+      { themeId: next.themeId, version: next.version, action: 'publish' },
+      platform.accessToken,
+    );
+    await assign(
+      org.restaurant.id,
+      { themeId: next.themeId, version: next.version },
+      1,
+    );
+    expect(
+      (await call('publicPresentation', undefined, { qrToken: qr.token })).theme
+        ?.cards,
+    ).toBe('compact');
+    await assign(org.restaurant.id, key, 2);
+    const guest = await context.newPage();
+    await guest.setViewportSize({ width: 320, height: 720 });
+    await guest.goto(qr.url);
+    await expect(guest.locator('.visual-theme')).toHaveAttribute(
+      'data-cards',
+      'list',
+    );
+    await reflow(guest);
+
+    const exclusive = await call(
+      'saveVisualDraft',
+      undefined,
+      {
+        name: 'Exclusive test',
+        base: { themeId: 'studio-starter', version: '1' },
+        exclusiveRestaurantId: org.restaurant.id,
+        config: defaultVisualTheme,
+      },
+      platform.accessToken,
+    );
+    await call(
+      'releaseVisual',
+      undefined,
+      {
+        themeId: exclusive.themeId,
+        version: exclusive.version,
+        action: 'publish',
+      },
+      platform.accessToken,
+    );
+    const cross = await backend.app.inject({
+      method: 'PUT',
+      url: '/v1/restaurants/' + second.restaurant.id + '/theme-assignments',
+      payload: {
+        branchId: null,
+        theme: { themeId: exclusive.themeId, version: exclusive.version },
+        expectedRevision: 0,
+      },
+      headers: founderHeaders,
+    });
+    expect(cross.statusCode).toBe(403);
+    await call(
+      'releaseVisual',
+      undefined,
+      { ...key, action: 'archive' },
+      platform.accessToken,
+    );
+    expect(
+      (await call('publicMenu', undefined, { qrToken: qr.token })).theme.source,
+    ).toBe('emergency');
   } finally {
     await backend.close();
   }

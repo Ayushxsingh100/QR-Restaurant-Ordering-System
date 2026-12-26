@@ -15,6 +15,13 @@ export const emergencyManifest = {
   visibility: 'shared',
 } as const;
 
+export const studioStarterManifest = {
+  id: 'studio-starter',
+  version: '1',
+  sdkVersion: 1,
+  visibility: 'shared',
+} as const satisfies ThemeManifest;
+
 export const customerManifest = (concept: CustomerConcept): ThemeManifest => ({
   id: concept.id,
   version: '1',
@@ -25,5 +32,6 @@ export const customerManifest = (concept: CustomerConcept): ThemeManifest => ({
 // Pure metadata export for the API. It never imports React views or styles.
 export const customerThemeCatalogue: readonly ThemeManifest[] = [
   standardManifest,
+  studioStarterManifest,
   ...customerConcepts.map(customerManifest),
 ];

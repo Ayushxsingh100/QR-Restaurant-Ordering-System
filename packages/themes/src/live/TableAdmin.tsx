@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { api, ApiError } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
+import { BulkQr, FloorEditor } from './FloorTools.tsx';
 import {
   Check,
   Field,
@@ -217,10 +218,12 @@ export default function TableAdmin({
   initial,
   management,
   restaurant,
+  business,
 }: Access & {
   initial: Output<'listTables'>;
   management: boolean;
   restaurant: Output<'getRestaurant'> | undefined;
+  business: boolean;
 }) {
   const [data, setData] = useState(initial);
   const [cursor, setCursor] = useState<string>();
@@ -263,7 +266,25 @@ export default function TableAdmin({
           Retry table refresh
         </button>
       )}
-      {floor.length > 0 && (
+      {business && management && (
+        <FloorEditor
+          tables={ordered}
+          token={token}
+          scope={scope}
+          cursor={cursor}
+          reload={() => load(cursor)}
+          open={setSelected}
+        />
+      )}
+      {business && management && (
+        <BulkQr
+          token={token}
+          scope={scope}
+          tables={ordered}
+          brand={restaurant?.branding.displayName ?? 'Restaurant'}
+        />
+      )}
+      {(!business || !management) && floor.length > 0 && (
         <section className="live-floor" aria-label="Branch floor plan">
           <h3>Floor plan</h3>
           <div className="live-map">

@@ -8,6 +8,7 @@ import {
 } from '../packages/contracts/src/phase1.ts';
 import { phase1Fixtures } from '../packages/contracts/src/phase1-fixtures.ts';
 import { orderingEndpoints } from '../packages/contracts/src/ordering.ts';
+import { businessEndpoints } from '../packages/contracts/src/business.ts';
 
 const authorization = {
   public:
@@ -88,7 +89,9 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
       ? 'implemented'
       : Object.hasOwn(orderingEndpoints, operationId)
         ? 'requires-ordering-migration'
-        : 'planned',
+        : Object.hasOwn(businessEndpoints, operationId)
+          ? 'requires-business-migration'
+          : 'planned',
     security: endpoint.access === 'public' ? [] : [{ opaqueBearer: [] }],
     ...(params.length ? { parameters: params } : {}),
     ...(endpoint.body

@@ -86,12 +86,13 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
     await startupRoleCheck(lookup, 'lookup');
     const {
       rows: [schema],
-    } = await pool.query<{ enabled: boolean }>(
-      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled",
+    } = await pool.query<{ enabled: boolean; business: boolean }>(
+      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business",
     );
     const runtime: Runtime = {
       run: transaction(pool),
       ordering: schema?.enabled === true,
+      business: schema?.business === true,
       lookup: transaction(lookup),
       key: Buffer.from(config.DINEFLOW_SECRET_KEY, 'base64url'),
       publicUrl: new URL(config.DINEFLOW_PUBLIC_BASE_URL),

@@ -22,6 +22,7 @@ import {
 } from './runtime.ts';
 import type { Runtime, Sql } from './runtime.ts';
 import { digest, newSecret, seal, unseal } from './secrets.ts';
+import { guardTenantStop, limitGrowth } from './business-policy.ts';
 
 type Profile = z.output<typeof organizationProfile>;
 type Restaurant = z.output<typeof restaurant>;
@@ -78,7 +79,19 @@ async function writeProfile(db: Sql, profile: Profile) {
   );
 }
 
-async function allocateInvite(db: Sql, input: InviteInput) {
+export async function allocateInvite(
+  db: Sql,
+  input: InviteInput,
+  business?: boolean,
+) {
+  if (business) {
+    const existing = await one(
+      db,
+      `SELECT 1 FROM dineflow.staff_profiles p JOIN dineflow.identities i ON i.identity_id::text=p.identity_subject WHERE i.email=$1`,
+      [input.email],
+    );
+    if (!existing) await limitGrowth(db, 'maxStaff', business);
+  }
   const identity = required(
     await one<{ identity_id: string; kind: string; active: boolean }>(
       db,
@@ -263,7 +276,8 @@ export const organizationHandlers: Handlers<
         FROM unnest(ARRAY['standalone-menu','table-qr','guest-sessions']) feature`,
         [mode === 'standalone'],
       );
-      await db.query(`INSERT INTO dineflow.restaurant_theme_assignments (restaurant_id,theme_id,version,configuration,assignment_revision)
+      if (!ctx.runtime.business)
+        await db.query(`INSERT INTO dineflow.restaurant_theme_assignments (restaurant_id,theme_id,version,configuration,assignment_revision)
         SELECT dineflow.current_restaurant(),theme_id,version,configuration,1
         FROM dineflow.theme_versions WHERE theme_id='standard' AND version=1 AND status='published'`);
       const { receipt: ownerInvitation } = await allocateInvite(db, {
@@ -344,6 +358,21 @@ export const organizationHandlers: Handlers<
       await db.query("SELECT set_config('dineflow.restaurant_id',$1,true)", [
         restaurantId,
       ]);
+      if (ctx.runtime.business) {
+        const current = required(
+          await one<{ archived_at: Date | null }>(
+            db,
+            'SELECT archived_at FROM dineflow.restaurants WHERE restaurant_id=dineflow.current_restaurant() FOR UPDATE',
+          ),
+        );
+        if (current.archived_at && ctx.body.status === 'active')
+          fail(
+            409,
+            'CONFLICT',
+            'Restore the archived restaurant before activating it',
+          );
+        if (ctx.body.status === 'suspended') await guardTenantStop(db);
+      }
       required(
         await one(
           db,
@@ -389,6 +418,7 @@ export const organizationHandlers: Handlers<
   createBranch(ctx) {
     return authorized(ctx, async (auth) => {
       const { db, actor } = auth;
+      await limitGrowth(db, 'maxBranches', ctx.runtime.business);
       const scope = { ...scopeOf(auth), branchId: randomUUID() };
       await setScope(db, scope);
       const branch = required(
@@ -459,7 +489,11 @@ export const organizationHandlers: Handlers<
 
   inviteStaff(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
-      const invitation = await allocateInvite(db, ctx.body);
+      const invitation = await allocateInvite(
+        db,
+        ctx.body,
+        ctx.runtime.business,
+      );
       await audit(db, actor, 'staff.invited', invitation.staffId);
       return invitation.receipt;
     });

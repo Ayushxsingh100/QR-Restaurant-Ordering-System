@@ -48,7 +48,7 @@ export async function withGuest<T>(
        WHERE g.credential_digest=$1 AND d.session_id=$2 AND g.revoked_at IS NULL
          AND g.expires_at>now() AND d.status='active' AND d.expires_at>now()
          AND t.disabled_at IS NULL AND b.active AND r.status='active'
-       ${write ? 'FOR UPDATE OF d' : ''}`,
+       ${write ? 'FOR UPDATE OF d FOR SHARE OF r' : ''}`,
       [hashed, link.sessionId],
     );
     if (!guest)

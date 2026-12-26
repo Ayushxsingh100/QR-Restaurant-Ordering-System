@@ -10,6 +10,7 @@ import { withGuest } from './guest-context.ts';
 import { orderFrom, readOrders } from './order-records.ts';
 import { orderCommands } from './order-commands.ts';
 import { closeDiningSession } from './dining.ts';
+import { requireFeature } from './business-policy.ts';
 
 type Service = z.output<typeof serviceView>;
 type ServiceRow = Omit<Service, 'createdAt' | 'updatedAt'> & {
@@ -91,6 +92,7 @@ export const orderingHandlers: Handlers<OrderingOperation> = {
   },
   submitFeedback(ctx) {
     return withGuest(ctx, true, async ({ db, sessionId, guestId }) => {
+      await requireFeature(db, 'feedback', ctx.runtime.business);
       if (
         !(await one(
           db,
@@ -287,7 +289,9 @@ export const orderingHandlers: Handlers<OrderingOperation> = {
           'This service request cannot move to that status',
         );
       await db.query(
-        'UPDATE dineflow.service_requests SET status=$2,updated_at=now() WHERE request_id=$1',
+        `UPDATE dineflow.service_requests SET status=$2,updated_at=now()
+        ${ctx.runtime.business ? ",acknowledged_at=CASE WHEN $2='acknowledged' THEN now() ELSE acknowledged_at END" : ''}
+        WHERE request_id=$1`,
         [id, next],
       );
       await audit(db, actor, 'service.' + next, id);
@@ -308,6 +312,7 @@ export const orderingHandlers: Handlers<OrderingOperation> = {
   setItemStation(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
       requireStandalone((await readRestaurant(db)).mode);
+      await requireFeature(db, 'menu', ctx.runtime.business);
       const id = parameter(ctx, 'itemId');
       const { station } = ctx.body;
       required(

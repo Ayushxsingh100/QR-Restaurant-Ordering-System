@@ -4,6 +4,7 @@ import { api } from './api.ts';
 import type { Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
 import { ContextPicker } from './Restaurant.tsx';
+import { BusinessStyle } from './BusinessDesign.tsx';
 import {
   Check,
   Field,
@@ -111,10 +112,12 @@ function LiveQueue({
   token,
   scope,
   ordering,
+  business,
 }: {
   token: string;
   scope: Scope;
   ordering: boolean;
+  business: boolean;
 }) {
   const request = useRead(
     (signal) =>
@@ -122,7 +125,20 @@ function LiveQueue({
     scope.restaurantId + scope.branchId,
   );
   const [online, setOnline] = useState(navigator.onLine);
-  const [light, setLight] = useState(false);
+  const [light, setLight] = useState<boolean>();
+  const appearance = useRead(
+    (signal) =>
+      business
+        ? api('appearanceSettings', { token, params: scope, signal })
+        : Promise.resolve(undefined),
+    scope.branchId + business,
+  );
+  const scheme = appearance.data?.appearance.scheme;
+  const showLight =
+    light ??
+    (scheme === 'light' ||
+      (scheme === 'system' &&
+        !window.matchMedia('(prefers-color-scheme: dark)').matches));
   const [fullscreen, setFullscreen] = useState(
     Boolean(document.fullscreenElement),
   );
@@ -144,78 +160,87 @@ function LiveQueue({
     // Retry uses a stable state setter.
   }, []);
   return (
-    <section
-      className={'live-kitchen' + (light ? ' live-kitchen-light' : '')}
-      aria-label="Kitchen workspace"
-    >
-      <header className="live-kitchen-header">
-        <div>
-          <ChefHat size={25} aria-hidden="true" />
-          <h2>Kitchen queue</h2>
-        </div>
-        <div className="live-actions">
-          <button aria-pressed={light} onClick={() => setLight(!light)}>
-            {light ? (
-              <Moon size={17} aria-hidden="true" />
-            ) : (
-              <Sun size={17} aria-hidden="true" />
-            )}{' '}
-            {light ? 'Dark mode' : 'Light mode'}
-          </button>
-          {document.fullscreenEnabled && (
-            <button
-              aria-pressed={fullscreen}
-              onClick={() =>
-                void task.run(async () => {
-                  if (document.fullscreenElement)
-                    await document.exitFullscreen();
-                  else await document.documentElement.requestFullscreen();
-                })
-              }
-            >
-              {fullscreen ? (
-                <Minimize size={17} aria-hidden="true" />
-              ) : (
-                <Maximize size={17} aria-hidden="true" />
-              )}{' '}
-              {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-            </button>
-          )}
-        </div>
-      </header>
-      <p role="status" className="live-kitchen-status">
-        {!online
-          ? 'Device offline'
-          : request.pending
-            ? 'Checking branch access'
-            : request.data
-              ? 'Branch connection verified'
-              : 'Branch connection unavailable'}
-      </p>
-      <ReadStatus {...request} />
-      <TaskStatus task={task} />
-      {request.data &&
-        (ordering ? (
-          <Tickets token={token} scope={scope} />
-        ) : (
-          <div className="live-kitchen-empty">
-            <h3>No live ticket feed</h3>
-            <p>Station assignments and ticket processing arrive in Phase 2.</p>
-            <a className="live-button" href="?preview=1">
-              Open labelled synthetic station preview
-            </a>
+    <BusinessStyle appearance={appearance.data?.appearance}>
+      <section
+        className={'live-kitchen' + (showLight ? ' live-kitchen-light' : '')}
+        aria-label="Kitchen workspace"
+      >
+        <header className="live-kitchen-header">
+          <div>
+            <ChefHat size={25} aria-hidden="true" />
+            <h2>Kitchen queue</h2>
           </div>
-        ))}
-    </section>
+          <div className="live-actions">
+            <button
+              aria-pressed={showLight}
+              onClick={() => setLight(!showLight)}
+            >
+              {showLight ? (
+                <Moon size={17} aria-hidden="true" />
+              ) : (
+                <Sun size={17} aria-hidden="true" />
+              )}{' '}
+              {showLight ? 'Dark mode' : 'Light mode'}
+            </button>
+            {document.fullscreenEnabled && (
+              <button
+                aria-pressed={fullscreen}
+                onClick={() =>
+                  void task.run(async () => {
+                    if (document.fullscreenElement)
+                      await document.exitFullscreen();
+                    else await document.documentElement.requestFullscreen();
+                  })
+                }
+              >
+                {fullscreen ? (
+                  <Minimize size={17} aria-hidden="true" />
+                ) : (
+                  <Maximize size={17} aria-hidden="true" />
+                )}{' '}
+                {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+              </button>
+            )}
+          </div>
+        </header>
+        <p role="status" className="live-kitchen-status">
+          {!online
+            ? 'Device offline'
+            : request.pending
+              ? 'Checking branch access'
+              : request.data
+                ? 'Branch connection verified'
+                : 'Branch connection unavailable'}
+        </p>
+        <ReadStatus {...request} />
+        <TaskStatus task={task} />
+        {request.data &&
+          (ordering ? (
+            <Tickets token={token} scope={scope} />
+          ) : (
+            <div className="live-kitchen-empty">
+              <h3>No live ticket feed</h3>
+              <p>
+                Station assignments and ticket processing arrive in Phase 2.
+              </p>
+              <a className="live-button" href="?preview=1">
+                Open labelled synthetic station preview
+              </a>
+            </div>
+          ))}
+      </section>
+    </BusinessStyle>
   );
 }
 
 function KitchenWorkspace({
   token,
   ordering,
+  business,
 }: {
   token: string;
   ordering: boolean;
+  business: boolean;
 }) {
   const [scope, select] = useState<Scope>();
   return (
@@ -230,6 +255,7 @@ function KitchenWorkspace({
           token={token}
           scope={scope}
           ordering={ordering}
+          business={business}
         />
       ) : (
         <Panel
@@ -241,10 +267,22 @@ function KitchenWorkspace({
   );
 }
 
-export default function KitchenApp({ ordering }: { ordering: boolean }) {
+export default function KitchenApp({
+  ordering,
+  business,
+}: {
+  ordering: boolean;
+  business: boolean;
+}) {
   return (
     <Auth surface="kitchen">
-      {(token) => <KitchenWorkspace token={token} ordering={ordering} />}
+      {(token) => (
+        <KitchenWorkspace
+          token={token}
+          ordering={ordering}
+          business={business}
+        />
+      )}
     </Auth>
   );
 }

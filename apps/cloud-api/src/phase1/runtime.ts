@@ -25,6 +25,7 @@ export interface MediaStore {
 
 export interface Runtime {
   readonly ordering?: boolean;
+  readonly business?: boolean;
   readonly run: Transaction;
   readonly lookup: Transaction;
   readonly key: Buffer;
@@ -90,7 +91,13 @@ export function setScope(db: Sql, scope: Scope) {
 
 export function setFlag(
   db: Sql,
-  key: 'founder' | 'directory' | 'lookup_digest' | 'invitation_digest',
+  key:
+    | 'founder'
+    | 'directory'
+    | 'lookup_digest'
+    | 'invitation_digest'
+    | 'platform_directory'
+    | 'inventory',
   value: string,
 ) {
   return db.query('SELECT set_config($1, $2, true)', [

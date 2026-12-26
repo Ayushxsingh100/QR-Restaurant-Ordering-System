@@ -4,6 +4,7 @@ import { api, ApiError } from './api.ts';
 import type { Output, Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
 import { uploadImage } from './uploadImage.ts';
+import { BusinessStyle } from './BusinessDesign.tsx';
 import {
   BranchFields,
   BrandingFields,
@@ -28,9 +29,17 @@ import {
 const Menu = lazy(() => import('./MenuAdmin.tsx'));
 const Tables = lazy(() => import('./TableAdmin.tsx'));
 const Operations = lazy(() => import('./Operations.tsx'));
+const BusinessWorkspace = lazy(() => import('./BusinessWorkspace.tsx'));
 type Restaurant = Output<'getRestaurant'>;
 type Branch = Output<'createBranch'>;
-type Page = 'profile' | 'branches' | 'staff' | 'menu' | 'tables' | 'operations';
+type Page =
+  | 'profile'
+  | 'branches'
+  | 'staff'
+  | 'menu'
+  | 'tables'
+  | 'operations'
+  | 'business';
 
 export function ContextPicker({
   onSelect,
@@ -450,11 +459,13 @@ function BranchWorkspace({
   scope,
   change,
   ordering,
+  business,
 }: {
   token: string;
   scope: Scope;
   change: (scope: Scope) => void;
   ordering: boolean;
+  business: boolean;
 }) {
   const profile = useRead(
     (signal) =>
@@ -474,8 +485,20 @@ function BranchWorkspace({
     (signal) => api('listTables', { token, params: scope, signal }),
     scope.branchId,
   );
+  const appearance = useRead(
+    (signal) =>
+      business
+        ? api('appearanceSettings', { token, params: scope, signal })
+        : Promise.resolve(undefined),
+    scope.branchId + business,
+  );
   const [page, setPage] = useState<Page>();
   const nav: { id: Page; label: string; access: boolean }[] = [
+    {
+      id: 'business',
+      label: 'Business dashboard',
+      access: business && Boolean(profile.data || menu.data),
+    },
     {
       id: 'operations',
       label: 'Live operations',
@@ -504,73 +527,95 @@ function BranchWorkspace({
     tables.reload();
   };
   return (
-    <>
-      <details className="live-panel">
-        <summary>Change workspace</summary>
-        <ContextPicker onSelect={change} initial={scope} />
-      </details>
-      {pending && !active && <Loading label="Checking workspace access" />}
-      {!pending && !active && (
-        <Panel
-          title={
-            denied ? 'Access unavailable' : 'Could not open this workspace'
-          }
-          intro={
-            denied
-              ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
-              : 'Check the selected IDs and your connection.'
-          }
-        >
-          <button onClick={retry}>Retry</button>
-        </Panel>
-      )}
-      {available.length > 0 && (
-        <nav className="live-nav" aria-label="Restaurant workspace">
-          {available.map((item) => (
-            <button
-              type="button"
-              key={item.id}
-              aria-current={item.id === active ? 'page' : undefined}
-              onClick={() => setPage(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      )}
-      <Suspense fallback={<Loading />}>
-        {active === 'operations' && <Operations token={token} scope={scope} />}
-        {active === 'profile' && profile.data && (
-          <Profile token={token} scope={scope} restaurant={profile.data} />
+    <BusinessStyle appearance={appearance.data?.appearance}>
+      <div className="business-stack">
+        <details className="live-panel">
+          <summary>Change workspace</summary>
+          <ContextPicker onSelect={change} initial={scope} />
+        </details>
+        {pending && !active && <Loading label="Checking workspace access" />}
+        {!pending && !active && (
+          <Panel
+            title={
+              denied ? 'Access unavailable' : 'Could not open this workspace'
+            }
+            intro={
+              denied
+                ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
+                : 'Check the selected IDs and your connection.'
+            }
+          >
+            <button onClick={retry}>Retry</button>
+          </Panel>
         )}
-        {active === 'branches' && (
-          <Branches token={token} scope={scope} open={change} />
+        {available.length > 0 && (
+          <nav className="live-nav" aria-label="Restaurant workspace">
+            {available.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                aria-current={item.id === active ? 'page' : undefined}
+                onClick={() => setPage(item.id)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
         )}
-        {active === 'staff' && <Staff token={token} scope={scope} />}
-        {active === 'menu' && menu.data && (
-          <Menu
-            token={token}
-            scope={scope}
-            initial={menu.data}
-            mode={profile.data?.mode}
-            ordering={ordering}
-          />
-        )}
-        {active === 'tables' && tables.data && (
-          <Tables
-            token={token}
-            scope={scope}
-            initial={tables.data}
-            management={Boolean(menu.data)}
-            restaurant={profile.data}
-          />
-        )}
-      </Suspense>
-    </>
+        <Suspense fallback={<Loading />}>
+          {active === 'business' && (
+            <BusinessWorkspace
+              token={token}
+              scope={scope}
+              owner={Boolean(profile.data)}
+              appearanceChanged={appearance.reload}
+            />
+          )}
+          {active === 'operations' && (
+            <Operations token={token} scope={scope} />
+          )}
+          {active === 'profile' && profile.data && (
+            <Profile token={token} scope={scope} restaurant={profile.data} />
+          )}
+          {active === 'branches' && (
+            <Branches token={token} scope={scope} open={change} />
+          )}
+          {active === 'staff' && <Staff token={token} scope={scope} />}
+          {active === 'menu' && menu.data && (
+            <Menu
+              token={token}
+              scope={scope}
+              initial={menu.data}
+              mode={profile.data?.mode}
+              ordering={ordering}
+              business={business}
+            />
+          )}
+          {active === 'tables' && tables.data && (
+            <Tables
+              token={token}
+              scope={scope}
+              initial={tables.data}
+              management={Boolean(menu.data)}
+              restaurant={profile.data}
+              business={business}
+            />
+          )}
+        </Suspense>
+      </div>
+    </BusinessStyle>
   );
 }
 
-function Owner({ token, ordering }: { token: string; ordering: boolean }) {
+function Owner({
+  token,
+  ordering,
+  business,
+}: {
+  token: string;
+  ordering: boolean;
+  business: boolean;
+}) {
   const [scope, select] = useState<Scope>();
   return scope ? (
     <BranchWorkspace
@@ -579,6 +624,7 @@ function Owner({ token, ordering }: { token: string; ordering: boolean }) {
       scope={scope}
       change={select}
       ordering={ordering}
+      business={business}
     />
   ) : (
     <Panel
@@ -590,10 +636,18 @@ function Owner({ token, ordering }: { token: string; ordering: boolean }) {
   );
 }
 
-export default function RestaurantApp({ ordering }: { ordering: boolean }) {
+export default function RestaurantApp({
+  ordering,
+  business,
+}: {
+  ordering: boolean;
+  business: boolean;
+}) {
   return (
     <Auth surface="restaurant-admin">
-      {(token) => <Owner token={token} ordering={ordering} />}
+      {(token) => (
+        <Owner token={token} ordering={ordering} business={business} />
+      )}
     </Auth>
   );
 }

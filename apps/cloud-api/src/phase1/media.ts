@@ -10,6 +10,7 @@ import type { Context } from './request.ts';
 import { audit, fail, one, required } from './runtime.ts';
 import type { MediaStore, Runtime, Sql } from './runtime.ts';
 import { seal, unseal } from './secrets.ts';
+import { limitGrowth, requireFeature } from './business-policy.ts';
 
 export function localMedia(directory: string): MediaStore {
   const root = resolve(directory);
@@ -108,6 +109,13 @@ export async function upload(ctx: Context<'uploadMedia'>) {
   const mediaId = randomUUID();
   const filename = ctx.body.filename.replace(/[^\p{L}\p{N}._ -]/gu, '_');
   return authorized(ctx, async ({ db, actor }) => {
+    await requireFeature(db, 'menu', ctx.runtime.business);
+    await limitGrowth(
+      db,
+      'maxUploadMiB',
+      ctx.runtime.business,
+      image.data.length,
+    );
     await db.query(
       'SELECT 1 FROM dineflow.restaurants WHERE restaurant_id=dineflow.current_restaurant() FOR UPDATE',
     );

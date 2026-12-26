@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { orderingEndpoints } from './ordering.ts';
+import { businessEndpoints } from './business.ts';
 
 export const id = z.uuid();
 export const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -339,7 +340,7 @@ export const capabilities = z.strictObject({
 export type Access =
   'public' | 'staff' | 'founder' | 'owner' | 'management' | 'service' | 'guest';
 type Endpoint = {
-  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   path: string;
   access: Access;
   response: z.ZodType;
@@ -352,6 +353,7 @@ const restaurantPath = '/v1/restaurants/{restaurantId}';
 const branchPath = `${restaurantPath}/branches/{branchId}`;
 
 export const phase1Endpoints = {
+  ...businessEndpoints,
   ...orderingEndpoints,
   capabilities: {
     method: 'GET',

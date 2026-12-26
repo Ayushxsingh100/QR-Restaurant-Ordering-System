@@ -10,16 +10,23 @@ import { menuClock, orderableItems, requireStandalone } from './menu.ts';
 import { readRestaurant } from './organization.ts';
 import { localClock } from './dining.ts';
 import { digest } from './secrets.ts';
+import { requireFeature } from './business-policy.ts';
 import { history, lockOrder, readOrder } from './order-records.ts';
 import type { Status, ItemState } from './order-records.ts';
 
 async function priceCart(
   { db, currency }: GuestContext,
   lines: Context<'orderQuote'>['body']['lines'],
+  scheduled?: boolean,
 ) {
   const clock = await menuClock(db, false);
   const ids = [...new Set(lines.map((line) => line.itemId))];
-  const items = await orderableItems(db, ids, localClock(clock.timezone));
+  const items = await orderableItems(
+    db,
+    ids,
+    localClock(clock.timezone),
+    scheduled,
+  );
   const priced = lines.map((line) => {
     const item = items.find((candidate) => candidate.id === line.itemId);
     if (!item) fail(409, 'CONFLICT', 'A selected item is no longer available');
@@ -100,7 +107,10 @@ export const orderCommands: Handlers<
   'orderQuote' | 'orderSubmission' | 'orderAction' | 'kitchenTicketProcessing'
 > = {
   orderQuote(ctx) {
-    return withGuest(ctx, false, (guest) => priceCart(guest, ctx.body.lines));
+    return withGuest(ctx, false, async (guest) => {
+      await requireFeature(guest.db, 'orders', ctx.runtime.business);
+      return priceCart(guest, ctx.body.lines, ctx.runtime.business);
+    });
   },
   orderSubmission(ctx) {
     const key = idempotencyKeySchema.safeParse(ctx.idempotencyKey);
@@ -123,7 +133,12 @@ export const orderCommands: Handlers<
           );
         return readOrder(db, prior.id);
       }
-      const priced = await priceCart(guest, ctx.body.lines);
+      await requireFeature(db, 'orders', ctx.runtime.business);
+      const priced = await priceCart(
+        guest,
+        ctx.body.lines,
+        ctx.runtime.business,
+      );
       if (
         priced.revision !== ctx.body.revision ||
         priced.totalMinor !== ctx.body.expectedTotalMinor
@@ -307,7 +322,9 @@ export const orderCommands: Handlers<
       if (!canTransition('kitchenItem', current.status, status))
         fail(409, 'CONFLICT', 'The item cannot move to that status');
       await db.query(
-        'UPDATE dineflow.kitchen_items SET status=$3,version=version+1,updated_at=now() WHERE order_id=$1 AND order_item_id=$2',
+        `UPDATE dineflow.kitchen_items SET status=$3,version=version+1,updated_at=now()
+        ${ctx.runtime.business ? ",preparation_started_at=CASE WHEN $3='preparing' THEN now() ELSE preparation_started_at END,first_ready_at=CASE WHEN $3='ready' THEN now() ELSE first_ready_at END" : ''}
+        WHERE order_id=$1 AND order_item_id=$2`,
         [id, item, status],
       );
       const counts = required(

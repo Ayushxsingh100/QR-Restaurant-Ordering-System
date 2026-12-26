@@ -9,6 +9,7 @@ import { authorized, parameter } from './request.ts';
 import type { Handlers } from './request.ts';
 import { fail, identityAudit, one, required, setScope } from './runtime.ts';
 import type { Sql } from './runtime.ts';
+import { pickRelease, presentationFor } from './visual-themes.ts';
 
 type ThemeView = z.output<typeof themeView>;
 type Assignment = z.output<typeof assignment>;
@@ -102,7 +103,19 @@ async function currentAssignments(
   return { restaurant: restaurant ?? null, branch: branch ?? null };
 }
 
-export async function publicTheme(db: Sql): Promise<ThemeView> {
+export async function publicTheme(
+  db: Sql,
+  business?: boolean,
+): Promise<ThemeView> {
+  if (business) {
+    const candidate = await presentationFor(db);
+    if (!candidate) return defaultTheme;
+    const [themeId, version] = candidate.artifact.split('@');
+    const config = themeAppearance.safeParse(candidate.config);
+    return themeId && version && config.success
+      ? { themeId, version, config: config.data, source: candidate.source }
+      : defaultTheme;
+  }
   const { rows } = await db.query<ThemeView>(`
     WITH assignments AS (
       SELECT theme_id,version,configuration,'branch'::text AS source,1 AS priority
@@ -267,13 +280,15 @@ export const themeHandlers: Handlers<
       const current = branchId ? branch : restaurant;
       if ((current?.revision ?? 0) !== expectedRevision)
         fail(409, 'STALE_REVISION', 'The theme assignment changed');
-      const release = required(
-        await versionIn(db, theme.themeId, theme.version),
-      );
+      const release = ctx.runtime.business
+        ? await pickRelease(db, theme, restaurantId)
+        : required(await versionIn(db, theme.themeId, theme.version));
       if (
-        release.status !== 'published' ||
-        !compiled(theme.themeId, theme.version) ||
-        !themeAppearance.safeParse(release.config).success
+        !ctx.runtime.business &&
+        'status' in release &&
+        (release.status !== 'published' ||
+          !compiled(theme.themeId, theme.version) ||
+          !themeAppearance.safeParse(release.config).success)
       ) {
         fail(
           409,
@@ -282,7 +297,7 @@ export const themeHandlers: Handlers<
         );
       }
       if (
-        release.visibility === 'exclusive' &&
+        release.exclusiveRestaurantId &&
         release.exclusiveRestaurantId !== restaurantId
       )
         fail(403, 'FORBIDDEN', 'This theme is exclusive to another restaurant');

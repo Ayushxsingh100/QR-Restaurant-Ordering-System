@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export * from './phase1.ts';
 export * from './ordering.ts';
+export * from './business.ts';
 export { phase1Fixtures } from './phase1-fixtures.ts';
 
 export const scopeSchema = z.strictObject({

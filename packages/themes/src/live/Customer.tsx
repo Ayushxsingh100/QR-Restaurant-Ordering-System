@@ -23,6 +23,7 @@ import '../frontend/customer.css';
 type Menu = Output<'publicMenu'>;
 type Item = Menu['menu']['items'][number];
 const GuestOrdering = lazy(() => import('./GuestOrdering.tsx'));
+const VisualLayout = lazy(() => import('./menu/VisualLayout.tsx'));
 const diets: Record<Item['diet'], string> = {
   vegan: 'Vegan',
   vegetarian: 'Vegetarian',
@@ -317,6 +318,34 @@ function DigitalMenu({
   );
   const ordering =
     capability.data?.capabilities.orderSubmission === 'implemented';
+  const business =
+    capability.data?.capabilities.publicPresentation === 'implemented';
+  const presentation = useRead(
+    (signal) =>
+      business
+        ? api('publicPresentation', { signal, body: { qrToken } })
+        : Promise.resolve(undefined),
+    'presentation:' + business,
+  );
+  const branding = presentation.data?.branding;
+  const template = presentation.data?.theme;
+  const visual = template
+    ? {
+        ...template,
+        font:
+          branding?.menuFont && branding.menuFont !== 'theme'
+            ? branding.menuFont
+            : template.font,
+        tokens: {
+          ...template.tokens,
+          accent: branding?.menuAccent ?? template.tokens.accent,
+        },
+      }
+    : undefined;
+  const welcome =
+    branding?.welcome[hindi ? 'hi' : 'en'] || branding?.welcome.en;
+  const banner = branding?.banner[hindi ? 'hi' : 'en'] || branding?.banner.en;
+  const bannerImage = mediaUrl(presentation.data?.bannerUrl ?? null);
   const task = useTask();
   const { themeId, fallback } = liveTheme(menu.theme);
   const restaurant = menu.restaurant;
@@ -339,9 +368,12 @@ function DigitalMenu({
   const style = {
     '--guest-surface': menu.theme.config.tokens.surface,
     '--guest-ink': menu.theme.config.tokens.foreground,
-    '--guest-accent': menu.theme.config.tokens.accent,
+    '--guest-accent': branding?.menuAccent ?? menu.theme.config.tokens.accent,
     '--guest-on-accent':
-      contrast('#000000', menu.theme.config.tokens.accent) >= 4.5
+      contrast(
+        '#000000',
+        branding?.menuAccent ?? menu.theme.config.tokens.accent,
+      ) >= 4.5
         ? '#000000'
         : '#ffffff',
   } as CSSProperties;
@@ -356,7 +388,9 @@ function DigitalMenu({
         <div className="guest-welcome-copy">
           <p className="guest-kicker">{menu.branch.name}</p>
           <h2>{restaurant.branding.displayName}</h2>
-          {restaurant.branding.tagline && <p>{restaurant.branding.tagline}</p>}
+          {(welcome || restaurant.branding.tagline) && (
+            <p>{welcome || restaurant.branding.tagline}</p>
+          )}
           <a className="guest-menu-link" href="#digital-menu-items">
             {t('Explore the menu', 'मेनू देखें')}
           </a>
@@ -465,7 +499,9 @@ function DigitalMenu({
                     <h3>{item.name}</h3>
                     <p>{item.description}</p>
                     <strong>{price(item.priceMinor)}</strong>
-                    <details>
+                    <details
+                      open={visual?.detail === 'expanded' ? true : undefined}
+                    >
                       <summary>
                         {t('Details and options', 'विवरण और विकल्प')}
                         <span className="sr-only"> for {item.name}</span>
@@ -555,8 +591,104 @@ function DigitalMenu({
       </section>
     ),
   };
+  const cartSection = ordering ? (
+    <>
+      <p className="guest-admission" role="status">
+        {cartNotice}
+      </p>
+      {guestToken ? (
+        <Suspense
+          fallback={
+            <p role="status">{t('Opening your cart…', 'कार्ट खुल रहा है…')}</p>
+          }
+        >
+          <GuestOrdering
+            key={guestToken}
+            token={guestToken}
+            cart={cart}
+            change={setCart}
+            t={t}
+            language={language}
+            lock={setLocked}
+            onClosed={() => {
+              setClosed(true);
+              setGuestToken(undefined);
+            }}
+          />
+        </Suspense>
+      ) : (
+        <section
+          className="guest-admission"
+          aria-label={t('Shopping cart', 'कार्ट')}
+        >
+          <h2>{t('Shopping cart', 'कार्ट')}</h2>
+          <p>
+            {t(
+              'Join the table to review your cart and order.',
+              'कार्ट देखने और ऑर्डर देने के लिए टेबल से जुड़ें।',
+            )}
+          </p>
+          <ul>
+            {cart.map((line) => (
+              <li key={line.key}>
+                {line.quantity} × {line.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  ) : (
+    <section className="guest-admission" aria-label="Cart preview">
+      <h2>
+        <ShoppingBag size={19} aria-hidden="true" /> Cart preview
+      </h2>
+      <p>
+        Order submission becomes available in Phase 2. Ask your restaurant team
+        to order.
+      </p>
+      <p role="status">{cartNotice}</p>
+      {cart.length ? (
+        <>
+          <ul>
+            {cart.map((line) => (
+              <li key={line.key}>
+                <span>
+                  {line.quantity} × {line.name} {line.choices.join(', ')} ·{' '}
+                  {price(line.total * line.quantity)}
+                </span>{' '}
+                <button
+                  type="button"
+                  aria-label={'Remove ' + line.name}
+                  onClick={() => {
+                    setCart((previous) =>
+                      previous.filter((entry) => entry.key !== line.key),
+                    );
+                    setCartNotice(line.name + ' removed.');
+                  }}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+          <strong>
+            Estimated total{' '}
+            {price(
+              cart.reduce((sum, line) => sum + line.total * line.quantity, 0),
+            )}
+          </strong>
+        </>
+      ) : (
+        <p>Your cart preview is empty.</p>
+      )}
+    </section>
+  );
   return (
     <article
+      data-white-label={Boolean(branding?.hidePlatform)}
+      data-visual-header={visual?.header}
+      data-brand-font={branding?.menuFont}
       className={'guest-scene live-guest guest-' + themeId}
       data-theme={themeId}
       data-density={menu.theme.config.density}
@@ -564,7 +696,7 @@ function DigitalMenu({
       style={style}
     >
       <header className="guest-header">
-        <span className="guest-venue">
+        <div className="guest-venue">
           {logo && (
             <img
               src={logo}
@@ -574,8 +706,12 @@ function DigitalMenu({
               referrerPolicy="no-referrer"
             />
           )}
-          {restaurant.name}
-        </span>
+          {branding?.hidePlatform ? (
+            <h1>{restaurant.branding.displayName}</h1>
+          ) : (
+            restaurant.name
+          )}
+        </div>
         <span className="fixture-table">
           <MapPin size={16} aria-hidden="true" /> {menu.table.label}
         </span>
@@ -589,6 +725,20 @@ function DigitalMenu({
           </button>
         )}
       </header>
+      {visual && visual.navigation !== 'none' && (
+        <nav
+          className="visual-nav"
+          aria-label={t('Menu navigation', 'मेनू नेविगेशन')}
+        >
+          <a href="#digital-menu-items">{t('Menu', 'मेनू')}</a>
+          {visual.navigation === 'full' && (
+            <>
+              <a href="#business-guest-cart">{t('Cart', 'कार्ट')}</a>
+              <a href="#restaurant-contact">{t('Contact', 'संपर्क')}</a>
+            </>
+          )}
+        </nav>
+      )}
       {fallback && (
         <p className="guest-admission" role="status">
           {t(
@@ -605,104 +755,88 @@ function DigitalMenu({
         closed={closed}
         reload={reload}
       />
-      <div className="guest-content">
-        <ThemeLayout themeId={themeId} blocks={blocks} />
-      </div>
-      {ordering ? (
-        <>
-          <p className="guest-admission" role="status">
-            {cartNotice}
-          </p>
-          {guestToken ? (
-            <Suspense
-              fallback={
-                <p role="status">{t('Opening your cart…', 'कार्ट खुल रहा है…')}</p>
-              }
-            >
-              <GuestOrdering
-                key={guestToken}
-                token={guestToken}
-                cart={cart}
-                change={setCart}
-                t={t}
-                language={language}
-                lock={setLocked}
-                onClosed={() => {
-                  setClosed(true);
-                  setGuestToken(undefined);
-                }}
-              />
-            </Suspense>
-          ) : (
-            <section
-              className="guest-admission"
-              aria-label={t('Shopping cart', 'कार्ट')}
-            >
-              <h2>{t('Shopping cart', 'कार्ट')}</h2>
-              <p>
-                {t(
-                  'Join the table to review your cart and order.',
-                  'कार्ट देखने और ऑर्डर देने के लिए टेबल से जुड़ें।',
-                )}
-              </p>
-              <ul>
-                {cart.map((line) => (
-                  <li key={line.key}>
-                    {line.quantity} × {line.name}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-        </>
+      {business && presentation.pending ? (
+        <p className="guest-admission" role="status">
+          {t('Loading menu appearance…', 'मेनू डिज़ाइन लोड हो रहा है…')}
+        </p>
+      ) : visual ? (
+        <Suspense
+          fallback={
+            <p className="guest-admission" role="status">
+              {t('Loading menu appearance…', 'मेनू डिज़ाइन लोड हो रहा है…')}
+            </p>
+          }
+        >
+          <div className="guest-content">
+            <VisualLayout
+              config={visual}
+              background={bannerImage}
+              blocks={{
+                welcome: blocks.hero,
+                categories: blocks.categories,
+                filters: blocks.filters,
+                menu: blocks.menu,
+                banner:
+                  banner || bannerImage ? (
+                    <div className="visual-banner">
+                      {bannerImage && (
+                        <img
+                          src={bannerImage}
+                          loading="lazy"
+                          decoding="async"
+                          alt=""
+                        />
+                      )}
+                      {banner && <p>{banner}</p>}
+                    </div>
+                  ) : null,
+                cart: <div id="business-guest-cart">{cartSection}</div>,
+              }}
+            />
+          </div>
+        </Suspense>
       ) : (
-        <section className="guest-admission" aria-label="Cart preview">
-          <h2>
-            <ShoppingBag size={19} aria-hidden="true" /> Cart preview
-          </h2>
-          <p>
-            Order submission becomes available in Phase 2. Ask your restaurant
-            team to order.
-          </p>
-          <p role="status">{cartNotice}</p>
-          {cart.length ? (
-            <>
-              <ul>
-                {cart.map((line) => (
-                  <li key={line.key}>
-                    <span>
-                      {line.quantity} × {line.name} {line.choices.join(', ')} ·{' '}
-                      {price(line.total * line.quantity)}
-                    </span>{' '}
-                    <button
-                      type="button"
-                      aria-label={'Remove ' + line.name}
-                      onClick={() => {
-                        setCart((previous) =>
-                          previous.filter((entry) => entry.key !== line.key),
-                        );
-                        setCartNotice(line.name + ' removed.');
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <strong>
-                Estimated total{' '}
-                {price(
-                  cart.reduce(
-                    (sum, line) => sum + line.total * line.quantity,
-                    0,
-                  ),
-                )}
-              </strong>
-            </>
-          ) : (
-            <p>Your cart preview is empty.</p>
+        <>
+          {banner && <p className="guest-admission visual-banner">{banner}</p>}
+          <div className="guest-content">
+            <ThemeLayout themeId={themeId} blocks={blocks} />
+          </div>
+          {cartSection}
+        </>
+      )}
+      {presentation.data && (
+        <footer id="restaurant-contact" className="guest-admission">
+          <div className="live-actions">
+            {presentation.data.contactEmail && (
+              <a href={'mailto:' + presentation.data.contactEmail}>
+                {t('Email restaurant', 'ईमेल करें')}
+              </a>
+            )}
+            {presentation.data.contactPhone && (
+              <a href={'tel:' + presentation.data.contactPhone}>
+                {t('Call restaurant', 'फ़ोन करें')}
+              </a>
+            )}
+            {branding?.instagram && (
+              <a href={branding.instagram} rel="noreferrer">
+                Instagram
+              </a>
+            )}
+            {branding?.facebook && (
+              <a href={branding.facebook} rel="noreferrer">
+                Facebook
+              </a>
+            )}
+            {branding?.review && (
+              <a href={branding.review} rel="noreferrer">
+                {t('Leave a Google review', 'Google समीक्षा दें')}
+              </a>
+            )}
+          </div>
+          {!branding?.hidePlatform && (
+            <small>{presentation.data.platformName}</small>
           )}
-        </section>
+        </footer>
       )}
     </article>
   );

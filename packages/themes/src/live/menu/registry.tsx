@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { presentationSchema, themeKey } from '@dineflow/theme-engine';
 import { customerThemeCatalogue, emergencyManifest } from '../../catalogue.ts';
+import { studioStarterManifest } from '../../catalogue.ts';
 import { contrast } from '../../frontend/contrast.ts';
 import type { Output } from '../api.ts';
 import { Loading } from '../ui.tsx';
 import type { ThemeBlocks } from './layout.ts';
 
 const views = {
+  [studioStarterManifest.id]: lazy(() => import('./StudioStarter.tsx')),
   'modern-minimal': lazy(() => import('./Modern.tsx')),
   'royal-luxury': lazy(() => import('./Royal.tsx')),
   'traditional-indian': lazy(() => import('./Traditional.tsx')),

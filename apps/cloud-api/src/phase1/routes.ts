@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   contractVersion,
+  businessEndpoints,
   id,
   orderingEndpoints,
   phase1Endpoints,
@@ -21,6 +22,7 @@ import type { Context, Handlers } from './request.ts';
 import { parameter } from './request.ts';
 import { themeHandlers } from './themes.ts';
 import { orderingHandlers } from './ordering.ts';
+import { businessHandlers } from './business.ts';
 
 type RoutedOperation = Exclude<Phase1Operation, 'capabilities' | 'publicMedia'>;
 const handlers: Handlers<RoutedOperation> = {
@@ -30,6 +32,7 @@ const handlers: Handlers<RoutedOperation> = {
   ...organizationHandlers,
   ...themeHandlers,
   ...orderingHandlers,
+  ...businessHandlers,
   uploadMedia: upload,
 };
 
@@ -105,7 +108,8 @@ export async function registerPhase1(
             key === 'capabilities' ||
             (runtime &&
               (phase1Implemented.includes(key as Phase1Operation) ||
-                (runtime.ordering && Object.hasOwn(orderingEndpoints, key))))
+                (runtime.ordering && Object.hasOwn(orderingEndpoints, key)) ||
+                (runtime.business && Object.hasOwn(businessEndpoints, key))))
               ? 'implemented'
               : 'planned',
           ]),
@@ -134,6 +138,12 @@ export async function registerPhase1(
               409,
               'CAPABILITY_UNAVAILABLE',
               'Phase 2 storage is not enabled',
+            );
+          if (Object.hasOwn(businessEndpoints, key) && !runtime.business)
+            fail(
+              409,
+              'CAPABILITY_UNAVAILABLE',
+              'Business management storage is not enabled',
             );
           const params = parse(z.record(z.string(), id), request.params ?? {});
           const body =

@@ -26,6 +26,7 @@ import { categoriesIn, itemsIn, menuClock, requireStandalone } from './menu.ts';
 import { readRestaurant } from './organization.ts';
 import { logoUrl, mediaUrl } from './media.ts';
 import { publicTheme } from './themes.ts';
+import { limitGrowth, requireFeature } from './business-policy.ts';
 
 type Table = z.output<typeof table>;
 type Dining = z.output<typeof diningSession>;
@@ -61,7 +62,7 @@ async function lockTable(db: Sql, tableId: string, active = true) {
   );
 }
 
-function qrResult(runtime: Runtime, value: string) {
+export function qrResult(runtime: Runtime, value: string) {
   const url = new URL(runtime.publicUrl);
   url.hash = `qr=${value}`;
   return { token: value, url: url.href };
@@ -84,7 +85,7 @@ async function revoke(db: Sql, tableId: string) {
   );
 }
 
-async function lookupQr(runtime: Runtime, value: string) {
+export async function lookupQr(runtime: Runtime, value: string) {
   const hashed = digestQrToken(value);
   const link = await runtime.lookup(async (db) => {
     await setFlag(db, 'lookup_digest', hashed);
@@ -98,7 +99,7 @@ async function lookupQr(runtime: Runtime, value: string) {
   return { link: required(link, 'Table unavailable'), hashed };
 }
 
-async function publicTable(
+export async function publicTable(
   db: Sql,
   link: QrLink,
   hashed: string,
@@ -246,6 +247,8 @@ export const diningHandlers: Handlers<
   createTable(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
       requireStandalone((await readRestaurant(db)).mode);
+      await requireFeature(db, 'qr', ctx.runtime.business);
+      await limitGrowth(db, 'maxTables', ctx.runtime.business);
       const body = ctx.body;
       const source = required(
         await one<{ id: string }>(
@@ -327,6 +330,7 @@ export const diningHandlers: Handlers<
   getQr(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
       requireStandalone((await readRestaurant(db)).mode);
+      await requireFeature(db, 'qr', ctx.runtime.business);
       const id = parameter(ctx, 'tableId');
       const row = required(
         await one<{ encrypted_token: string }>(
@@ -349,6 +353,7 @@ export const diningHandlers: Handlers<
   rotateQr(ctx) {
     return authorized(ctx, async ({ db, actor }) => {
       requireStandalone((await readRestaurant(db)).mode);
+      await requireFeature(db, 'qr', ctx.runtime.business);
       const id = parameter(ctx, 'tableId');
       await lockTable(db, id);
       await revoke(db, id);
@@ -372,6 +377,7 @@ export const diningHandlers: Handlers<
       requireDiningPermission(auth);
       const { db, actor } = auth;
       requireStandalone((await readRestaurant(db)).mode);
+      await requireFeature(db, 'guest', ctx.runtime.business);
       const tableId = parameter(ctx, 'tableId');
       required(
         await one(
@@ -449,13 +455,15 @@ export const diningHandlers: Handlers<
           'The menu changed. Restart from the first page',
         );
       const session = await openSession(db, link.tableId);
+      const clock = localClock(resolved.timezone);
       const items = await itemsIn(
         db,
         body.cursor,
         body.limit,
-        localClock(resolved.timezone),
+        clock,
+        runtime.business,
       );
-      const theme = await publicTheme(db);
+      const theme = await publicTheme(db, runtime.business);
       const { displayName, tagline, logoMediaId } = restaurant.branding;
       return {
         restaurant: {
@@ -483,9 +491,9 @@ export const diningHandlers: Handlers<
         },
         menu: {
           revision,
-          categories: (await categoriesIn(db, true)).map(
-            ({ id, name, sortOrder }) => ({ id, name, sortOrder }),
-          ),
+          categories: (
+            await categoriesIn(db, true, runtime.business ? clock : undefined)
+          ).map(({ id, name, sortOrder }) => ({ id, name, sortOrder })),
           nextCursor: items.nextCursor,
           items: items.items.map(
             ({
@@ -521,6 +529,7 @@ export const diningHandlers: Handlers<
     await throttle(runtime, 'guest-join', link.tableId, 20, 300);
     return runtime.run(async (db) => {
       await publicTable(db, link, hashed, true);
+      await requireFeature(db, 'guest', runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       const session = await openSession(db, link.tableId);
       if (!session)
