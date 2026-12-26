@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Leaf, MapPin, ShoppingBag } from 'lucide-react';
 import { contrast } from '../frontend/contrast.ts';
 import { api, ApiError, mediaUrl, money } from './api.ts';
 import type { Output } from './api.ts';
+import type { CartLine, Translate } from './GuestOrdering.tsx';
 import {
   Field,
   form,
@@ -21,13 +22,7 @@ import '../frontend/customer.css';
 
 type Menu = Output<'publicMenu'>;
 type Item = Menu['menu']['items'][number];
-type CartLine = {
-  key: string;
-  name: string;
-  choices: string[];
-  total: number;
-  quantity: number;
-};
+const GuestOrdering = lazy(() => import('./GuestOrdering.tsx'));
 const diets: Record<Item['diet'], string> = {
   vegan: 'Vegan',
   vegetarian: 'Vegetarian',
@@ -40,11 +35,17 @@ function ItemOptions({
   currency,
   language,
   add,
+  ordering,
+  locked,
+  t,
 }: {
   item: Item;
   currency: string;
   language: string;
   add: (item: CartLine) => void;
+  ordering: boolean;
+  locked: boolean;
+  t: Translate;
 }) {
   const [error, setError] = useState('');
   const price = (amount: number) => money(amount, currency, language);
@@ -79,13 +80,19 @@ function ItemOptions({
           return;
         }
         const options = selections.flatMap((selection) => selection.options);
+        const instructions = value(data, 'instructions').trim();
         setError('');
         add({
-          key: [
+          key: JSON.stringify([
             item.id,
             variant?.id,
             ...options.map((option) => option.id),
-          ].join(':'),
+            instructions,
+          ]),
+          itemId: item.id,
+          variantId: variant?.id ?? null,
+          optionIds: options.map((option) => option.id),
+          instructions,
           name: item.name,
           choices: [
             ...(variant ? [variant.name] : []),
@@ -95,18 +102,21 @@ function ItemOptions({
             item.priceMinor +
             (variant?.priceDeltaMinor ?? 0) +
             options.reduce((sum, option) => sum + option.priceDeltaMinor, 0),
-          quantity: 1,
+          quantity: Number(value(data, 'quantity') || 1),
         });
       }}
     >
       <p>
         {item.allergens.length
-          ? 'Allergens: ' + item.allergens.join(', ')
-          : 'Allergen information is unavailable. Ask the restaurant team.'}
+          ? t('Allergens: ', 'एलर्जी: ') + item.allergens.join(', ')
+          : t(
+              'Allergen information is unavailable. Ask the restaurant team.',
+              'एलर्जी की जानकारी के लिए स्टाफ़ से पूछें।',
+            )}
       </p>
       {item.variants.length > 0 && (
-        <Select label="Variant" name="variant">
-          <option value="">Regular</option>
+        <Select label={t('Variant', 'प्रकार')} name="variant">
+          <option value="">{t('Regular', 'सामान्य')}</option>
           {item.variants.map((choice) => (
             <option key={choice.id} value={choice.id}>
               {choice.name} ({price(item.priceMinor + choice.priceDeltaMinor)})
@@ -132,12 +142,46 @@ function ItemOptions({
           {error}
         </p>
       )}
-      <button>Add to cart preview</button>
+      {ordering && (
+        <div className="live-grid">
+          <Field
+            label={t('Quantity', 'मात्रा')}
+            name="quantity"
+            type="number"
+            min={1}
+            max={20}
+            defaultValue={1}
+            required
+          />
+          <Field
+            label={t('Special instructions', 'विशेष निर्देश')}
+            name="instructions"
+            maxLength={240}
+          />
+        </div>
+      )}
+      <button disabled={locked}>
+        {ordering ? t('Add to cart', 'कार्ट में जोड़ें') : 'Add to cart preview'}
+      </button>
     </form>
   );
 }
 
-function Guest({ menu, qrToken }: { menu: Menu; qrToken: string }) {
+function Guest({
+  menu,
+  qrToken,
+  onSession,
+  closed,
+  reload,
+  t,
+}: {
+  menu: Menu;
+  qrToken: string;
+  onSession: (token: string | undefined) => void;
+  closed: boolean;
+  reload: () => void;
+  t: Translate;
+}) {
   const [guest, setGuest] = useState<Output<'joinDining'>>();
   const [expired, setExpired] = useState(false);
   const task = useTask();
@@ -147,18 +191,20 @@ function Guest({ menu, qrToken }: { menu: Menu; qrToken: string }) {
     const timeout = window.setTimeout(
       () => {
         setGuest(undefined);
+        onSession(undefined);
         setExpired(true);
       },
       Math.max(0, new Date(expiry).getTime() - Date.now()),
     );
     return () => clearTimeout(timeout);
-  }, [expiry]);
+  }, [expiry, onSession]);
 
-  if (guest)
+  if (guest && !closed)
     return (
       <div className="guest-admission">
         <p role="status">
-          Guest access granted for {menu.table.label} until{' '}
+          {t('Guest access granted for ', 'अतिथि प्रवेश मिला ')}
+          {menu.table.label} {t('until', 'तक')}{' '}
           {new Date(guest.expiresAt).toLocaleTimeString([], {
             hour: 'numeric',
             minute: '2-digit',
@@ -169,26 +215,41 @@ function Guest({ menu, qrToken }: { menu: Menu; qrToken: string }) {
           type="button"
           onClick={() => {
             setGuest(undefined);
+            onSession(undefined);
             setExpired(false);
           }}
         >
-          End guest access on this device
+          {t(
+            'End guest access on this device',
+            'इस डिवाइस पर अतिथि प्रवेश समाप्त करें',
+          )}
         </button>
       </div>
     );
-  if (!menu.guest.canJoin)
+  if (closed || !menu.guest.canJoin)
     return (
       <div className="guest-admission">
-        <strong>Dining session closed</strong>
+        <strong>{t('Dining session closed', 'टेबल का सत्र बंद है')}</strong>
         <p>
-          You can browse the menu. Ask the restaurant team to open this table.
+          {t(
+            'You can browse the menu. Ask the restaurant team to open this table.',
+            'आप मेनू देख सकते हैं। टेबल खोलने के लिए स्टाफ़ से कहें।',
+          )}
         </p>
+        <button type="button" onClick={reload}>
+          {t('Check table session', 'टेबल का सत्र जाँचें')}
+        </button>
       </div>
     );
   return (
     <div className="guest-admission">
       {expired && (
-        <p role="status">Guest access expired. Join again to continue.</p>
+        <p role="status">
+          {t(
+            'Guest access expired. Join again to continue.',
+            'अतिथि प्रवेश समाप्त हुआ। फिर से जुड़ें।',
+          )}
+        </p>
       )}
       <form
         className="live-actions"
@@ -201,12 +262,13 @@ function Guest({ menu, qrToken }: { menu: Menu; qrToken: string }) {
             });
             await api('guestSession', { token: joined.guestToken });
             setGuest(joined);
+            onSession(joined.guestToken);
           });
         }}
       >
         {menu.guest.pinRequired && (
           <Field
-            label="Temporary guest PIN"
+            label={t('Temporary guest PIN', 'अस्थायी अतिथि पिन')}
             name="pin"
             required
             inputMode="numeric"
@@ -217,7 +279,7 @@ function Guest({ menu, qrToken }: { menu: Menu; qrToken: string }) {
           />
         )}
         <button className="live-primary" disabled={task.busy}>
-          Join table
+          {t('Join table', 'टेबल से जुड़ें')}
         </button>
       </form>
       <TaskStatus task={task} />
@@ -241,6 +303,20 @@ function DigitalMenu({
   const [diet, setDiet] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartNotice, setCartNotice] = useState('');
+  const [guestToken, setGuestToken] = useState<string>();
+  const [closed, setClosed] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [hindi, setHindi] = useState(
+    menu.restaurant.language.toLowerCase().startsWith('hi'),
+  );
+  const t: Translate = (english, hindiText) => (hindi ? hindiText : english);
+  const language = hindi ? 'hi-IN' : 'en-IN';
+  const capability = useRead(
+    (signal) => api('capabilities', { signal }),
+    'ordering-capability',
+  );
+  const ordering =
+    capability.data?.capabilities.orderSubmission === 'implemented';
   const task = useTask();
   const { themeId, fallback } = liveTheme(menu.theme);
   const restaurant = menu.restaurant;
@@ -282,7 +358,7 @@ function DigitalMenu({
           <h2>{restaurant.branding.displayName}</h2>
           {restaurant.branding.tagline && <p>{restaurant.branding.tagline}</p>}
           <a className="guest-menu-link" href="#digital-menu-items">
-            Explore the menu
+            {t('Explore the menu', 'मेनू देखें')}
           </a>
         </div>
         {firstPhoto && (
@@ -301,19 +377,21 @@ function DigitalMenu({
       <div className="live-filter">
         <Field
           type="search"
-          label="Search dishes"
+          label={t('Search dishes', 'व्यंजन खोजें')}
           value={query}
           onChange={(e) => search(e.currentTarget.value)}
         />
         <Select
-          label="Dietary filter"
+          label={t('Dietary filter', 'आहार फ़िल्टर')}
           value={diet}
           onChange={(e) => setDiet(e.currentTarget.value)}
         >
-          <option value="">All classifications</option>
-          <option value="vegan">Vegan</option>
-          <option value="vegetarian">Vegetarian</option>
-          <option value="non-vegetarian">Non-vegetarian</option>
+          <option value="">{t('All classifications', 'सभी आहार')}</option>
+          <option value="vegan">{t('Vegan', 'पूर्ण शाकाहारी')}</option>
+          <option value="vegetarian">{t('Vegetarian', 'शाकाहारी')}</option>
+          <option value="non-vegetarian">
+            {t('Non-vegetarian', 'मांसाहारी')}
+          </option>
         </Select>
       </div>
     ),
@@ -321,14 +399,14 @@ function DigitalMenu({
       <div
         className="guest-categories"
         role="group"
-        aria-label="Menu categories"
+        aria-label={t('Menu categories', 'मेनू श्रेणियाँ')}
       >
         <button
           type="button"
           aria-pressed={!category}
           onClick={() => setCategory('')}
         >
-          All dishes
+          {t('All dishes', 'सभी व्यंजन')}
         </button>
         {[...menu.menu.categories]
           .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -373,32 +451,58 @@ function DigitalMenu({
                   )}
                   <div className="dish-description">
                     <p className="dish-diet">
-                      <Leaf size={15} aria-hidden="true" /> {diets[item.diet]}
+                      <Leaf size={15} aria-hidden="true" />{' '}
+                      {t(
+                        diets[item.diet],
+                        {
+                          vegan: 'पूर्ण शाकाहारी',
+                          vegetarian: 'शाकाहारी',
+                          'non-vegetarian': 'मांसाहारी',
+                          unspecified: 'आहार वर्ग उपलब्ध नहीं',
+                        }[item.diet],
+                      )}
                     </p>
                     <h3>{item.name}</h3>
                     <p>{item.description}</p>
                     <strong>{price(item.priceMinor)}</strong>
                     <details>
                       <summary>
-                        Details and options
+                        {t('Details and options', 'विवरण और विकल्प')}
                         <span className="sr-only"> for {item.name}</span>
                       </summary>
                       <ItemOptions
                         item={item}
                         currency={restaurant.currency}
-                        language={restaurant.language}
+                        language={language}
+                        ordering={ordering}
+                        locked={Boolean(guestToken) && locked}
+                        t={t}
                         add={(line) => {
                           setCart((previous) =>
                             previous.some((entry) => entry.key === line.key)
                               ? previous.map((entry) =>
                                   entry.key === line.key
-                                    ? { ...entry, quantity: entry.quantity + 1 }
+                                    ? {
+                                        ...entry,
+                                        quantity: Math.min(
+                                          20,
+                                          entry.quantity + line.quantity,
+                                        ),
+                                      }
                                     : entry,
                                 )
-                              : [...previous, line],
+                              : previous.length < 30
+                                ? [...previous, line]
+                                : previous,
                           );
                           setCartNotice(
-                            item.name + ' added to the cart preview.',
+                            item.name +
+                              t(
+                                ordering
+                                  ? ' added to the cart.'
+                                  : ' added to the cart preview.',
+                                ' कार्ट में जोड़ा गया।',
+                              ),
                           );
                         }}
                       />
@@ -411,14 +515,20 @@ function DigitalMenu({
         ) : (
           <p>
             {query || diet || category
-              ? 'No matching dishes. Try another filter or load more menu items.'
-              : 'The restaurant has no dishes available right now.'}
+              ? t(
+                  'No matching dishes. Try another filter or load more menu items.',
+                  'कोई व्यंजन नहीं मिला। फ़िल्टर बदलें या और व्यंजन लोड करें।',
+                )
+              : t(
+                  'The restaurant has no dishes available right now.',
+                  'रेस्तराँ के व्यंजन अभी उपलब्ध नहीं हैं।',
+                )}
           </p>
         )}
         {cursor && (
           <button
             type="button"
-            disabled={task.busy}
+            disabled={task.busy || locked}
             onClick={() =>
               void task.run(async () => {
                 try {
@@ -438,7 +548,7 @@ function DigitalMenu({
               })
             }
           >
-            Load more dishes
+            {t('Load more dishes', 'और व्यंजन लोड करें')}
           </button>
         )}
         <TaskStatus task={task} />
@@ -450,6 +560,7 @@ function DigitalMenu({
       className={'guest-scene live-guest guest-' + themeId}
       data-theme={themeId}
       data-density={menu.theme.config.density}
+      lang={language}
       style={style}
     >
       <header className="guest-header">
@@ -468,60 +579,131 @@ function DigitalMenu({
         <span className="fixture-table">
           <MapPin size={16} aria-hidden="true" /> {menu.table.label}
         </span>
+        {ordering && (
+          <button
+            type="button"
+            aria-pressed={hindi}
+            onClick={() => setHindi(!hindi)}
+          >
+            {hindi ? 'English' : 'हिन्दी'}
+          </button>
+        )}
       </header>
       {fallback && (
         <p className="guest-admission" role="status">
-          Showing the accessible fallback menu.
+          {t(
+            'Showing the accessible fallback menu.',
+            'सुलभ वैकल्पिक मेनू दिखाया जा रहा है।',
+          )}
         </p>
       )}
-      <Guest menu={menu} qrToken={qrToken} />
+      <Guest
+        menu={menu}
+        qrToken={qrToken}
+        onSession={setGuestToken}
+        t={t}
+        closed={closed}
+        reload={reload}
+      />
       <div className="guest-content">
         <ThemeLayout themeId={themeId} blocks={blocks} />
       </div>
-      <section className="guest-admission" aria-label="Cart preview">
-        <h2>
-          <ShoppingBag size={19} aria-hidden="true" /> Cart preview
-        </h2>
-        <p>
-          Order submission becomes available in Phase 2. Ask your restaurant
-          team to order.
-        </p>
-        <p role="status">{cartNotice}</p>
-        {cart.length ? (
-          <>
-            <ul>
-              {cart.map((line) => (
-                <li key={line.key}>
-                  <span>
-                    {line.quantity} × {line.name} {line.choices.join(', ')} ·{' '}
-                    {price(line.total * line.quantity)}
-                  </span>{' '}
-                  <button
-                    type="button"
-                    aria-label={'Remove ' + line.name}
-                    onClick={() => {
-                      setCart((previous) =>
-                        previous.filter((entry) => entry.key !== line.key),
-                      );
-                      setCartNotice(line.name + ' removed.');
-                    }}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <strong>
-              Estimated total{' '}
-              {price(
-                cart.reduce((sum, line) => sum + line.total * line.quantity, 0),
-              )}
-            </strong>
-          </>
-        ) : (
-          <p>Your cart preview is empty.</p>
-        )}
-      </section>
+      {ordering ? (
+        <>
+          <p className="guest-admission" role="status">
+            {cartNotice}
+          </p>
+          {guestToken ? (
+            <Suspense
+              fallback={
+                <p role="status">{t('Opening your cart…', 'कार्ट खुल रहा है…')}</p>
+              }
+            >
+              <GuestOrdering
+                key={guestToken}
+                token={guestToken}
+                cart={cart}
+                change={setCart}
+                t={t}
+                language={language}
+                lock={setLocked}
+                onClosed={() => {
+                  setClosed(true);
+                  setGuestToken(undefined);
+                }}
+              />
+            </Suspense>
+          ) : (
+            <section
+              className="guest-admission"
+              aria-label={t('Shopping cart', 'कार्ट')}
+            >
+              <h2>{t('Shopping cart', 'कार्ट')}</h2>
+              <p>
+                {t(
+                  'Join the table to review your cart and order.',
+                  'कार्ट देखने और ऑर्डर देने के लिए टेबल से जुड़ें।',
+                )}
+              </p>
+              <ul>
+                {cart.map((line) => (
+                  <li key={line.key}>
+                    {line.quantity} × {line.name}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
+      ) : (
+        <section className="guest-admission" aria-label="Cart preview">
+          <h2>
+            <ShoppingBag size={19} aria-hidden="true" /> Cart preview
+          </h2>
+          <p>
+            Order submission becomes available in Phase 2. Ask your restaurant
+            team to order.
+          </p>
+          <p role="status">{cartNotice}</p>
+          {cart.length ? (
+            <>
+              <ul>
+                {cart.map((line) => (
+                  <li key={line.key}>
+                    <span>
+                      {line.quantity} × {line.name} {line.choices.join(', ')} ·{' '}
+                      {price(line.total * line.quantity)}
+                    </span>{' '}
+                    <button
+                      type="button"
+                      aria-label={'Remove ' + line.name}
+                      onClick={() => {
+                        setCart((previous) =>
+                          previous.filter((entry) => entry.key !== line.key),
+                        );
+                        setCartNotice(line.name + ' removed.');
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <strong>
+                Estimated total{' '}
+                {price(
+                  cart.reduce(
+                    (sum, line) => sum + line.total * line.quantity,
+                    0,
+                  ),
+                )}
+              </strong>
+            </>
+          ) : (
+            <p>Your cart preview is empty.</p>
+          )}
+        </section>
+      )}
     </article>
   );
 }

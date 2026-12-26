@@ -13,6 +13,7 @@
     "@dineflow/configuration": "workspace:*",
     "@dineflow/contracts": "workspace:*",
     "@dineflow/database": "workspace:*",
+    "@dineflow/order-engine": "workspace:*",
     "@dineflow/qr-engine": "workspace:*",
     "@dineflow/themes": "workspace:*",
     "@fastify/rate-limit": "11.3.1",

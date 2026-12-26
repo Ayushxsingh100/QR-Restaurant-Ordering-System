@@ -95,6 +95,9 @@ importers:
       '@dineflow/database':
         specifier: workspace:*
         version: link:../../packages/database
+      '@dineflow/order-engine':
+        specifier: workspace:*
+        version: link:../../packages/order-engine
       '@dineflow/qr-engine':
         specifier: workspace:*
         version: link:../../packages/qr-engine

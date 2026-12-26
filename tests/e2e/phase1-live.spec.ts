@@ -45,9 +45,13 @@ const sharp = requireApi('sharp') as (input: Buffer) => {
   metadata(): Promise<{ width: number; height: number }>;
 };
 
-async function setup(context: BrowserContext) {
+async function setup(context: BrowserContext, ordering = false) {
   const db = new PGlite();
-  for (const migration of ['0001_foundation', '0002_phase1']) {
+  for (const migration of [
+    '0001_foundation',
+    '0002_phase1',
+    ...(ordering ? ['0003_phase2_ordering'] : []),
+  ]) {
     await db.exec(
       await readFile(
         new URL(
@@ -71,7 +75,9 @@ async function setup(context: BrowserContext) {
         return operation(client);
       });
   const images = new Map<string, Uint8Array>();
+  let loseOrderResponse = false;
   const app = await buildApp(false, {
+    ordering,
     run: role('dineflow_runtime'),
     lookup: role('dineflow_lookup'),
     key: Buffer.alloc(32, 11),
@@ -107,6 +113,16 @@ async function setup(context: BrowserContext) {
       ),
       ...(payload ? { payload } : {}),
     });
+    if (
+      loseOrderResponse &&
+      url.pathname === '/v1/public/guests/orders' &&
+      req.method() === 'POST' &&
+      response.statusCode === 201
+    ) {
+      loseOrderResponse = false;
+      await route.abort('connectionreset');
+      return;
+    }
     await route.fulfill({
       status: response.statusCode,
       contentType: String(
@@ -118,6 +134,9 @@ async function setup(context: BrowserContext) {
   return {
     app,
     setupCode,
+    dropNextOrderResponse: () => {
+      loseOrderResponse = true;
+    },
     close: async () => {
       await app.close();
       await db.close();
@@ -626,4 +645,462 @@ test('loading, API errors, scoped navigation and the emergency menu are explicit
   ).toHaveCount(0);
   await expect(page.getByText('Add table', { exact: true })).toHaveCount(0);
   await reflow(page);
+});
+
+test('Phase 2 persists a QR order through kitchen and service with safe retries', async ({
+  context,
+  page,
+}, info) => {
+  test.skip(
+    info.project.name !== 'desktop',
+    'The customer is resized to 320 px within this workflow.',
+  );
+  test.setTimeout(120_000);
+  const backend = await setup(context, true);
+  try {
+    async function call<K extends keyof typeof phase1Endpoints>(
+      key: K,
+      url: string = phase1Endpoints[key].path,
+      payload?: object,
+      token?: string,
+      extra: Record<string, string> = {},
+    ): Promise<ReturnType<(typeof phase1Endpoints)[K]['response']['parse']>> {
+      const endpoint = phase1Endpoints[key];
+      const response = await backend.app.inject({
+        method: endpoint.method,
+        url,
+        headers: {
+          ...extra,
+          ...(token ? { authorization: 'Bearer ' + token } : {}),
+        },
+        ...(payload ? { payload } : {}),
+      });
+      expect(response.statusCode, response.body).toBe(
+        'code' in endpoint ? endpoint.code : 200,
+      );
+      return endpoint.response.parse(response.json()) as ReturnType<
+        (typeof phase1Endpoints)[K]['response']['parse']
+      >;
+    }
+    const login = await call('login', undefined, { email: founder, password });
+    if (login.status === 'authenticated')
+      throw new Error('Expected founder enrollment');
+    const setup = await call('enrollMfa', undefined, {
+      challenge: login.challenge,
+      setupCode: backend.setupCode,
+    });
+    const platform = await call('verifyMfa', undefined, {
+      challenge: login.challenge,
+      code: URI.parse(setup.uri).generate(),
+    });
+    const profile = {
+      name: 'Ordering Test',
+      slug: 'ordering-test',
+      contactEmail: null,
+      contactPhone: null,
+      timezone: 'Asia/Kolkata',
+      currency: 'INR',
+      language: 'en-IN',
+      hours: [],
+      branding: {
+        displayName: 'Ordering Test',
+        tagline: '',
+        logoMediaId: null,
+      },
+    };
+    const branch = {
+      name: 'Main room',
+      timezone: 'Asia/Kolkata',
+      active: true,
+    };
+    const org = await call(
+      'onboard',
+      undefined,
+      {
+        profile,
+        branch,
+        owner: { email: owner, name: 'Test owner' },
+        mode: 'standalone',
+      },
+      platform.accessToken,
+      { 'idempotency-key': 'order-workflow-onboard-1' },
+    );
+    await call('acceptInvite', undefined, {
+      invitationToken: org.ownerInvitation.invitationToken,
+      password,
+    });
+    const staff = await call('login', undefined, { email: owner, password });
+    if (staff.status !== 'authenticated')
+      throw new Error('Expected staff session');
+    const base = '/v1/restaurants/' + org.restaurant.id;
+    const scoped = base + '/branches/' + org.branch.id;
+    const other = await call(
+      'createBranch',
+      base + '/branches',
+      { ...branch, name: 'Other room' },
+      staff.accessToken,
+      { 'x-dineflow-branch': org.branch.id },
+    );
+    const accounts = {
+      kitchen: 'cook@example.test',
+      waiter: 'waiter@example.test',
+    } as const;
+    for (const [role, email] of Object.entries(accounts)) {
+      const invite = await call(
+        'inviteStaff',
+        scoped + '/staff/invitations',
+        { email, name: role, role },
+        staff.accessToken,
+      );
+      await call('acceptInvite', undefined, {
+        invitationToken: invite.invitationToken,
+        password,
+      });
+    }
+    const waiter = await call('login', undefined, {
+      email: accounts.waiter,
+      password,
+    });
+    if (waiter.status !== 'authenticated')
+      throw new Error('Expected waiter session');
+    const category = await call(
+      'createCategory',
+      scoped + '/menu/categories',
+      { name: 'Hot kitchen', sortOrder: 0, visible: true },
+      staff.accessToken,
+    );
+    const itemBody = {
+      categoryId: category.id,
+      name: 'Paneer bowl',
+      description: 'Rice and paneer',
+      priceMinor: 25000,
+      sortOrder: 0,
+      diet: 'vegetarian',
+      allergens: ['Milk'],
+      imageId: null,
+      visible: true,
+      available: true,
+      unavailableUntil: null,
+      weeklyAvailability: [],
+      variants: [{ name: 'Large', priceDeltaMinor: 5000 }],
+      modifierGroups: [
+        {
+          name: 'Sauce',
+          minimum: 1,
+          maximum: 1,
+          options: [{ name: 'Mint', priceDeltaMinor: 1000 }],
+        },
+      ],
+    };
+    const item = await call(
+      'createItem',
+      scoped + '/menu/items',
+      itemBody,
+      staff.accessToken,
+    );
+    await call(
+      'setItemStation',
+      scoped + '/menu/items/' + item.id + '/station',
+      { station: 'Tandoor' },
+      staff.accessToken,
+    );
+    const table = await call(
+      'createTable',
+      scoped + '/tables',
+      {
+        label: 'Table 1',
+        seats: 4,
+        active: true,
+        available: true,
+        sortOrder: 0,
+        floor: null,
+      },
+      staff.accessToken,
+    );
+    const qr = await call(
+      'getQr',
+      scoped + '/tables/' + table.id + '/qr',
+      undefined,
+      staff.accessToken,
+    );
+    const dining = await call(
+      'openDining',
+      scoped + '/tables/' + table.id + '/sessions',
+      { durationMinutes: 45, requirePin: true },
+      staff.accessToken,
+    );
+    const pin = dining.joinPin;
+    if (!pin) throw new Error('Expected a guest PIN');
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.goto(qr.url);
+    await page.getByLabel('Temporary guest PIN').fill(pin);
+    const admitted = page.waitForResponse((response) =>
+      response.url().endsWith('/v1/public/guests/join'),
+    );
+    await page.getByRole('button', { name: 'Join table' }).click();
+    const guest = phase1Endpoints.joinDining.response.parse(
+      await (await admitted).json(),
+    );
+    await page.getByRole('button', { name: 'हिन्दी' }).click();
+    await expect(page.getByText('कार्ट', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    await page.getByText('Details and options').click();
+    await page
+      .getByLabel('Variant', { exact: true })
+      .selectOption({ index: 1 });
+    await page.getByRole('checkbox', { name: /Mint/ }).check();
+    await page.getByLabel('Quantity', { exact: true }).fill('2');
+    await page.getByLabel('Special instructions').fill('No garnish');
+    await page
+      .getByRole('button', { name: 'Add to cart', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'Review order', exact: true })
+      .click();
+    await expect(page.getByText(/Order total.*620/)).toBeVisible();
+    await reflow(page);
+
+    const kitchen = await context.newPage();
+    await kitchen.goto(at('kitchen') + '/?live=1');
+    await signIn(kitchen, accounts.kitchen);
+    await kitchen.getByLabel('Restaurant ID').fill(org.restaurant.id);
+    await kitchen.getByLabel('Branch ID').fill(org.branch.id);
+    await kitchen.getByRole('button', { name: 'Open workspace' }).click();
+    await expect(
+      kitchen.getByText('No active orders in this view.'),
+    ).toBeVisible();
+
+    backend.dropNextOrderResponse();
+    await page
+      .getByRole('button', { name: 'Place order', exact: true })
+      .click();
+    await expect(
+      page.getByRole('button', { name: 'Retry same order' }),
+    ).toBeEnabled();
+    await expect(page.getByText(/Order received · DF-/)).toHaveCount(0);
+    const confirmed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/v1/public/guests/orders') &&
+        response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Retry same order' }).click();
+    const order = phase1Endpoints.orderSubmission.response.parse(
+      await (await confirmed).json(),
+    );
+    expect(order.totalMinor).toBe(62000);
+    expect(order.lines[0]).toMatchObject({
+      quantity: 2,
+      unitMinor: 31000,
+      choices: ['Large', 'Mint'],
+      instructions: 'No garnish',
+      station: 'Tandoor',
+    });
+    const firstHistory = await call(
+      'guestOrders',
+      undefined,
+      undefined,
+      guest.guestToken,
+    );
+    expect(firstHistory.items.map((o) => o.id)).toEqual([order.id]);
+    const occupancy = await call(
+      'roomTables',
+      scoped + '/operations/tables',
+      undefined,
+      waiter.accessToken,
+    );
+    expect(occupancy.items[0]?.session).toMatchObject({
+      id: dining.id,
+      orderCount: 1,
+      unfinished: 1,
+      orderedMinor: 62000,
+    });
+    await expect(
+      page.getByText('Order received · ' + order.reference),
+    ).toBeVisible();
+    await expect(
+      kitchen.getByRole('article', { name: 'Order ' + order.reference }),
+    ).toBeVisible({ timeout: 15000 });
+    await reflow(kitchen);
+
+    const close = await backend.app.inject({
+      method: 'POST',
+      url: scoped + '/sessions/' + dining.id + '/close',
+      headers: { authorization: 'Bearer ' + staff.accessToken },
+    });
+    expect(close.statusCode).toBe(409);
+    const acceptBody = { action: 'accept', version: order.version };
+    for (const [scope, token, denied] of [
+      [scoped, waiter.accessToken, 403],
+      [base + '/branches/' + other.id, staff.accessToken, 404],
+      [
+        '/v1/restaurants/10000000-0000-4000-8000-000000000001/branches/20000000-0000-4000-8000-000000000001',
+        staff.accessToken,
+        403,
+      ],
+    ] as const) {
+      const result = await backend.app.inject({
+        method: 'POST',
+        url: scope + '/orders/' + order.id + '/action',
+        headers: { authorization: 'Bearer ' + token },
+        payload: acceptBody,
+      });
+      expect(result.statusCode).toBe(denied);
+    }
+    const ticket = kitchen.getByRole('article', {
+      name: 'Order ' + order.reference,
+    });
+    await expect(ticket.getByText('No garnish')).toBeVisible();
+    await ticket.getByRole('button', { name: 'Accept order' }).click();
+    await ticket.getByRole('button', { name: 'Start preparation' }).click();
+    await ticket.getByRole('button', { name: 'Mark ready' }).click();
+    await expect(
+      ticket.getByText('Ready for service', { exact: true }),
+    ).toBeVisible();
+
+    const service = await context.newPage();
+    await service.setViewportSize({ width: 390, height: 820 });
+    await service.goto(at('restaurant') + '/?live=1');
+    await signIn(service, accounts.waiter);
+    await service.getByLabel('Restaurant ID').fill(org.restaurant.id);
+    await service.getByLabel('Branch ID').fill(org.branch.id);
+    await service.getByRole('button', { name: 'Open workspace' }).click();
+    const waiterTicket = service.getByRole('article', {
+      name: 'Order ' + order.reference,
+    });
+    await waiterTicket
+      .getByRole('button', { name: 'Mark item served' })
+      .click();
+    await expect(
+      page.getByText(order.reference + ' · Served', { exact: true }),
+    ).toBeVisible({ timeout: 16000 });
+
+    const water = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/v1/public/guests/service-requests') &&
+        response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Water', exact: true }).click();
+    const requested = phase1Endpoints.requestService.response.parse(
+      await (await water).json(),
+    );
+    const duplicate = await call(
+      'requestService',
+      undefined,
+      { kind: 'water' },
+      guest.guestToken,
+    );
+    expect(duplicate.id).toBe(requested.id);
+    await service
+      .getByRole('button', { name: 'Service requests', exact: true })
+      .click();
+    await service
+      .getByRole('button', { name: 'Acknowledge', exact: true })
+      .click();
+    await service
+      .getByRole('button', { name: 'Complete request', exact: true })
+      .click();
+    await expect(page.getByText('Water · Completed')).toBeVisible({
+      timeout: 20000,
+    });
+    await reflow(service);
+
+    const guestB = await call('joinDining', undefined, {
+      qrToken: qr.token,
+      pin,
+    });
+    const lines = [
+      {
+        itemId: item.id,
+        variantId: item.variants[0]?.id ?? null,
+        optionIds: [item.modifierGroups[0]?.options[0]?.id],
+        quantity: 1,
+        instructions: '',
+      },
+    ];
+    const quote = await call(
+      'orderQuote',
+      undefined,
+      { lines },
+      guest.guestToken,
+    );
+    const valid = {
+      lines,
+      revision: quote.revision,
+      expectedTotalMinor: quote.totalMinor,
+    };
+    const round = await call(
+      'orderSubmission',
+      undefined,
+      valid,
+      guest.guestToken,
+      { 'idempotency-key': 'second-round-first-guest' },
+    );
+    const again = await call(
+      'orderSubmission',
+      undefined,
+      valid,
+      guest.guestToken,
+      { 'idempotency-key': 'second-round-first-guest' },
+    );
+    expect(again.id).toBe(round.id);
+    const otherOrder = await call(
+      'orderSubmission',
+      undefined,
+      valid,
+      guestB.guestToken,
+      { 'idempotency-key': 'first-round-second-guest' },
+    );
+    expect(
+      (
+        await call('guestOrders', undefined, undefined, guestB.guestToken)
+      ).items.map((o) => o.id),
+    ).toEqual([otherOrder.id]);
+    const wrongPrice = await backend.app.inject({
+      method: 'POST',
+      url: phase1Endpoints.orderSubmission.path,
+      headers: {
+        authorization: 'Bearer ' + guestB.guestToken,
+        'idempotency-key': 'invalid-price-second-guest',
+      },
+      payload: { ...valid, expectedTotalMinor: 1 },
+    });
+    expect(wrongPrice.statusCode).toBe(409);
+    await call(
+      'updateItem',
+      scoped + '/menu/items/' + item.id,
+      { ...itemBody, available: false },
+      staff.accessToken,
+    );
+    const stale = await backend.app.inject({
+      method: 'POST',
+      url: phase1Endpoints.orderQuote.path,
+      headers: { authorization: 'Bearer ' + guestB.guestToken },
+      payload: { lines },
+    });
+    expect(stale.statusCode).toBe(409);
+    expect(
+      (await call('guestOrders', undefined, undefined, guest.guestToken)).items,
+    ).toHaveLength(2);
+    await call(
+      'submitFeedback',
+      undefined,
+      { rating: 5, comment: 'Synthetic fixture' },
+      guest.guestToken,
+    );
+    const override = await call(
+      'closeDiningException',
+      scoped + '/sessions/' + dining.id + '/close-exception',
+      { reason: 'Synthetic venue closure test' },
+      staff.accessToken,
+    );
+    expect(override.status).toBe('closed');
+    const closed = await backend.app.inject({
+      url: phase1Endpoints.guestOrders.path,
+      headers: { authorization: 'Bearer ' + guest.guestToken },
+    });
+    expect(closed.statusCode).toBe(409);
+  } finally {
+    await backend.close();
+  }
 });

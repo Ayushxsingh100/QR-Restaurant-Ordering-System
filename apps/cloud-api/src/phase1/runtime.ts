@@ -24,6 +24,7 @@ export interface MediaStore {
 }
 
 export interface Runtime {
+  readonly ordering?: boolean;
   readonly run: Transaction;
   readonly lookup: Transaction;
   readonly key: Buffer;

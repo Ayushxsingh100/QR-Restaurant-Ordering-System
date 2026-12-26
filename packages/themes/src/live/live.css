@@ -417,6 +417,81 @@
   margin-top: 0.6rem;
 }
 
+.live-order-feed {
+  margin-block-start: 1rem;
+}
+.live-ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.8rem;
+  margin-block: 0.8rem;
+}
+.live-ticket {
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--df-line);
+  border-radius: 0.65rem;
+  color: var(--df-ink);
+  background: var(--df-paper);
+}
+.live-ticket-overdue {
+  border-inline-start: 4px solid #b76034;
+}
+.live-ticket header,
+.live-ticket-items li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: start;
+  flex-wrap: wrap;
+}
+.live-ticket header h3 {
+  font-size: 1.15rem;
+}
+.live-ticket-items,
+.live-order-list {
+  list-style: none;
+  padding: 0;
+}
+.live-ticket-items {
+  margin-block: 0.65rem;
+}
+.live-ticket-items > li,
+.live-order-list > li {
+  padding: 0.6rem 0;
+  border-block-start: 1px solid var(--df-line);
+}
+.live-ticket p,
+.live-ticket time {
+  margin: 0.2rem 0;
+}
+.live-ticket-flag,
+.live-instructions {
+  padding: 0.25rem 0.5rem;
+  border-inline-start: 3px solid currentColor;
+  background: var(--df-ui);
+}
+.live-operation-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.7rem;
+}
+.live-operation-summary > div {
+  border: 1px solid var(--df-line);
+  padding: 0.65rem;
+  border-radius: 0.5rem;
+}
+.live-operation-summary dd {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.live-ordering input[type='number'] {
+  max-width: 8rem;
+}
+.live-ordering button {
+  margin-block: 0.2rem;
+}
+
 .live-guest {
   border: 1px solid
     color-mix(in srgb, var(--guest-ink) 28%, var(--guest-surface));

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { orderingEndpoints } from './ordering.ts';
 
 export const id = z.uuid();
 export const token = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
@@ -351,6 +352,7 @@ const restaurantPath = '/v1/restaurants/{restaurantId}';
 const branchPath = `${restaurantPath}/branches/{branchId}`;
 
 export const phase1Endpoints = {
+  ...orderingEndpoints,
   capabilities: {
     method: 'GET',
     path: '/v1/capabilities',

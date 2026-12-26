@@ -477,14 +477,49 @@ function CategoryEditor({
   );
 }
 
+function StationEditor({ token, scope, itemId }: Access & { itemId: string }) {
+  const task = useTask();
+  return (
+    <form
+      className="live-form"
+      onSubmit={(e) => {
+        const station = value(form(e), 'station').trim() || null;
+        void task.run(
+          async () => {
+            await api('setItemStation', {
+              token,
+              params: { ...scope, itemId },
+              body: { station },
+            });
+          },
+          station
+            ? 'Kitchen station saved.'
+            : 'This dish will use its category as its kitchen station.',
+        );
+      }}
+    >
+      <Field
+        label="Kitchen station override"
+        name="station"
+        maxLength={60}
+        placeholder="Leave blank to route by category"
+      />
+      <button disabled={task.busy}>Save station routing</button>
+      <TaskStatus task={task} />
+    </form>
+  );
+}
+
 export default function MenuAdmin({
   token,
   scope,
   initial,
   mode,
+  ordering,
 }: Access & {
   initial: Menu;
   mode: Output<'getRestaurant'>['mode'] | undefined;
+  ordering: boolean;
 }) {
   const [menu, setMenu] = useState(initial);
   const [cursor, setCursor] = useState<string>();
@@ -590,6 +625,9 @@ export default function MenuAdmin({
                 categories={menu.categories}
                 refresh={() => load(cursor)}
               />
+              {ordering && (
+                <StationEditor token={token} scope={scope} itemId={item.id} />
+              )}
             </details>
           ))}
           <div className="live-actions">

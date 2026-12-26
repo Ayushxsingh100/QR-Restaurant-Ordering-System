@@ -7,6 +7,7 @@ import {
   phase1JsonSchema as schema,
 } from '../packages/contracts/src/phase1.ts';
 import { phase1Fixtures } from '../packages/contracts/src/phase1-fixtures.ts';
+import { orderingEndpoints } from '../packages/contracts/src/ordering.ts';
 
 const authorization = {
   public:
@@ -16,7 +17,7 @@ const authorization = {
   owner: 'Active restaurant owner membership in the verified branch.',
   management: 'Active owner or manager membership in the requested branch.',
   service:
-    'Active owner, manager or waiter membership in the requested branch.',
+    'Active owner, manager, waiter or kitchen membership in the requested branch. Operation-specific role checks apply.',
   guest: 'Active guest credential bound to an unexpired, open dining session.',
 };
 
@@ -36,7 +37,7 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
       schema: { type: 'string', format: 'uuid' },
     });
   }
-  if (operationId === 'onboard') {
+  if (operationId === 'onboard' || operationId === 'orderSubmission') {
     params.push({
       name: 'Idempotency-Key',
       in: 'header',
@@ -85,7 +86,9 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
     'x-dineflow-access': endpoint.access,
     'x-implementation-status': phase1Implemented.includes(operationId)
       ? 'implemented'
-      : 'planned',
+      : Object.hasOwn(orderingEndpoints, operationId)
+        ? 'requires-ordering-migration'
+        : 'planned',
     security: endpoint.access === 'public' ? [] : [{ opaqueBearer: [] }],
     ...(params.length ? { parameters: params } : {}),
     ...(endpoint.body

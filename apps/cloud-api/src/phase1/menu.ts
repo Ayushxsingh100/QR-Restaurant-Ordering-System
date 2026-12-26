@@ -76,6 +76,24 @@ function itemFrom(row: ReceivedItem): Item {
   };
 }
 
+const publicAvailability = `m.visible AND c.visible AND s.available
+  AND (s.unavailable_until IS NULL OR s.unavailable_until<=now())
+  AND (jsonb_array_length(s.weekly_availability)=0 OR EXISTS (
+    SELECT 1 FROM jsonb_to_recordset(s.weekly_availability) AS w(day integer, opens text, closes text)
+    WHERE w.day=$3 AND w.opens<=$4::text AND w.closes>$4::text))`;
+
+export async function orderableItems(
+  db: Sql,
+  ids: string[],
+  local: { day: number; time: string },
+) {
+  const result = await db.query<ReceivedItem>(
+    `${itemRows} AND m.menu_item_id=ANY($1::uuid[]) AND cardinality($1::uuid[]) <= $2 AND ${publicAvailability}`,
+    [ids, 30, local.day, local.time],
+  );
+  return result.rows.map(itemFrom);
+}
+
 export async function itemsIn(
   db: Sql,
   cursor: string | undefined,
@@ -85,11 +103,7 @@ export async function itemsIn(
   const result = await db.query<ReceivedItem>(
     `${itemRows}
     AND ($1::uuid IS NULL OR m.menu_item_id>$1)
-    AND ($3::integer IS NULL OR (m.visible AND c.visible AND s.available
-      AND (s.unavailable_until IS NULL OR s.unavailable_until<=now()) AND
-      (jsonb_array_length(s.weekly_availability)=0 OR EXISTS (
-        SELECT 1 FROM jsonb_to_recordset(s.weekly_availability) AS w(day integer, opens text, closes text)
-        WHERE w.day=$3 AND w.opens<=$4::text AND w.closes>$4::text))))
+    AND ($3::integer IS NULL OR (${publicAvailability}))
     ORDER BY m.menu_item_id LIMIT $2`,
     [cursor ?? null, limit + 1, local?.day ?? null, local?.time ?? null],
   );

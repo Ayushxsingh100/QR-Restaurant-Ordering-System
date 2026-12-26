@@ -20,7 +20,7 @@ import {
   setScope,
   timestamp,
 } from './runtime.ts';
-import type { Runtime, Sql } from './runtime.ts';
+import type { Actor, Runtime, Sql } from './runtime.ts';
 import { digest, equals, mac, newSecret, seal, unseal } from './secrets.ts';
 import { categoriesIn, itemsIn, menuClock, requireStandalone } from './menu.ts';
 import { readRestaurant } from './organization.ts';
@@ -139,7 +139,7 @@ async function openSession(db: Sql, tableId: string) {
 }
 
 const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-function localClock(timezone: string) {
+export function localClock(timezone: string) {
   const local = new Intl.DateTimeFormat('en-GB', {
     timeZone: timezone,
     weekday: 'short',
@@ -153,6 +153,70 @@ function localClock(timezone: string) {
     day: weekdays.indexOf(field('weekday')),
     time: `${field('hour')}:${field('minute')}`,
   };
+}
+
+async function protectUnfinished(db: Sql, sessionId: string) {
+  await db.query(
+    'SELECT session_id FROM dineflow.dining_sessions WHERE session_id=$1 FOR UPDATE',
+    [sessionId],
+  );
+  const pending = await one(
+    db,
+    "SELECT order_id FROM dineflow.operational_orders WHERE session_id=$1 AND status IN ('submitted','accepted','in_progress','ready') LIMIT 1",
+    [sessionId],
+  );
+  if (pending)
+    fail(
+      409,
+      'CONFLICT',
+      'This table has unfinished orders. Serve or resolve them before closing.',
+    );
+}
+
+export async function closeDiningSession(
+  db: Sql,
+  actor: Actor,
+  sessionId: string,
+  ordering: boolean,
+  exception?: string,
+) {
+  requireStandalone((await readRestaurant(db)).mode);
+  const current = required(
+    await one<{ table_id: string }>(
+      db,
+      'SELECT table_id FROM dineflow.dining_sessions WHERE session_id=$1',
+      [sessionId],
+    ),
+  );
+  await lockTable(db, current.table_id, false);
+  if (ordering && !exception) await protectUnfinished(db, sessionId);
+  const updated = await one<DiningRow>(
+    db,
+    `UPDATE dineflow.dining_sessions SET status='closed',version=version+1${exception ? ',close_reason=$2' : ''}
+     WHERE session_id=$1 AND status IN ('opening','active','closing') RETURNING ${diningFields}`,
+    exception ? [sessionId, exception] : [sessionId],
+  );
+  if (updated) {
+    await db.query(
+      'UPDATE dineflow.dining_guests SET revoked_at=now() WHERE session_id=$1 AND revoked_at IS NULL',
+      [sessionId],
+    );
+    await audit(
+      db,
+      actor,
+      exception ? 'dining.closed_exception' : 'dining.closed',
+      sessionId,
+    );
+    return { ...shapeDining(updated), status: 'closed' as const };
+  }
+  const closed = await one<DiningRow>(
+    db,
+    `SELECT ${diningFields} FROM dineflow.dining_sessions WHERE session_id=$1 AND status='closed'`,
+    [sessionId],
+  );
+  if (!closed)
+    fail(409, 'SESSION_CLOSED', 'Dining session is closed or unavailable');
+  return { ...shapeDining(closed), status: 'closed' as const };
 }
 
 export const diningHandlers: Handlers<
@@ -220,6 +284,14 @@ export const diningHandlers: Handlers<
       const id = parameter(ctx, 'tableId');
       const source = await lockTable(db, id, false);
       const body = ctx.body;
+      if (!body.active && ctx.runtime.ordering) {
+        const sessions = await db.query<{ id: string }>(
+          "SELECT session_id AS id FROM dineflow.dining_sessions WHERE table_id=$1 AND status IN ('opening','active','closing')",
+          [id],
+        );
+        for (const session of sessions.rows)
+          await protectUnfinished(db, session.id);
+      }
       await db.query(
         `UPDATE dineflow.standalone_tables SET label=$1,seats=$2,available=$3,sort_order=$4,floor_x=$5,floor_y=$6
         WHERE standalone_table_id=$7`,
@@ -355,38 +427,12 @@ export const diningHandlers: Handlers<
     return authorized(ctx, async (auth) => {
       requireDiningPermission(auth);
       const { db, actor } = auth;
-      const sessionId = parameter(ctx, 'sessionId');
-      requireStandalone((await readRestaurant(db)).mode);
-      const current = required(
-        await one<{ table_id: string }>(
-          db,
-          'SELECT table_id FROM dineflow.dining_sessions WHERE session_id=$1',
-          [sessionId],
-        ),
-      );
-      await lockTable(db, current.table_id, false);
-      const updated = await one<DiningRow>(
+      return closeDiningSession(
         db,
-        `UPDATE dineflow.dining_sessions SET status='closed',version=version+1
-        WHERE session_id=$1 AND status IN ('opening','active','closing') RETURNING ${diningFields}`,
-        [sessionId],
+        actor,
+        parameter(ctx, 'sessionId'),
+        Boolean(ctx.runtime.ordering),
       );
-      if (updated) {
-        await db.query(
-          'UPDATE dineflow.dining_guests SET revoked_at=now() WHERE session_id=$1 AND revoked_at IS NULL',
-          [sessionId],
-        );
-        await audit(db, actor, 'dining.closed', sessionId);
-        return shapeDining(updated);
-      }
-      const closed = await one<DiningRow>(
-        db,
-        `SELECT ${diningFields} FROM dineflow.dining_sessions WHERE session_id=$1 AND status='closed'`,
-        [sessionId],
-      );
-      if (!closed)
-        fail(409, 'SESSION_CLOSED', 'Dining session is closed or unavailable');
-      return shapeDining(closed);
     });
   },
   async publicMenu({ runtime, body }) {

@@ -1,12 +1,121 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ChefHat, Maximize, Minimize, Moon, Sun } from 'lucide-react';
 import { api } from './api.ts';
 import type { Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
 import { ContextPicker } from './Restaurant.tsx';
-import { Panel, ReadStatus, TaskStatus, useRead, useTask } from './ui.tsx';
+import {
+  Check,
+  Field,
+  Loading,
+  Panel,
+  ReadStatus,
+  TaskStatus,
+  useRead,
+  useTask,
+} from './ui.tsx';
 
-function LiveQueue({ token, scope }: { token: string; scope: Scope }) {
+const OrderFeed = lazy(() => import('./OrderFeed.tsx'));
+
+function Tickets({ token, scope }: { token: string; scope: Scope }) {
+  const request = useRead(
+    (signal) => api('roomSummary', { token, params: scope, signal }),
+    scope.branchId,
+  );
+  const [muted, setMuted] = useState(true);
+  const [volume, setVolume] = useState(0.4);
+  const [voice, setVoice] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const task = useTask();
+  useEffect(
+    () => () => {
+      if (audio.current) void audio.current.close().catch(() => undefined);
+    },
+    [],
+  );
+  function alert(count: number) {
+    const context = audio.current;
+    if (!muted && context?.state === 'running') {
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 680;
+      gain.gain.setValueAtTime(volume * 0.2, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.16);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.17);
+    }
+    if (voice && 'speechSynthesis' in window) {
+      const announcement = new SpeechSynthesisUtterance(
+        count === 1 ? 'New kitchen order' : count + ' new kitchen orders',
+      );
+      announcement.volume = volume;
+      window.speechSynthesis.speak(announcement);
+    }
+  }
+  return (
+    <>
+      <div className="live-actions">
+        <button
+          type="button"
+          aria-pressed={!muted}
+          onClick={() =>
+            void task.run(async () => {
+              if (!muted) {
+                setMuted(true);
+                return;
+              }
+              audio.current ??= new AudioContext();
+              await audio.current.resume();
+              setMuted(false);
+            })
+          }
+        >
+          {muted ? 'Enable sound alerts' : 'Mute sound alerts'}
+        </button>
+        <Field
+          label="Alert volume"
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={volume}
+          onChange={(e) => setVolume(Number(e.currentTarget.value))}
+        />
+        {'speechSynthesis' in window && (
+          <Check
+            label="Voice announcements"
+            checked={voice}
+            onChange={(e) => setVoice(e.currentTarget.checked)}
+          />
+        )}
+      </div>
+      <ReadStatus {...request} />
+      <TaskStatus task={task} />
+      {request.data && (
+        <Suspense fallback={<Loading label="Loading kitchen tickets" />}>
+          <OrderFeed
+            token={token}
+            scope={scope}
+            role={request.data.role}
+            kitchen
+            onIncoming={alert}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+function LiveQueue({
+  token,
+  scope,
+  ordering,
+}: {
+  token: string;
+  scope: Scope;
+  ordering: boolean;
+}) {
   const request = useRead(
     (signal) =>
       api('listTables', { token, params: scope, query: { limit: 1 }, signal }),
@@ -85,20 +194,29 @@ function LiveQueue({ token, scope }: { token: string; scope: Scope }) {
       </p>
       <ReadStatus {...request} />
       <TaskStatus task={task} />
-      {request.data && (
-        <div className="live-kitchen-empty">
-          <h3>No live ticket feed</h3>
-          <p>Station assignments and ticket processing arrive in Phase 2.</p>
-          <a className="live-button" href="?preview=1">
-            Open labelled synthetic station preview
-          </a>
-        </div>
-      )}
+      {request.data &&
+        (ordering ? (
+          <Tickets token={token} scope={scope} />
+        ) : (
+          <div className="live-kitchen-empty">
+            <h3>No live ticket feed</h3>
+            <p>Station assignments and ticket processing arrive in Phase 2.</p>
+            <a className="live-button" href="?preview=1">
+              Open labelled synthetic station preview
+            </a>
+          </div>
+        ))}
     </section>
   );
 }
 
-function KitchenWorkspace({ token }: { token: string }) {
+function KitchenWorkspace({
+  token,
+  ordering,
+}: {
+  token: string;
+  ordering: boolean;
+}) {
   const [scope, select] = useState<Scope>();
   return (
     <>
@@ -111,6 +229,7 @@ function KitchenWorkspace({ token }: { token: string }) {
           key={scope.restaurantId + scope.branchId}
           token={token}
           scope={scope}
+          ordering={ordering}
         />
       ) : (
         <Panel
@@ -122,10 +241,10 @@ function KitchenWorkspace({ token }: { token: string }) {
   );
 }
 
-export default function KitchenApp() {
+export default function KitchenApp({ ordering }: { ordering: boolean }) {
   return (
     <Auth surface="kitchen">
-      {(token) => <KitchenWorkspace token={token} />}
+      {(token) => <KitchenWorkspace token={token} ordering={ordering} />}
     </Auth>
   );
 }

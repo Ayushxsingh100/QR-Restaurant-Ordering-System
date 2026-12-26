@@ -27,9 +27,10 @@ import {
 
 const Menu = lazy(() => import('./MenuAdmin.tsx'));
 const Tables = lazy(() => import('./TableAdmin.tsx'));
+const Operations = lazy(() => import('./Operations.tsx'));
 type Restaurant = Output<'getRestaurant'>;
 type Branch = Output<'createBranch'>;
-type Page = 'profile' | 'branches' | 'staff' | 'menu' | 'tables';
+type Page = 'profile' | 'branches' | 'staff' | 'menu' | 'tables' | 'operations';
 
 export function ContextPicker({
   onSelect,
@@ -448,10 +449,12 @@ function BranchWorkspace({
   token,
   scope,
   change,
+  ordering,
 }: {
   token: string;
   scope: Scope;
   change: (scope: Scope) => void;
+  ordering: boolean;
 }) {
   const profile = useRead(
     (signal) =>
@@ -473,6 +476,11 @@ function BranchWorkspace({
   );
   const [page, setPage] = useState<Page>();
   const nav: { id: Page; label: string; access: boolean }[] = [
+    {
+      id: 'operations',
+      label: 'Live operations',
+      access: ordering && Boolean(tables.data),
+    },
     {
       id: 'profile',
       label: 'Profile & branding',
@@ -531,6 +539,7 @@ function BranchWorkspace({
         </nav>
       )}
       <Suspense fallback={<Loading />}>
+        {active === 'operations' && <Operations token={token} scope={scope} />}
         {active === 'profile' && profile.data && (
           <Profile token={token} scope={scope} restaurant={profile.data} />
         )}
@@ -544,6 +553,7 @@ function BranchWorkspace({
             scope={scope}
             initial={menu.data}
             mode={profile.data?.mode}
+            ordering={ordering}
           />
         )}
         {active === 'tables' && tables.data && (
@@ -560,7 +570,7 @@ function BranchWorkspace({
   );
 }
 
-function Owner({ token }: { token: string }) {
+function Owner({ token, ordering }: { token: string; ordering: boolean }) {
   const [scope, select] = useState<Scope>();
   return scope ? (
     <BranchWorkspace
@@ -568,6 +578,7 @@ function Owner({ token }: { token: string }) {
       token={token}
       scope={scope}
       change={select}
+      ordering={ordering}
     />
   ) : (
     <Panel
@@ -579,8 +590,10 @@ function Owner({ token }: { token: string }) {
   );
 }
 
-export default function RestaurantApp() {
+export default function RestaurantApp({ ordering }: { ordering: boolean }) {
   return (
-    <Auth surface="restaurant-admin">{(token) => <Owner token={token} />}</Auth>
+    <Auth surface="restaurant-admin">
+      {(token) => <Owner token={token} ordering={ordering} />}
+    </Auth>
   );
 }

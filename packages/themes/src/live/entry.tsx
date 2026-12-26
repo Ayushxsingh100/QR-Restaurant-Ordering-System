@@ -55,8 +55,10 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
       </Workspace>
     );
   if (surface === 'customer') return <Customer qrToken={null} />;
-  if (surface === 'restaurant-admin') return <Restaurant />;
-  if (surface === 'kitchen') return <Kitchen />;
+  const ordering =
+    discovery.data.capabilities.orderSubmission === 'implemented';
+  if (surface === 'restaurant-admin') return <Restaurant ordering={ordering} />;
+  if (surface === 'kitchen') return <Kitchen ordering={ordering} />;
   return <Founder />;
 }
 

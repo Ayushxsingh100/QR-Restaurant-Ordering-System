@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import {
   contractVersion,
   id,
+  orderingEndpoints,
   phase1Endpoints,
   phase1Implemented,
 } from '@dineflow/contracts';
@@ -19,6 +20,7 @@ import type { Runtime } from './runtime.ts';
 import type { Context, Handlers } from './request.ts';
 import { parameter } from './request.ts';
 import { themeHandlers } from './themes.ts';
+import { orderingHandlers } from './ordering.ts';
 
 type RoutedOperation = Exclude<Phase1Operation, 'capabilities' | 'publicMedia'>;
 const handlers: Handlers<RoutedOperation> = {
@@ -27,6 +29,7 @@ const handlers: Handlers<RoutedOperation> = {
   ...menuHandlers,
   ...organizationHandlers,
   ...themeHandlers,
+  ...orderingHandlers,
   uploadMedia: upload,
 };
 
@@ -46,6 +49,12 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
 }
 
 function rate(key: Phase1Operation) {
+  if (
+    key === 'orderSubmission' ||
+    key === 'requestService' ||
+    key === 'submitFeedback'
+  )
+    return 30;
   if (
     key === 'joinDining' ||
     key === 'login' ||
@@ -94,15 +103,15 @@ export async function registerPhase1(
           Object.keys(phase1Endpoints).map((key) => [
             key,
             key === 'capabilities' ||
-            (runtime && phase1Implemented.includes(key as Phase1Operation))
+            (runtime &&
+              (phase1Implemented.includes(key as Phase1Operation) ||
+                (runtime.ordering && Object.hasOwn(orderingEndpoints, key))))
               ? 'implemented'
               : 'planned',
           ]),
         ),
         smartDukaanMenuWrites: 'unsupported',
         smartDukaanKitchenProcessing: 'unsupported',
-        orderSubmission: 'planned',
-        kitchenTicketProcessing: 'planned',
         financialBilling: 'unsupported',
       },
     }));
@@ -120,6 +129,12 @@ export async function registerPhase1(
         handler: async (request, reply) => {
           if (!runtime)
             fail(503, 'UNAVAILABLE', 'Phase 1 storage is not configured');
+          if (Object.hasOwn(orderingEndpoints, key) && !runtime.ordering)
+            fail(
+              409,
+              'CAPABILITY_UNAVAILABLE',
+              'Phase 2 storage is not enabled',
+            );
           const params = parse(z.record(z.string(), id), request.params ?? {});
           const body =
             'body' in endpoint ? parse(endpoint.body, request.body) : undefined;

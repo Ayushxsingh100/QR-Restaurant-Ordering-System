@@ -1,0 +1,411 @@
+import { lazy, Suspense, useState } from 'react';
+import { api, money } from './api.ts';
+import type { Output, Scope } from './api.ts';
+import { usePolling } from './poll.ts';
+import {
+  Check,
+  Confirm,
+  Field,
+  form,
+  Loading,
+  Panel,
+  ReadStatus,
+  TaskStatus,
+  useTask,
+  value,
+} from './ui.tsx';
+
+const OrderFeed = lazy(() => import('./OrderFeed.tsx'));
+type Props = { token: string; scope: Scope };
+type Role = Output<'roomSummary'>['role'];
+type Table = Output<'roomTables'>['items'][number];
+
+function TableSession({
+  token,
+  scope,
+  table,
+  role,
+  refresh,
+  history,
+}: Props & {
+  table: Table;
+  role: Role;
+  refresh: () => void;
+  history: () => void;
+}) {
+  const task = useTask();
+  const [pin, setPin] = useState<{ session: string; pin: string }>();
+  const session = table.session;
+  const management = role === 'owner' || role === 'manager';
+  return (
+    <article className="live-panel">
+      <h3>{table.label}</h3>
+      <p>
+        {table.seats} seats ·{' '}
+        {session
+          ? 'Occupied'
+          : table.active && table.available
+            ? 'Available'
+            : 'Unavailable'}
+      </p>
+      <button type="button" onClick={history}>
+        View table order history
+      </button>
+      {session ? (
+        <div>
+          <p>
+            Session expires{' '}
+            {new Date(session.expiresAt).toLocaleTimeString([], {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+            .
+          </p>
+          <p>
+            {session.orderCount} orders · {session.unfinished} unfinished
+          </p>
+          <p>
+            <strong>
+              Operational ordered value{' '}
+              {money(session.orderedMinor, session.currency)}
+            </strong>
+          </p>
+          {pin?.session === session.id && (
+            <p>
+              Guest PIN <output className="live-secret">{pin.pin}</output>
+            </p>
+          )}
+          <Confirm
+            text="Close dining session"
+            disabled={task.busy || session.unfinished > 0}
+            action={() =>
+              void task.run(async () => {
+                await api('closeDining', {
+                  token,
+                  params: { ...scope, sessionId: session.id },
+                });
+                setPin(undefined);
+                refresh();
+              }, 'Dining session closed.')
+            }
+          />
+          {session.unfinished > 0 && (
+            <p>Serve or resolve unfinished orders before closing this table.</p>
+          )}
+          {management && session.unfinished > 0 && (
+            <details>
+              <summary>Authorized closure exception</summary>
+              <p>
+                Guest access ends. Existing kitchen and service work stays in
+                the queue until resolved.
+              </p>
+              <form
+                className="live-form"
+                onSubmit={(e) => {
+                  const reason = value(form(e), 'reason');
+                  void task.run(async () => {
+                    await api('closeDiningException', {
+                      token,
+                      params: { ...scope, sessionId: session.id },
+                      body: { reason },
+                    });
+                    setPin(undefined);
+                    refresh();
+                  }, 'Dining session closed with a recorded exception.');
+                }}
+              >
+                <Field
+                  label="Reason for closing with unfinished orders"
+                  name="reason"
+                  required
+                  maxLength={240}
+                />
+                <button className="live-danger" disabled={task.busy}>
+                  Close with exception
+                </button>
+              </form>
+            </details>
+          )}
+        </div>
+      ) : (
+        table.active &&
+        table.available && (
+          <form
+            className="live-form"
+            onSubmit={(e) => {
+              const data = form(e);
+              void task.run(async () => {
+                const result = await api('openDining', {
+                  token,
+                  params: { ...scope, tableId: table.id },
+                  body: {
+                    durationMinutes: Number(value(data, 'minutes')),
+                    requirePin: data.has('pin'),
+                  },
+                });
+                if (result.joinPin)
+                  setPin({ session: result.id, pin: result.joinPin });
+                refresh();
+              }, 'Dining session opened.');
+            }}
+          >
+            <Field
+              label="Session duration (minutes)"
+              name="minutes"
+              type="number"
+              required
+              min={15}
+              max={480}
+              defaultValue={90}
+            />
+            <Check label="Require guest PIN" name="pin" defaultChecked />
+            <button disabled={task.busy}>Open dining session</button>
+          </form>
+        )
+      )}
+      <TaskStatus task={task} />
+    </article>
+  );
+}
+
+function Sessions({
+  token,
+  scope,
+  role,
+  history,
+}: Props & { role: Role; history: (table: string) => void }) {
+  const [cursor, setCursor] = useState<string>();
+  const request = usePolling(
+    (signal) =>
+      api('roomTables', {
+        token,
+        params: scope,
+        query: cursor ? { cursor } : {},
+        signal,
+      }),
+    scope.branchId + ':' + cursor,
+    12000,
+  );
+  return (
+    <Panel
+      title="Active table sessions"
+      intro="Ordered value is the restaurant’s operational order total. Payment and invoicing are handled separately."
+    >
+      <ReadStatus {...request} />
+      {request.data && !request.data.items.length && (
+        <p>No tables on this page. Create tables from Tables & QR.</p>
+      )}
+      <div className="live-ticket-grid">
+        {request.data?.items.map((table) => (
+          <TableSession
+            key={table.id}
+            token={token}
+            scope={scope}
+            table={table}
+            role={role}
+            refresh={request.reload}
+            history={() => history(table.id)}
+          />
+        ))}
+      </div>
+      <div className="live-actions">
+        {cursor && (
+          <button onClick={() => setCursor(undefined)}>First page</button>
+        )}
+        {request.data?.nextCursor && (
+          <button
+            onClick={() => setCursor(request.data?.nextCursor ?? undefined)}
+          >
+            Next page
+          </button>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function Service({ token, scope }: Props) {
+  const [cursor, setCursor] = useState<string>();
+  const request = usePolling(
+    (signal) =>
+      api('staffService', {
+        token,
+        params: scope,
+        query: cursor ? { cursor } : {},
+        signal,
+      }),
+    scope.branchId + ':' + cursor,
+    9000,
+  );
+  const task = useTask();
+  const kinds = {
+    water: 'Water',
+    waiter: 'Waiter assistance',
+    bill: 'Bill request',
+  };
+  return (
+    <Panel title="Service requests">
+      <ReadStatus {...request} />
+      <TaskStatus task={task} />
+      {request.data && !request.data.items.length && (
+        <p>No pending service requests on this page.</p>
+      )}
+      <ul className="live-list">
+        {request.data?.items.map((row) => (
+          <li key={row.id}>
+            <strong>
+              {row.tableLabel} · {kinds[row.kind]}
+            </strong>
+            <span>{row.status}</span>
+            <span>
+              {new Date(row.createdAt).toLocaleTimeString([], {
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </span>
+            <button
+              type="button"
+              disabled={task.busy}
+              onClick={() =>
+                void task.run(
+                  async () => {
+                    await api('serviceAction', {
+                      token,
+                      params: { ...scope, requestId: row.id },
+                      body: {
+                        action:
+                          row.status === 'requested'
+                            ? 'acknowledge'
+                            : 'complete',
+                      },
+                    });
+                    request.reload();
+                  },
+                  row.status === 'requested'
+                    ? 'Request acknowledged.'
+                    : 'Request completed.',
+                )
+              }
+            >
+              {row.status === 'requested' ? 'Acknowledge' : 'Complete request'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="live-actions">
+        {cursor && (
+          <button onClick={() => setCursor(undefined)}>First page</button>
+        )}
+        {request.data?.nextCursor && (
+          <button
+            onClick={() => setCursor(request.data?.nextCursor ?? undefined)}
+          >
+            Next page
+          </button>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+export default function Operations({ token, scope }: Props) {
+  const summary = usePolling(
+    (signal) => api('roomSummary', { token, params: scope, signal }),
+    scope.branchId,
+    18000,
+  );
+  const [page, setPage] = useState<'orders' | 'tables' | 'service'>('orders');
+  const [table, setTable] = useState<string>();
+  const role = summary.data?.role;
+  return (
+    <Panel title="Live operations">
+      <ReadStatus {...summary} />
+      {summary.data && (
+        <dl className="live-operation-summary">
+          <div>
+            <dt>Orders today</dt>
+            <dd>{summary.data.ordersToday}</dd>
+          </div>
+          <div>
+            <dt>Active tables</dt>
+            <dd>{summary.data.activeTables}</dd>
+          </div>
+          <div>
+            <dt>Incoming orders</dt>
+            <dd>{summary.data.incomingOrders}</dd>
+          </div>
+          <div>
+            <dt>Ready to serve</dt>
+            <dd>{summary.data.readyOrders}</dd>
+          </div>
+          <div>
+            <dt>Average time to ready</dt>
+            <dd>
+              {summary.data.averagePreparationSeconds === null
+                ? '—'
+                : Math.round(summary.data.averagePreparationSeconds / 60) +
+                  ' min'}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {role && (
+        <>
+          <nav className="live-nav" aria-label="Live operations">
+            <button
+              type="button"
+              aria-current={page === 'orders' ? 'page' : undefined}
+              onClick={() => {
+                setTable(undefined);
+                setPage('orders');
+              }}
+            >
+              Orders
+            </button>
+            {role !== 'kitchen' && (
+              <>
+                <button
+                  type="button"
+                  aria-current={page === 'tables' ? 'page' : undefined}
+                  onClick={() => setPage('tables')}
+                >
+                  Sessions
+                </button>
+                <button
+                  type="button"
+                  aria-current={page === 'service' ? 'page' : undefined}
+                  onClick={() => setPage('service')}
+                >
+                  Service requests
+                </button>
+              </>
+            )}
+          </nav>
+          {page === 'orders' && (
+            <Suspense fallback={<Loading />}>
+              <OrderFeed
+                key={table ?? 'all'}
+                token={token}
+                scope={scope}
+                role={role}
+                initialTable={table}
+              />
+            </Suspense>
+          )}
+          {page === 'tables' && (
+            <Sessions
+              token={token}
+              scope={scope}
+              role={role}
+              history={(id) => {
+                setTable(id);
+                setPage('orders');
+              }}
+            />
+          )}
+          {page === 'service' && <Service token={token} scope={scope} />}
+        </>
+      )}
+    </Panel>
+  );
+}
