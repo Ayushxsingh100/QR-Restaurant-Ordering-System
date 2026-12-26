@@ -59,6 +59,7 @@ test('customer renders each compiled concept with accessible navigation and fixt
 }, info) => {
   await page.goto('http://127.0.0.1:4171');
   const selector = page.getByRole('combobox', { name: 'Customer theme' });
+  await expect(selector).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('link', { name: 'Skip to menu' })).toBeFocused();
   await page.keyboard.press('Enter');

@@ -1,0 +1,39 @@
+# Phase 1 frontend integration
+
+The frontend worktree starts from the delivered Phase 1 backend commit `41e2006e8396c811741be7fa2db5fe64c488416f`. This commit includes the original backend foundation and the approved Phase 0 frontend. Phase 1 uses the existing [v1.0.0 contract](frontend-contract.md), [OpenAPI document](openapi.v1.json), compiled catalogue and SDK v1 configuration. Frontend code changes are confined to the four entry points, Vite's local proxy, the themes package and browser verification.
+
+## Running the surfaces
+
+Use the existing pnpm workspace and a Phase 1 API configured according to the [operations runbook](operations.md). Set `DINEFLOW_API_PROXY_TARGET` to the running loopback API URL before starting Vite through the existing app scripts. Each browser application calls `/v1` on its own origin. The API's customer public base URL must point to the customer application so it issues usable table QR links. Use `?live=1` to require API discovery and `?preview=1` to open the approved synthetic design review. A static frontend with an unmounted API may enter the labelled Phase 0 preview. Table QR navigations always use the public API.
+
+API calls validate requests and JSON responses with the shared TypeScript schemas. Staff, founder and guest access tokens stay in memory and are transmitted as bearer credentials. Table QR fragments are removed from the current history entry after being read. Invitation receipts and PINs are only rendered in the workflows that receive them. Restaurant and branch IDs select scope. Server-side authorization remains authoritative.
+
+## Design system
+
+- The four surfaces use the locally hosted Manrope and Newsreader type families from the approved visual handoff. Fast Food retains Barlow Condensed. Forms use visible labels, focus outlines, 44 px minimum interactive targets, reflowing grids, status regions and reduced-motion overrides.
+- Menu layouts use the same response and item details. Modern Minimal uses a split welcome and card grid, Royal Luxury a centered masthead and courses, Traditional Indian a framed welcome and category sidebar, Fast Food a quick-category strip and compact tiles, Café Classic an editorial spread and printed list, and Urban Dark a compact banner and inline catalogue.
+- Each of the six layout modules loads on demand. The public renderer checks the versioned compiled catalogue and validates SDK appearance tokens. Unsupported versions, an emergency response or insufficient text contrast use the bundled accessible menu. Theme code is compiled with the app. No stored code executes in the browser.
+- Guest image requests use the signed media URLs returned by the API. Menu list images lazy-load with async decoding. Restaurant uploads use the existing backend WebP conversion. The Phase 0 image sheet stays in the design review experience.
+- QR graphics use the local MIT-licensed `qrcode-generator` package. Printed cards include the table label and branding when available. The download is the QR image. The printed card includes the surrounding text. The graphics encode the issued backend URL.
+
+## Live operations and remaining boundaries
+
+| Surface    | Implemented against the Phase 1 API                                                                                                                                                                                                          | Boundary                                                                                                                                                                |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Customer   | QR lookup, restaurant and table, sorted categories, page-aware search and dietary filters, images, availability projection, item options and allergens, PIN admission and guest expiry.                                                      | The cart is a local presentation preview. There is no submission, payment or order confirmation.                                                                        |
+| Restaurant | Auth, profile and branding, branch management, staff invitations and roles, categories and menu items, media upload, availability, tables, floor coordinates, QR lifecycle, dining-session receipts.                                         | Owner theme selection requires founder assistance. A dining-session receipt can be closed from the tab that opened it. Connected provider mutations remain unavailable. |
+| Founder    | MFA enrollment and verification, recovery, idempotent onboarding, one-time invitation receipt, policy and branding, compiled theme library, responsive synthetic previews, drafts, publishing, CAS assignments, eligible rollback selection. | The session directory only shows records returned by the current session. New layouts require a reviewed compiled artifact.                                             |
+| Kitchen    | Staff sign-in, branch access verification, connection state, light and dark modes, empty state, fullscreen where the browser allows it.                                                                                                      | The labelled Phase 0 station demo supplies synthetic ticket fixtures. Kitchen queues, station assignment and processing are Phase 2.                                    |
+
+## Contract gaps
+
+- Add verified account memberships, current roles and restaurant authority mode to a staff workspace discovery response. Staff currently open a branch by UUID. Navigation is derived from authorized resource reads. Restaurant profile access is restricted to owners. The table workspace stays read-only for service users until the client can distinguish waiter permission from kitchen access.
+- Add founder restaurant and branch listing and read responses for organization-wide administration. The current founder can configure a known ID and sees successful onboarding or policy results from the current sign-in.
+- Add read-only owner visibility into the effective theme and assignment source. Owner assignment would also require a separately authorized mutation contract.
+- A QR lookup deliberately returns a shared public unavailable state for invalid, revoked or inactive codes. A distinct revoked screen would require an explicit safe public status. The protected QR directory can confirm revocation performed in the current view.
+- Add scoped dining-session discovery if staff need to resume management after a refresh. Use a server-supplied guest PIN deadline if that deadline must be displayed separately from the session expiry.
+- Onboarding refuses an existing logo ID. Media must be added after a branch is created. Founder policy can attach an existing authorized asset. A founder upload operation or a separate provisional asset contract would enable first-step logo upload.
+- Theme publishing currently accepts only compiled registry keys. Rollback pins an earlier eligible published version if one exists. Retaining more releases and providing an assignment history or an explicit clear-override operation require corresponding backend and catalogue support.
+- Infrastructure health, entitlements beyond current policy and computed metrics require separate contracts. Full UI translation catalogs and language-specific typography are also pending. Menu locale already drives currency formatting.
+
+No business, database, auth, authorization, API, routing server, CI or SmartDukaan source changes are included. No paid services or external deployment were used.

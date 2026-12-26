@@ -1,0 +1,620 @@
+import { useState } from 'react';
+import { api } from './api.ts';
+import { uploadImage } from './uploadImage.ts';
+import type { Body, Output, Scope } from './api.ts';
+import { Hours, readHours } from './profile.tsx';
+import {
+  Check,
+  Confirm,
+  Field,
+  form,
+  Panel,
+  Select,
+  TaskStatus,
+  useTask,
+  value,
+} from './ui.tsx';
+
+type Menu = Output<'listMenu'>;
+type Item = Menu['items'][number];
+type Category = Menu['categories'][number];
+type Write = Body<'createItem'>;
+type Choice = Write['variants'][number];
+type Group = Write['modifierGroups'][number];
+type Access = { token: string; scope: Scope };
+
+function ImageField({
+  token,
+  scope,
+  image,
+  change,
+}: Access & { image: string; change: (id: string) => void }) {
+  const [file, select] = useState<File>();
+  const task = useTask();
+  return (
+    <fieldset>
+      <legend>Menu image</legend>
+      <Field
+        label="Choose image (up to 2 MiB)"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={(e) => select(e.currentTarget.files?.[0])}
+      />
+      <div className="live-actions">
+        <button
+          type="button"
+          disabled={!file || task.busy}
+          onClick={() => {
+            if (file)
+              void task.run(
+                async () => change((await uploadImage(file, token, scope)).id),
+                'Image uploaded. Save the item to attach it.',
+              );
+          }}
+        >
+          Upload image
+        </button>
+        {image && (
+          <button type="button" onClick={() => change('')}>
+            Remove image from item
+          </button>
+        )}
+      </div>
+      {image && <p className="live-muted live-wrap">Media ID {image}</p>}
+      <TaskStatus task={task} />
+    </fieldset>
+  );
+}
+
+function ChoiceEditor({
+  label,
+  choices,
+  change,
+  limit = 12,
+}: {
+  label: string;
+  choices: Choice[];
+  change: (value: Choice[]) => void;
+  limit?: number;
+}) {
+  const update = (index: number, patch: Partial<Choice>) =>
+    change(
+      choices.map((choice, position) =>
+        position === index ? { ...choice, ...patch } : choice,
+      ),
+    );
+  return (
+    <fieldset className="live-options">
+      <legend>{label}</legend>
+      {choices.map((choice, index) => (
+        <div className="live-row" key={index}>
+          <Field
+            label={label + ' name ' + (index + 1)}
+            required
+            maxLength={100}
+            value={choice.name}
+            onChange={(e) => update(index, { name: e.currentTarget.value })}
+          />
+          <Field
+            label="Price adjustment in minor units"
+            type="number"
+            step={1}
+            required
+            value={choice.priceDeltaMinor}
+            onChange={(e) =>
+              update(index, { priceDeltaMinor: Number(e.currentTarget.value) })
+            }
+          />
+          <button
+            type="button"
+            aria-label={'Remove ' + label.toLowerCase() + ' ' + (index + 1)}
+            onClick={() =>
+              change(choices.filter((_, position) => position !== index))
+            }
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        disabled={choices.length >= limit}
+        onClick={() => change([...choices, { name: '', priceDeltaMinor: 0 }])}
+      >
+        Add {label.toLowerCase()}
+      </button>
+    </fieldset>
+  );
+}
+
+function ItemEditor({
+  token,
+  scope,
+  item,
+  categories,
+  refresh,
+}: Access & { item?: Item; categories: Category[]; refresh: () => void }) {
+  const task = useTask();
+  const [image, setImage] = useState(item?.imageId ?? '');
+  const [variants, setVariants] = useState<Choice[]>(
+    () =>
+      item?.variants.map(({ name, priceDeltaMinor }) => ({
+        name,
+        priceDeltaMinor,
+      })) ?? [],
+  );
+  const [groups, setGroups] = useState<Group[]>(
+    () =>
+      item?.modifierGroups.map(({ name, minimum, maximum, options }) => ({
+        name,
+        minimum,
+        maximum,
+        options: options.map(({ name, priceDeltaMinor }) => ({
+          name,
+          priceDeltaMinor,
+        })),
+      })) ?? [],
+  );
+  function updateGroup(index: number, patch: Partial<Group>) {
+    setGroups((previous) =>
+      previous.map((group, position) =>
+        position === index ? { ...group, ...patch } : group,
+      ),
+    );
+  }
+  return (
+    <form
+      className="live-form"
+      onSubmit={(e) => {
+        const target = e.currentTarget;
+        const data = form(e);
+        const unavailable = value(data, 'unavailableUntil');
+        const body: Write = {
+          name: value(data, 'name'),
+          description: value(data, 'description'),
+          categoryId: value(data, 'categoryId'),
+          priceMinor: Number(value(data, 'priceMinor')),
+          sortOrder: Number(value(data, 'sortOrder')),
+          diet: value(data, 'diet') as Write['diet'],
+          allergens: value(data, 'allergens')
+            .split(',')
+            .map((text) => text.trim())
+            .filter(Boolean),
+          imageId: image || null,
+          visible: data.has('visible'),
+          available: data.has('available'),
+          unavailableUntil: unavailable || null,
+          weeklyAvailability: readHours(data),
+          variants,
+          modifierGroups: groups,
+        };
+        void task.run(
+          async () => {
+            if (item)
+              await api('updateItem', {
+                token,
+                params: { ...scope, itemId: item.id },
+                body,
+              });
+            else {
+              await api('createItem', { token, params: scope, body });
+              target.reset();
+              setImage('');
+              setVariants([]);
+              setGroups([]);
+            }
+            refresh();
+          },
+          item ? 'Menu item saved.' : 'Menu item created.',
+        );
+      }}
+    >
+      <div className="live-grid">
+        <Field
+          label="Item name"
+          name="name"
+          required
+          maxLength={100}
+          defaultValue={item?.name}
+        />
+        <Select
+          label="Category"
+          name="categoryId"
+          required
+          defaultValue={item?.categoryId ?? ''}
+        >
+          <option value="" disabled>
+            Select category
+          </option>
+          {categories.map((cat) => (
+            <option key={cat.id} value={cat.id}>
+              {cat.name}
+            </option>
+          ))}
+        </Select>
+        <Field
+          label="Price in minor units"
+          name="priceMinor"
+          required
+          type="number"
+          min={0}
+          step={1}
+          defaultValue={item?.priceMinor}
+        />
+        <Field
+          label="Sort position"
+          name="sortOrder"
+          required
+          type="number"
+          min={0}
+          max={10000}
+          defaultValue={item?.sortOrder ?? 0}
+        />
+        <Select
+          label="Dietary classification"
+          name="diet"
+          defaultValue={item?.diet ?? 'unspecified'}
+        >
+          <option value="unspecified">Unspecified</option>
+          <option value="vegan">Vegan</option>
+          <option value="vegetarian">Vegetarian</option>
+          <option value="non-vegetarian">Non-vegetarian</option>
+        </Select>
+        <Field
+          label="Allergens (comma separated)"
+          name="allergens"
+          defaultValue={item?.allergens.join(', ')}
+        />
+      </div>
+      <label className="live-field">
+        Description
+        <textarea
+          name="description"
+          rows={3}
+          maxLength={1600}
+          defaultValue={item?.description}
+        />
+      </label>
+      <div className="live-actions">
+        <Check
+          name="visible"
+          label="Visible on menu"
+          defaultChecked={item?.visible ?? true}
+        />
+        <Check
+          name="available"
+          label="Available to guests"
+          defaultChecked={item?.available ?? true}
+        />
+      </div>
+      <Field
+        label="Unavailable until (UTC, e.g. 2027-01-20T15:00:00Z)"
+        name="unavailableUntil"
+        defaultValue={item?.unavailableUntil ?? ''}
+      />
+      <Hours
+        name="Weekly availability"
+        initial={item?.weeklyAvailability ?? []}
+      />
+      <ImageField token={token} scope={scope} image={image} change={setImage} />
+      <ChoiceEditor label="Variant" choices={variants} change={setVariants} />
+      <fieldset>
+        <legend>Modifier groups</legend>
+        {groups.map((group, index) => (
+          <fieldset key={index}>
+            <legend>Group {index + 1}</legend>
+            <div className="live-grid">
+              <Field
+                label="Group name"
+                required
+                value={group.name}
+                onChange={(e) =>
+                  updateGroup(index, { name: e.currentTarget.value })
+                }
+              />
+              <Field
+                label="Minimum selections"
+                type="number"
+                min={0}
+                max={12}
+                required
+                value={group.minimum}
+                onChange={(e) =>
+                  updateGroup(index, { minimum: Number(e.currentTarget.value) })
+                }
+              />
+              <Field
+                label="Maximum selections"
+                type="number"
+                min={1}
+                max={12}
+                required
+                value={group.maximum}
+                onChange={(e) =>
+                  updateGroup(index, { maximum: Number(e.currentTarget.value) })
+                }
+              />
+            </div>
+            <ChoiceEditor
+              label="Option"
+              choices={group.options}
+              change={(options) => updateGroup(index, { options })}
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setGroups((previous) =>
+                  previous.filter((_, position) => position !== index),
+                )
+              }
+            >
+              Remove group {index + 1}
+            </button>
+          </fieldset>
+        ))}
+        <button
+          type="button"
+          disabled={groups.length >= 8}
+          onClick={() =>
+            setGroups((previous) => [
+              ...previous,
+              { name: '', minimum: 0, maximum: 1, options: [] },
+            ])
+          }
+        >
+          Add modifier group
+        </button>
+      </fieldset>
+      <div className="live-actions">
+        <button
+          className="live-primary"
+          disabled={!categories.length || task.busy}
+        >
+          {item ? 'Save item' : 'Create item'}
+        </button>
+        {item && (
+          <Confirm
+            text="Archive item"
+            disabled={task.busy}
+            action={() =>
+              void task.run(async () => {
+                await api('deleteItem', {
+                  token,
+                  params: { ...scope, itemId: item.id },
+                });
+                refresh();
+              }, 'Item archived.')
+            }
+          />
+        )}
+      </div>
+      <TaskStatus task={task} />
+    </form>
+  );
+}
+
+function CategoryEditor({
+  token,
+  scope,
+  category,
+  refresh,
+}: Access & { category?: Category; refresh: () => void }) {
+  const task = useTask();
+  return (
+    <form
+      className="live-form"
+      onSubmit={(e) => {
+        const target = e.currentTarget;
+        const data = form(e);
+        const body = {
+          name: value(data, 'name'),
+          sortOrder: Number(value(data, 'sortOrder')),
+          visible: data.has('visible'),
+        };
+        void task.run(
+          async () => {
+            if (category)
+              await api('updateCategory', {
+                token,
+                params: { ...scope, categoryId: category.id },
+                body,
+              });
+            else {
+              await api('createCategory', { token, params: scope, body });
+              target.reset();
+            }
+            refresh();
+          },
+          category ? 'Category saved.' : 'Category created.',
+        );
+      }}
+    >
+      <div className="live-grid">
+        <Field
+          label="Category name"
+          name="name"
+          required
+          maxLength={100}
+          defaultValue={category?.name}
+        />
+        <Field
+          label="Sort position"
+          name="sortOrder"
+          required
+          type="number"
+          min={0}
+          max={10000}
+          defaultValue={category?.sortOrder ?? 0}
+        />
+        <Check
+          label="Visible on menu"
+          name="visible"
+          defaultChecked={category?.visible ?? true}
+        />
+      </div>
+      <div className="live-actions">
+        <button disabled={task.busy}>
+          {category ? 'Save category' : 'Create category'}
+        </button>
+        {category && (
+          <Confirm
+            text="Archive category"
+            disabled={task.busy}
+            action={() =>
+              void task.run(async () => {
+                await api('deleteCategory', {
+                  token,
+                  params: { ...scope, categoryId: category.id },
+                });
+                refresh();
+              }, 'Category archived.')
+            }
+          />
+        )}
+      </div>
+      <TaskStatus task={task} />
+    </form>
+  );
+}
+
+export default function MenuAdmin({
+  token,
+  scope,
+  initial,
+  mode,
+}: Access & {
+  initial: Menu;
+  mode: Output<'getRestaurant'>['mode'] | undefined;
+}) {
+  const [menu, setMenu] = useState(initial);
+  const [cursor, setCursor] = useState<string>();
+  const [section, setSection] = useState<'items' | 'categories'>('items');
+  const page = useTask();
+  const load = (next?: string) =>
+    void page.run(async () => {
+      setMenu(
+        await api('listMenu', {
+          token,
+          params: scope,
+          query: next ? { cursor: next } : {},
+        }),
+      );
+      setCursor(next);
+    });
+  if (mode === 'smartdukaan')
+    return (
+      <Panel
+        title="Menu managed by SmartDukaan"
+        intro="Connected menu data is provider-owned. Provider menu editing is unavailable in Phase 1."
+      />
+    );
+  return (
+    <Panel
+      title="Menu management"
+      intro="Manage dishes, categories and guest availability for the selected branch. Prices are operational menu prices in minor units."
+    >
+      <nav className="live-nav" aria-label="Menu management">
+        <button
+          type="button"
+          aria-pressed={section === 'items'}
+          onClick={() => setSection('items')}
+        >
+          Menu items
+        </button>
+        <button
+          type="button"
+          aria-pressed={section === 'categories'}
+          onClick={() => setSection('categories')}
+        >
+          Categories
+        </button>
+      </nav>
+      <TaskStatus task={page} />
+      {section === 'categories' ? (
+        <>
+          <details key="new-category">
+            <summary>Add menu category</summary>
+            <CategoryEditor
+              token={token}
+              scope={scope}
+              refresh={() => load()}
+            />
+          </details>
+          {!menu.categories.length && (
+            <p>No categories. Create a category to organize dishes.</p>
+          )}
+          {menu.categories.map((cat) => (
+            <details key={cat.id}>
+              <summary>
+                {cat.name} · {cat.visible ? 'Visible' : 'Hidden'}
+              </summary>
+              <CategoryEditor
+                token={token}
+                scope={scope}
+                category={cat}
+                refresh={() => load(cursor)}
+              />
+            </details>
+          ))}
+        </>
+      ) : (
+        <>
+          {!!menu.categories.length && (
+            <details key="new-item">
+              <summary>Add menu item</summary>
+              <ItemEditor
+                token={token}
+                scope={scope}
+                categories={menu.categories}
+                refresh={() => load()}
+              />
+            </details>
+          )}
+          {!menu.items.length && (
+            <p>
+              {menu.categories.length
+                ? 'No menu items on this page.'
+                : 'Create a category before adding your first dish.'}
+            </p>
+          )}
+          {menu.items.map((item) => (
+            <details key={item.id}>
+              <summary>
+                {item.name} ·{' '}
+                {item.available && item.visible ? 'Available' : 'Unavailable'}
+              </summary>
+              <ItemEditor
+                token={token}
+                scope={scope}
+                item={item}
+                categories={menu.categories}
+                refresh={() => load(cursor)}
+              />
+            </details>
+          ))}
+          <div className="live-actions">
+            {cursor && (
+              <button disabled={page.busy} onClick={() => load()}>
+                First page
+              </button>
+            )}
+            {menu.nextCursor && (
+              <button
+                disabled={page.busy}
+                onClick={() => load(menu.nextCursor ?? undefined)}
+              >
+                Next page
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {page.error != null && (
+        <button type="button" onClick={() => load(cursor)}>
+          Retry menu refresh
+        </button>
+      )}
+    </Panel>
+  );
+}

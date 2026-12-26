@@ -1,0 +1,586 @@
+import { lazy, Suspense, useState } from 'react';
+import { id } from '@dineflow/contracts';
+import { api, ApiError } from './api.ts';
+import type { Output, Scope } from './api.ts';
+import { Auth } from './Auth.tsx';
+import { uploadImage } from './uploadImage.ts';
+import {
+  BranchFields,
+  BrandingFields,
+  Hours,
+  ProfileFields,
+  readBranch,
+  readProfile,
+} from './profile.tsx';
+import {
+  Field,
+  form,
+  Loading,
+  Panel,
+  ReadStatus,
+  Select,
+  TaskStatus,
+  useRead,
+  useTask,
+  value,
+} from './ui.tsx';
+
+const Menu = lazy(() => import('./MenuAdmin.tsx'));
+const Tables = lazy(() => import('./TableAdmin.tsx'));
+type Restaurant = Output<'getRestaurant'>;
+type Branch = Output<'createBranch'>;
+type Page = 'profile' | 'branches' | 'staff' | 'menu' | 'tables';
+
+export function ContextPicker({
+  onSelect,
+  initial,
+  branch = true,
+}: {
+  onSelect: (scope: Scope) => void;
+  initial?: Scope;
+  branch?: boolean;
+}) {
+  return (
+    <form
+      className="live-form"
+      onSubmit={(e) => {
+        const data = form(e);
+        const restaurantId = id.safeParse(value(data, 'restaurantId').trim());
+        const branchId = id.safeParse(value(data, 'branchId').trim());
+        e.currentTarget
+          .querySelectorAll('input')
+          .forEach((input) => input.setCustomValidity(''));
+        if (!restaurantId.success || (branch && !branchId.success)) {
+          const input = e.currentTarget.querySelector<HTMLInputElement>(
+            !restaurantId.success ? '[name=restaurantId]' : '[name=branchId]',
+          );
+          input?.setCustomValidity(
+            'Enter the full UUID provided by your administrator.',
+          );
+          input?.reportValidity();
+          return;
+        }
+        onSelect({
+          restaurantId: restaurantId.data,
+          branchId: branchId.success ? branchId.data : '',
+        });
+      }}
+    >
+      <div className="live-grid">
+        <Field
+          label="Restaurant ID"
+          name="restaurantId"
+          required
+          defaultValue={initial?.restaurantId}
+          onInput={(e) => e.currentTarget.setCustomValidity('')}
+        />
+        {branch && (
+          <Field
+            label="Branch ID"
+            name="branchId"
+            required
+            defaultValue={initial?.branchId}
+            onInput={(e) => e.currentTarget.setCustomValidity('')}
+          />
+        )}
+      </div>
+      <button className="live-primary">Open workspace</button>
+    </form>
+  );
+}
+
+function Profile({
+  token,
+  scope,
+  restaurant,
+}: {
+  token: string;
+  scope: Scope;
+  restaurant: Restaurant;
+}) {
+  const task = useTask();
+  const [current, setCurrent] = useState(restaurant);
+  const [revision, setRevision] = useState(0);
+  const [logo, setLogo] = useState(restaurant.branding.logoMediaId ?? '');
+  const [logoFile, setLogoFile] = useState<File>();
+  const upload = useTask();
+  return (
+    <Panel
+      title="Restaurant profile"
+      intro={
+        current.mode === 'smartdukaan'
+          ? 'Connected mode. Menu authority stays with SmartDukaan.'
+          : 'Manage your public profile, operating hours and branding.'
+      }
+    >
+      <form
+        key={revision}
+        className="live-form"
+        onSubmit={(e) => {
+          const body = readProfile(form(e));
+          void task.run(async () => {
+            setCurrent(
+              await api('updateRestaurant', {
+                token,
+                params: scope,
+                branchId: scope.branchId,
+                body,
+              }),
+            );
+            setRevision((value) => value + 1);
+          }, 'Restaurant profile saved.');
+        }}
+      >
+        <ProfileFields profile={current} lockCurrency />
+        <Hours initial={current.hours} name="Operating hours" />
+        <BrandingFields
+          branding={current.branding}
+          readOnly={current.customization === 'founder-only'}
+          logoId={logo}
+          onLogoChange={setLogo}
+        />
+        {current.customization === 'branding' &&
+          current.mode === 'standalone' && (
+            <fieldset>
+              <legend>Upload a logo</legend>
+              <Field
+                label="Logo image (up to 2 MiB)"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) =>
+                  setLogoFile(event.currentTarget.files?.[0])
+                }
+              />
+              <button
+                type="button"
+                disabled={!logoFile || upload.busy}
+                onClick={() => {
+                  if (logoFile)
+                    void upload.run(
+                      async () =>
+                        setLogo((await uploadImage(logoFile, token, scope)).id),
+                      'Logo uploaded. Save the profile to use it.',
+                    );
+                }}
+              >
+                Upload logo
+              </button>
+              <TaskStatus task={upload} />
+            </fieldset>
+          )}
+        {current.customization === 'founder-only' && (
+          <p className="live-muted">
+            Branding changes require Founder administration.
+          </p>
+        )}
+        <p className="live-muted">
+          Theme versions and assignments are managed in Founder Theme Studio.
+        </p>
+        <button className="live-primary" disabled={task.busy || upload.busy}>
+          Save profile
+        </button>
+      </form>
+      <TaskStatus task={task} />
+    </Panel>
+  );
+}
+
+function BranchEditor({
+  token,
+  scope,
+  current,
+  reload,
+}: {
+  token: string;
+  scope: Scope;
+  current?: Branch;
+  reload: () => void;
+}) {
+  const task = useTask();
+  return (
+    <form
+      className="live-form"
+      onSubmit={(e) => {
+        const target = e.currentTarget;
+        const body = readBranch(form(e));
+        void task.run(
+          async () => {
+            if (current)
+              await api('updateBranch', {
+                token,
+                params: { ...scope, branchId: current.id },
+                body,
+              });
+            else {
+              await api('createBranch', {
+                token,
+                params: scope,
+                branchId: scope.branchId,
+                body,
+              });
+              target.reset();
+            }
+            reload();
+          },
+          current ? 'Branch saved.' : 'Branch created.',
+        );
+      }}
+    >
+      <BranchFields branch={current} />
+      <button disabled={task.busy}>
+        {current ? 'Save branch' : 'Create branch'}
+      </button>
+      <TaskStatus task={task} />
+    </form>
+  );
+}
+
+function Branches({
+  token,
+  scope,
+  open,
+}: {
+  token: string;
+  scope: Scope;
+  open: (scope: Scope) => void;
+}) {
+  const [cursor, setCursor] = useState<string>();
+  const request = useRead(
+    (signal) =>
+      api('listBranches', {
+        token,
+        params: scope,
+        branchId: scope.branchId,
+        query: cursor ? { cursor } : {},
+        signal,
+      }),
+    scope.branchId + ':' + cursor,
+  );
+  return (
+    <Panel title="Branches">
+      <ReadStatus {...request} />
+      {request.data && (
+        <>
+          {request.data.items.length === 0 && <p>No branches on this page.</p>}
+          {request.data.items.map((branch) => (
+            <details key={branch.id}>
+              <summary>
+                {branch.name} · {branch.active ? 'Active' : 'Inactive'}
+              </summary>
+              <p className="live-wrap">{branch.id}</p>
+              <BranchEditor
+                token={token}
+                scope={scope}
+                current={branch}
+                reload={request.reload}
+              />
+              {branch.id !== scope.branchId && (
+                <button onClick={() => open({ ...scope, branchId: branch.id })}>
+                  Open {branch.name}
+                </button>
+              )}
+            </details>
+          ))}
+          <div className="live-actions">
+            {cursor && (
+              <button onClick={() => setCursor(undefined)}>First page</button>
+            )}
+            {request.data.nextCursor && (
+              <button
+                onClick={() => setCursor(request.data?.nextCursor ?? undefined)}
+              >
+                Next page
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      <details>
+        <summary>Add a branch</summary>
+        <BranchEditor token={token} scope={scope} reload={request.reload} />
+      </details>
+    </Panel>
+  );
+}
+
+function Staff({ token, scope }: { token: string; scope: Scope }) {
+  const [cursor, setCursor] = useState<string>();
+  const request = useRead(
+    (signal) =>
+      api('listStaff', {
+        token,
+        params: scope,
+        query: cursor ? { cursor } : {},
+        signal,
+      }),
+    scope.branchId + ':' + cursor,
+  );
+  const task = useTask();
+  const [invitation, setInvitation] = useState<Output<'inviteStaff'>>();
+  const roles = ['manager', 'kitchen', 'waiter'] as const;
+  return (
+    <Panel
+      title="Staff access"
+      intro="Invite staff and manage memberships for the selected branch."
+    >
+      <ReadStatus {...request} />
+      {request.data && (
+        <>
+          <ul className="live-list">
+            {request.data.items.map((member) => (
+              <li key={member.staffId}>
+                <strong>{member.name}</strong>
+                <span>
+                  {member.role} · {member.active ? 'Active' : 'Inactive'}
+                </span>
+                {member.role !== 'owner' && (
+                  <form
+                    className="live-actions"
+                    onSubmit={(e) => {
+                      const values = form(e);
+                      void task.run(async () => {
+                        await api('updateStaff', {
+                          token,
+                          params: { ...scope, staffId: member.staffId },
+                          body: {
+                            role: value(
+                              values,
+                              'role',
+                            ) as (typeof roles)[number],
+                            active: values.has('active'),
+                          },
+                        });
+                        request.reload();
+                      }, 'Staff access saved.');
+                    }}
+                  >
+                    <Select
+                      label={'Role for ' + member.name}
+                      name="role"
+                      defaultValue={member.role}
+                    >
+                      {roles.map((role) => (
+                        <option key={role}>{role}</option>
+                      ))}
+                    </Select>
+                    <label className="live-check">
+                      <input
+                        name="active"
+                        type="checkbox"
+                        defaultChecked={member.active}
+                      />
+                      Active
+                    </label>
+                    <button disabled={task.busy}>Save access</button>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+          {request.data.items.length === 0 && (
+            <p>No staff memberships on this page.</p>
+          )}
+          <div className="live-actions">
+            {cursor && (
+              <button onClick={() => setCursor(undefined)}>First page</button>
+            )}
+            {request.data.nextCursor && (
+              <button
+                onClick={() => setCursor(request.data?.nextCursor ?? undefined)}
+              >
+                Next page
+              </button>
+            )}
+          </div>
+          <details>
+            <summary>Invite staff</summary>
+            <form
+              className="live-form"
+              onSubmit={(e) => {
+                const target = e.currentTarget;
+                const values = form(e);
+                setInvitation(undefined);
+                void task.run(async () => {
+                  setInvitation(
+                    await api('inviteStaff', {
+                      token,
+                      params: scope,
+                      body: {
+                        name: value(values, 'name'),
+                        email: value(values, 'email'),
+                        role: value(values, 'role') as (typeof roles)[number],
+                      },
+                    }),
+                  );
+                  target.reset();
+                }, 'Invitation created.');
+              }}
+            >
+              <Field label="Staff name" name="name" required maxLength={100} />
+              <Field label="Staff email" name="email" type="email" required />
+              <Select label="Role" name="role">
+                {roles.map((role) => (
+                  <option key={role}>{role}</option>
+                ))}
+              </Select>
+              <button className="live-primary" disabled={task.busy}>
+                Create invitation
+              </button>
+            </form>
+          </details>
+        </>
+      )}
+      <TaskStatus task={task} />
+      {invitation && (
+        <div className="live-notice">
+          <p>
+            Share this one-time invitation securely with the staff member.
+            Expires {new Date(invitation.expiresAt).toLocaleString()}.
+          </p>
+          <output className="live-secret">{invitation.invitationToken}</output>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function BranchWorkspace({
+  token,
+  scope,
+  change,
+}: {
+  token: string;
+  scope: Scope;
+  change: (scope: Scope) => void;
+}) {
+  const profile = useRead(
+    (signal) =>
+      api('getRestaurant', {
+        token,
+        params: scope,
+        branchId: scope.branchId,
+        signal,
+      }),
+    scope.branchId,
+  );
+  const menu = useRead(
+    (signal) => api('listMenu', { token, params: scope, signal }),
+    scope.branchId,
+  );
+  const tables = useRead(
+    (signal) => api('listTables', { token, params: scope, signal }),
+    scope.branchId,
+  );
+  const [page, setPage] = useState<Page>();
+  const nav: { id: Page; label: string; access: boolean }[] = [
+    {
+      id: 'profile',
+      label: 'Profile & branding',
+      access: Boolean(profile.data),
+    },
+    { id: 'branches', label: 'Branches', access: Boolean(profile.data) },
+    { id: 'staff', label: 'Staff', access: Boolean(profile.data) },
+    { id: 'menu', label: 'Menu', access: Boolean(menu.data) },
+    { id: 'tables', label: 'Tables & QR', access: Boolean(tables.data) },
+  ];
+  const available = nav.filter((item) => item.access);
+  const active =
+    available.find((item) => item.id === page)?.id ?? available[0]?.id;
+  const pending = profile.pending || menu.pending || tables.pending;
+  const denied = [profile.error, menu.error, tables.error].every(
+    (error) => error instanceof ApiError && error.code === 'FORBIDDEN',
+  );
+  const retry = () => {
+    profile.reload();
+    menu.reload();
+    tables.reload();
+  };
+  return (
+    <>
+      <details className="live-panel">
+        <summary>Change workspace</summary>
+        <ContextPicker onSelect={change} initial={scope} />
+      </details>
+      {pending && !active && <Loading label="Checking workspace access" />}
+      {!pending && !active && (
+        <Panel
+          title={
+            denied ? 'Access unavailable' : 'Could not open this workspace'
+          }
+          intro={
+            denied
+              ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
+              : 'Check the selected IDs and your connection.'
+          }
+        >
+          <button onClick={retry}>Retry</button>
+        </Panel>
+      )}
+      {available.length > 0 && (
+        <nav className="live-nav" aria-label="Restaurant workspace">
+          {available.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              aria-current={item.id === active ? 'page' : undefined}
+              onClick={() => setPage(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      )}
+      <Suspense fallback={<Loading />}>
+        {active === 'profile' && profile.data && (
+          <Profile token={token} scope={scope} restaurant={profile.data} />
+        )}
+        {active === 'branches' && (
+          <Branches token={token} scope={scope} open={change} />
+        )}
+        {active === 'staff' && <Staff token={token} scope={scope} />}
+        {active === 'menu' && menu.data && (
+          <Menu
+            token={token}
+            scope={scope}
+            initial={menu.data}
+            mode={profile.data?.mode}
+          />
+        )}
+        {active === 'tables' && tables.data && (
+          <Tables
+            token={token}
+            scope={scope}
+            initial={tables.data}
+            management={Boolean(menu.data)}
+            restaurant={profile.data}
+          />
+        )}
+      </Suspense>
+    </>
+  );
+}
+
+function Owner({ token }: { token: string }) {
+  const [scope, select] = useState<Scope>();
+  return scope ? (
+    <BranchWorkspace
+      key={scope.restaurantId + scope.branchId}
+      token={token}
+      scope={scope}
+      change={select}
+    />
+  ) : (
+    <Panel
+      title="Open a branch"
+      intro="Enter the restaurant and branch IDs supplied by your administrator. DineFlow verifies your access before showing management tools."
+    >
+      <ContextPicker onSelect={select} />
+    </Panel>
+  );
+}
+
+export default function RestaurantApp() {
+  return (
+    <Auth surface="restaurant-admin">{(token) => <Owner token={token} />}</Auth>
+  );
+}

@@ -36,5 +36,7 @@ Run the API with `pnpm --filter @dineflow/cloud-api dev` and open `http://127.0.
 - [Phase 1 frontend API contract](docs/phase-1/frontend-contract.md)
 - [Phase 1 local setup and security boundaries](docs/phase-1/operations.md)
 - [Phase 1 backend acceptance report](docs/phase-1/acceptance.md)
+- [Phase 1 frontend setup and integration](docs/phase-1/frontend-integration.md)
+- [Phase 1 frontend acceptance and screenshots](docs/phase-1/frontend-acceptance.md)
 - [Antigravity handoff](docs/handoff.md)
 - [Dependency licenses](docs/dependency-licenses.md)

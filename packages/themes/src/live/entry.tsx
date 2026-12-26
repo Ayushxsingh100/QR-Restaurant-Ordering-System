@@ -1,0 +1,98 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { api, StaticFrontend } from './api.ts';
+import { Loading, Panel, Workspace, useRead } from './ui.tsx';
+import type { AppSurface } from './ui.tsx';
+import '../frontend/base.css';
+import './live.css';
+
+const Preview = lazy(async () => ({
+  default: (await import('../index.ts')).FoundationSurface,
+}));
+const Customer = lazy(() => import('./Customer.tsx'));
+const Restaurant = lazy(() => import('./Restaurant.tsx'));
+const Kitchen = lazy(() => import('./Kitchen.tsx'));
+const Founder = lazy(() => import('./Founder.tsx'));
+
+const params = new URLSearchParams(window.location.search);
+function takeQrFragment() {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const token = fragment.get('qr');
+  if (token === null) return null;
+  window.history.replaceState(
+    null,
+    '',
+    window.location.pathname + window.location.search,
+  );
+  return token;
+}
+const initialQr = takeQrFragment();
+
+function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
+  const discovery = useRead(
+    (signal) => api('capabilities', { signal }),
+    'phase1',
+  );
+  if (discovery.pending)
+    return (
+      <Workspace surface={surface}>
+        <Loading />
+      </Workspace>
+    );
+  if (discovery.error instanceof StaticFrontend && params.get('live') !== '1')
+    return <Preview surface={surface} heading={heading} />;
+  if (discovery.data?.release !== 'ready')
+    return (
+      <Workspace surface={surface}>
+        <Panel
+          title="Service unavailable"
+          intro="The Phase 1 API is currently unavailable for this workspace."
+        >
+          <button type="button" onClick={discovery.reload}>
+            Retry connection
+          </button>{' '}
+          <a href="?preview=1">Open design preview</a>
+        </Panel>
+      </Workspace>
+    );
+  if (surface === 'customer') return <Customer qrToken={null} />;
+  if (surface === 'restaurant-admin') return <Restaurant />;
+  if (surface === 'kitchen') return <Kitchen />;
+  return <Founder />;
+}
+
+export function Application({
+  surface,
+  heading,
+}: {
+  surface: AppSurface;
+  heading: string;
+}) {
+  const [scan, setScan] = useState({ token: initialQr, revision: 0 });
+  useEffect(() => {
+    if (surface !== 'customer') return;
+    const scanQr = () => {
+      const token = takeQrFragment();
+      if (token !== null)
+        setScan((previous) => ({ token, revision: previous.revision + 1 }));
+    };
+    window.addEventListener('hashchange', scanQr);
+    return () => window.removeEventListener('hashchange', scanQr);
+  }, [surface]);
+  return (
+    <Suspense
+      fallback={
+        <Workspace surface={surface}>
+          <Loading />
+        </Workspace>
+      }
+    >
+      {surface === 'customer' && scan.token !== null ? (
+        <Customer key={scan.revision} qrToken={scan.token} />
+      ) : params.get('preview') === '1' ? (
+        <Preview surface={surface} heading={heading} />
+      ) : (
+        <Gate surface={surface} heading={heading} />
+      )}
+    </Suspense>
+  );
+}

@@ -1,0 +1,131 @@
+import { useEffect, useState } from 'react';
+import { ChefHat, Maximize, Minimize, Moon, Sun } from 'lucide-react';
+import { api } from './api.ts';
+import type { Scope } from './api.ts';
+import { Auth } from './Auth.tsx';
+import { ContextPicker } from './Restaurant.tsx';
+import { Panel, ReadStatus, TaskStatus, useRead, useTask } from './ui.tsx';
+
+function LiveQueue({ token, scope }: { token: string; scope: Scope }) {
+  const request = useRead(
+    (signal) =>
+      api('listTables', { token, params: scope, query: { limit: 1 }, signal }),
+    scope.restaurantId + scope.branchId,
+  );
+  const [online, setOnline] = useState(navigator.onLine);
+  const [light, setLight] = useState(false);
+  const [fullscreen, setFullscreen] = useState(
+    Boolean(document.fullscreenElement),
+  );
+  const task = useTask();
+  useEffect(() => {
+    const connectivity = () => {
+      setOnline(navigator.onLine);
+      if (navigator.onLine) request.reload();
+    };
+    const size = () => setFullscreen(Boolean(document.fullscreenElement));
+    window.addEventListener('online', connectivity);
+    window.addEventListener('offline', connectivity);
+    document.addEventListener('fullscreenchange', size);
+    return () => {
+      window.removeEventListener('online', connectivity);
+      window.removeEventListener('offline', connectivity);
+      document.removeEventListener('fullscreenchange', size);
+    };
+    // Retry uses a stable state setter.
+  }, []);
+  return (
+    <section
+      className={'live-kitchen' + (light ? ' live-kitchen-light' : '')}
+      aria-label="Kitchen workspace"
+    >
+      <header className="live-kitchen-header">
+        <div>
+          <ChefHat size={25} aria-hidden="true" />
+          <h2>Kitchen queue</h2>
+        </div>
+        <div className="live-actions">
+          <button aria-pressed={light} onClick={() => setLight(!light)}>
+            {light ? (
+              <Moon size={17} aria-hidden="true" />
+            ) : (
+              <Sun size={17} aria-hidden="true" />
+            )}{' '}
+            {light ? 'Dark mode' : 'Light mode'}
+          </button>
+          {document.fullscreenEnabled && (
+            <button
+              aria-pressed={fullscreen}
+              onClick={() =>
+                void task.run(async () => {
+                  if (document.fullscreenElement)
+                    await document.exitFullscreen();
+                  else await document.documentElement.requestFullscreen();
+                })
+              }
+            >
+              {fullscreen ? (
+                <Minimize size={17} aria-hidden="true" />
+              ) : (
+                <Maximize size={17} aria-hidden="true" />
+              )}{' '}
+              {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+            </button>
+          )}
+        </div>
+      </header>
+      <p role="status" className="live-kitchen-status">
+        {!online
+          ? 'Device offline'
+          : request.pending
+            ? 'Checking branch access'
+            : request.data
+              ? 'Branch connection verified'
+              : 'Branch connection unavailable'}
+      </p>
+      <ReadStatus {...request} />
+      <TaskStatus task={task} />
+      {request.data && (
+        <div className="live-kitchen-empty">
+          <h3>No live ticket feed</h3>
+          <p>Station assignments and ticket processing arrive in Phase 2.</p>
+          <a className="live-button" href="?preview=1">
+            Open labelled synthetic station preview
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function KitchenWorkspace({ token }: { token: string }) {
+  const [scope, select] = useState<Scope>();
+  return (
+    <>
+      <details className="live-panel" open={!scope}>
+        <summary>{scope ? 'Change branch' : 'Open a kitchen branch'}</summary>
+        <ContextPicker onSelect={select} />
+      </details>
+      {scope ? (
+        <LiveQueue
+          key={scope.restaurantId + scope.branchId}
+          token={token}
+          scope={scope}
+        />
+      ) : (
+        <Panel
+          title="Kitchen display access"
+          intro="Enter the restaurant and branch IDs provided by your restaurant administrator."
+        />
+      )}
+    </>
+  );
+}
+
+export default function KitchenApp() {
+  return (
+    <Auth surface="kitchen">
+      {(token) => <KitchenWorkspace token={token} />}
+    </Auth>
+  );
+}

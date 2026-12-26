@@ -1,0 +1,383 @@
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { api, ApiError, staffSessionEnded } from './api.ts';
+import type { Output } from './api.ts';
+import {
+  Field,
+  form,
+  Panel,
+  TaskStatus,
+  useTask,
+  value,
+  Workspace,
+} from './ui.tsx';
+import type { AppSurface } from './ui.tsx';
+
+type Session = Output<'verifyMfa'>;
+type Challenge = Extract<Output<'login'>, { challenge: string }>;
+
+function Password({
+  label = 'Password',
+  newPassword = false,
+}: {
+  label?: string;
+  newPassword?: boolean;
+}) {
+  const [visible, show] = useState(false);
+  return (
+    <div className="live-password">
+      <Field
+        label={label}
+        name="password"
+        autoComplete={newPassword ? 'new-password' : 'current-password'}
+        required
+        minLength={newPassword ? 15 : undefined}
+        maxLength={128}
+        type={visible ? 'text' : 'password'}
+      />
+      <button
+        type="button"
+        aria-pressed={visible}
+        onClick={() => show(!visible)}
+      >
+        {visible ? 'Hide password' : 'Show password'}
+      </button>
+    </div>
+  );
+}
+
+export function Auth({
+  surface,
+  children,
+}: {
+  surface: Exclude<AppSurface, 'customer'>;
+  children: (token: string) => ReactNode;
+}) {
+  const [screen, setScreen] = useState<
+    'login' | 'invite' | 'recover' | 'recovery-code'
+  >('login');
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [setupUri, setSetupUri] = useState('');
+  const [session, setSession] = useState<Session>();
+  const [event, setEvent] = useState('');
+  const [recoveryCode, setRecoveryCode] = useState('');
+  const task = useTask();
+  const needsFounder = surface === 'founder';
+  const expiry = session?.expiresAt ?? challenge?.expiresAt;
+  useEffect(() => {
+    if (!expiry) return;
+    function expire() {
+      setSession(undefined);
+      setChallenge(undefined);
+      setSetupUri('');
+      setRecoveryCode('');
+      setScreen('login');
+      setEvent('Your session expired. Sign in again to continue.');
+    }
+    const timeout = window.setTimeout(
+      expire,
+      Math.max(0, new Date(expiry).getTime() - Date.now()),
+    );
+    window.addEventListener(staffSessionEnded, expire);
+    return () => {
+      clearTimeout(timeout);
+      window.removeEventListener(staffSessionEnded, expire);
+    };
+  }, [expiry]);
+
+  function authenticated(next: Session) {
+    if ((next.kind === 'founder') !== needsFounder) {
+      void api('logout', { token: next.accessToken }).catch(() => undefined);
+      throw new ApiError(
+        'FORBIDDEN',
+        needsFounder
+          ? 'A founder account is required.'
+          : 'A restaurant staff account is required.',
+      );
+    }
+    setChallenge(undefined);
+    setSetupUri('');
+    setSession(next);
+    setScreen('login');
+    setEvent('');
+  }
+
+  function resetChallenge() {
+    setChallenge(undefined);
+    setSetupUri('');
+    setScreen('login');
+  }
+
+  if (session)
+    return (
+      <Workspace
+        surface={surface}
+        utilities={
+          <div className="live-actions">
+            <button
+              type="button"
+              onClick={() => {
+                setRecoveryCode('');
+                setScreen(
+                  screen === 'recovery-code' ? 'login' : 'recovery-code',
+                );
+              }}
+            >
+              Recovery options
+            </button>
+            <button
+              type="button"
+              disabled={task.busy}
+              onClick={() =>
+                void task.run(async () => {
+                  try {
+                    await api('logout', { token: session.accessToken });
+                    setEvent('Signed out.');
+                  } catch (error) {
+                    setEvent(
+                      'Local session closed. Contact your administrator if you need to revoke the server session.',
+                    );
+                    throw error;
+                  } finally {
+                    setSession(undefined);
+                    setScreen('login');
+                    setRecoveryCode('');
+                  }
+                })
+              }
+            >
+              Sign out
+            </button>
+          </div>
+        }
+      >
+        {screen === 'recovery-code' ? (
+          <Panel
+            title="Create a recovery code"
+            intro="Store the returned code securely offline. Creating a new code replaces the previous one."
+          >
+            <form
+              className="live-form"
+              onSubmit={(e) => {
+                const password = value(form(e), 'password');
+                e.currentTarget.reset();
+                void task.run(async () =>
+                  setRecoveryCode(
+                    (
+                      await api('issueRecovery', {
+                        token: session.accessToken,
+                        body: { password },
+                      })
+                    ).recoveryCode,
+                  ),
+                );
+              }}
+            >
+              <Password label="Confirm password" />
+              <button disabled={task.busy}>Create recovery code</button>
+            </form>
+            <TaskStatus task={task} />
+            {recoveryCode && (
+              <output className="live-secret">{recoveryCode}</output>
+            )}
+          </Panel>
+        ) : (
+          children(session.accessToken)
+        )}
+      </Workspace>
+    );
+
+  return (
+    <Workspace surface={surface}>
+      <div className="live-auth">
+        {event && (
+          <p className="live-notice" role="status">
+            {event}
+          </p>
+        )}
+        <Panel
+          title={
+            challenge
+              ? challenge.status === 'mfa-enrollment' && !setupUri
+                ? 'Set up authenticator'
+                : 'Verify authenticator'
+              : screen === 'invite'
+                ? 'Accept staff invitation'
+                : screen === 'recover'
+                  ? 'Recover your account'
+                  : needsFounder
+                    ? 'Founder sign in'
+                    : 'Staff sign in'
+          }
+        >
+          <form
+            key={challenge?.status + (setupUri ? ':verify' : '') + screen}
+            className="live-form"
+            onSubmit={(e) => {
+              const data = form(e);
+              const password = value(data, 'password');
+              e.currentTarget.reset();
+              void task.run(async () => {
+                if (challenge) {
+                  if (challenge.status === 'mfa-enrollment' && !setupUri) {
+                    const result = await api('enrollMfa', {
+                      body: {
+                        challenge: challenge.challenge,
+                        setupCode: value(data, 'setupCode'),
+                      },
+                    });
+                    setSetupUri(result.uri);
+                  } else {
+                    authenticated(
+                      await api('verifyMfa', {
+                        body: {
+                          challenge: challenge.challenge,
+                          code: value(data, 'code'),
+                        },
+                      }),
+                    );
+                  }
+                  return;
+                }
+                if (screen === 'invite') {
+                  await api('acceptInvite', {
+                    body: {
+                      invitationToken: value(data, 'invitationToken'),
+                      password,
+                    },
+                  });
+                  setEvent('Invitation accepted. Sign in with your account.');
+                  setScreen('login');
+                  return;
+                }
+                const email = value(data, 'email');
+                if (screen === 'recover') {
+                  await api('recover', {
+                    body: {
+                      email,
+                      recoveryCode: value(data, 'recoveryCode'),
+                      password,
+                    },
+                  });
+                  setEvent('Password changed. Sign in again.');
+                  setScreen('login');
+                  return;
+                }
+                const result = await api('login', {
+                  body: { email, password },
+                });
+                if (result.status === 'authenticated') authenticated(result);
+                else if (needsFounder) setChallenge(result);
+                else
+                  throw new ApiError(
+                    'FORBIDDEN',
+                    'Use Founder administration for this account.',
+                  );
+              });
+            }}
+          >
+            {challenge ? (
+              challenge.status === 'mfa-enrollment' && !setupUri ? (
+                <Field
+                  label="Founder setup code"
+                  name="setupCode"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  minLength={43}
+                  maxLength={43}
+                />
+              ) : (
+                <>
+                  {setupUri && (
+                    <div className="live-notice">
+                      <p>
+                        Import this setup URI into your authenticator and enter
+                        its current code.
+                      </p>
+                      <output className="live-secret">{setupUri}</output>
+                    </div>
+                  )}
+                  <Field
+                    label="Six-digit authenticator code"
+                    name="code"
+                    required
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                  />
+                </>
+              )
+            ) : (
+              <>
+                {screen === 'invite' ? (
+                  <Field
+                    label="Invitation token"
+                    name="invitationToken"
+                    type="password"
+                    required
+                    autoComplete="off"
+                    minLength={43}
+                    maxLength={43}
+                  />
+                ) : (
+                  <Field
+                    label="Email address"
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="username"
+                  />
+                )}
+                {screen === 'recover' && (
+                  <Field
+                    label="Recovery code"
+                    name="recoveryCode"
+                    type="password"
+                    required
+                    autoComplete="off"
+                    minLength={43}
+                    maxLength={43}
+                  />
+                )}
+                <Password
+                  label={screen === 'recover' ? 'New password' : 'Password'}
+                  newPassword={screen === 'recover' || screen === 'invite'}
+                />
+              </>
+            )}
+            <button className="live-primary" disabled={task.busy}>
+              {challenge
+                ? 'Continue'
+                : screen === 'invite'
+                  ? 'Accept invitation'
+                  : screen === 'recover'
+                    ? 'Change password'
+                    : 'Sign in'}
+            </button>
+          </form>
+          <TaskStatus task={task} />
+          <div className="live-actions live-auth-nav">
+            {challenge || screen !== 'login' ? (
+              <button type="button" onClick={resetChallenge}>
+                Back to sign in
+              </button>
+            ) : (
+              <>
+                {!needsFounder && (
+                  <button type="button" onClick={() => setScreen('invite')}>
+                    Accept invitation
+                  </button>
+                )}
+                <button type="button" onClick={() => setScreen('recover')}>
+                  Recover account
+                </button>
+              </>
+            )}
+          </div>
+        </Panel>
+      </div>
+    </Workspace>
+  );
+}

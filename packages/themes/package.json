@@ -5,12 +5,15 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./catalogue": "./src/catalogue.ts"
+    "./catalogue": "./src/catalogue.ts",
+    "./phase1": "./src/live/entry.tsx"
   },
   "dependencies": {
+    "@dineflow/contracts": "workspace:*",
     "@dineflow/theme-engine": "workspace:*",
     "@dineflow/ui": "workspace:*",
     "lucide-react": "0.468.0",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.1"
   }
 }
