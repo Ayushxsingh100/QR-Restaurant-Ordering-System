@@ -557,36 +557,42 @@ export function DigitalMenu({ id }: { id: string }) {
   );
   const menu = request.error ? undefined : request.data;
   return (
-    <Panel title={menu?.restaurant ?? 'Digital menu'} intro={menu?.branch}>
+    <section className="tv-menu" aria-label="Digital menu">
+      <header className="tv-heading">
+        <div>
+          <p>{menu?.branch}</p>
+          <h2>{menu?.restaurant ?? 'Digital menu'}</h2>
+        </div>
+        {menu && <span>{menu.open ? 'Open now' : 'Currently closed'}</span>}
+      </header>
       <ReadStatus {...request} />
       {menu && (
         <>
-          <p>{menu.open ? 'Open now' : 'Currently closed'}</p>
-          <div className="live-grid">
+          <div className="tv-courses">
             {[...new Set(menu.items.map((item) => item.category))].map(
               (category) => (
-                <section className="live-panel" key={category}>
-                  <h2>{category || 'Menu items'}</h2>
-                  <ul className="live-list">
+                <section key={category}>
+                  <h3>{category || 'Menu items'}</h3>
+                  <ul>
                     {menu.items
                       .filter((item) => item.category === category)
                       .map((item) => {
                         const image = mediaUrl(item.imageUrl);
                         return (
                           <li key={item.id}>
-                            {image && (
+                            {image && menu.featured.includes(item.id) && (
                               <img
                                 src={image}
                                 width={80}
                                 height={60}
                                 alt=""
                                 loading="lazy"
+                                onError={(event) => {
+                                  event.currentTarget.hidden = true;
+                                }}
                               />
                             )}
                             <strong>{item.name}</strong>
-                            {menu.featured.includes(item.id) && (
-                              <span>Featured</span>
-                            )}
                             <span>
                               {money(
                                 item.priceMinor,
@@ -602,20 +608,25 @@ export function DigitalMenu({ id }: { id: string }) {
               ),
             )}
           </div>
-          {menu.contact.whatsapp && (
-            <a
-              href={shareWhatsApp(menu.contact.message, menu.contact.whatsapp)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Contact on WhatsApp
-            </a>
-          )}
-          <button type="button" onClick={request.reload}>
-            Refresh menu
-          </button>
+          <footer>
+            {menu.contact.whatsapp && (
+              <a
+                href={shareWhatsApp(
+                  menu.contact.message,
+                  menu.contact.whatsapp,
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Contact on WhatsApp
+              </a>
+            )}
+            <button type="button" onClick={request.reload}>
+              Refresh menu
+            </button>
+          </footer>
         </>
       )}
-    </Panel>
+    </section>
   );
 }

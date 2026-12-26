@@ -3,8 +3,10 @@ export default function Modern({ blocks }: { blocks: ThemeBlocks }) {
   return (
     <>
       {blocks.hero}
-      {blocks.filters}
-      {blocks.categories}
+      <div className="modern-menu-index">
+        {blocks.categories}
+        {blocks.filters}
+      </div>
       {blocks.menu}
     </>
   );

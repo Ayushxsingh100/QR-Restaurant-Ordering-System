@@ -5,7 +5,6 @@ import type { Output } from './api.ts';
 import {
   Field,
   Select,
-  Panel,
   ReadStatus,
   TaskStatus,
   Confirm,
@@ -238,423 +237,446 @@ export default function VisualStudio({ token }: { token: string }) {
     );
   }
   return (
-    <Panel
-      title="Visual theme builder"
-      intro="Arrange compiled sections and preview a draft before publishing. Menu and cart remain available in every customer design."
-    >
-      <ReadStatus {...library} />
-      <div className="live-actions">
-        <button type="button" onClick={() => choose()}>
-          Create visual theme
-        </button>
-        {selected && (
-          <button type="button" onClick={() => choose(selected, true)}>
-            Duplicate selected version
-          </button>
-        )}
-        {cursor && (
-          <button type="button" onClick={() => setCursor(undefined)}>
-            First theme page
-          </button>
-        )}
-        {library.data?.nextCursor && (
-          <button
-            type="button"
-            onClick={() => setCursor(library.data?.nextCursor ?? undefined)}
-          >
-            More themes
-          </button>
-        )}
-      </div>
-      <ul className="live-list">
-        {library.data?.items.map((item) => (
-          <li key={item.themeId}>
-            <button type="button" onClick={() => choose(item)}>
-              {item.name}
-            </button>
-            <span>
-              {item.status} · v{item.version}
-              {item.exclusiveRestaurantId ? ' · exclusive' : ''}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="live-studio-grid">
-        <div className="live-form">
-          <form
-            className="live-form"
-            onSubmit={(event) => {
-              form(event);
-              const [themeId = '', version = ''] = base.split('@');
-              void task.run(async () => {
-                const draft = await api('saveVisualDraft', {
-                  token,
-                  body: {
-                    ...(selected ? { themeId: selected.themeId } : {}),
-                    name,
-                    base: { themeId, version },
-                    exclusiveRestaurantId: exclusive || null,
-                    config,
-                  },
-                });
-                setSelected(draft);
-                library.reload();
-                history.reload();
-              }, 'Draft saved.');
-            }}
-          >
-            <Field
-              label="Design name"
-              required
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.currentTarget.value)}
-            />
-            <Select
-              label="Compiled base"
-              value={base}
-              onChange={(e) => setBase(e.currentTarget.value)}
-            >
-              {library.data?.compiled.map((key) => (
-                <option key={key.themeId + '@' + key.version}>
-                  {key.themeId + '@' + key.version}
-                </option>
-              ))}
-            </Select>
-            <Field
-              label="Exclusive restaurant ID (optional)"
-              value={exclusive}
-              readOnly={Boolean(selected)}
-              onChange={(e) => setExclusive(e.currentTarget.value)}
-            />
-            <div className="live-grid">
-              {Object.entries(choices).map(([property, options]) => (
-                <Select
-                  key={property}
-                  label={property[0]?.toUpperCase() + property.slice(1)}
-                  value={config[property as keyof typeof choices]}
-                  onChange={(e) =>
-                    edit({ ...config, [property]: e.currentTarget.value })
-                  }
-                >
-                  {options.map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </Select>
-              ))}
-            </div>
-            <div className="live-grid">
-              {(['surface', 'foreground', 'accent'] as const).map((color) => (
-                <Field
-                  key={color}
-                  label={color + ' color'}
-                  type="color"
-                  value={config.tokens[color]}
-                  onChange={(e) =>
-                    edit({
-                      ...config,
-                      tokens: {
-                        ...config.tokens,
-                        [color]: e.currentTarget.value,
-                      },
-                    })
-                  }
-                />
-              ))}
-            </div>
-            <fieldset>
-              <legend>Section visibility and order</legend>
-              <ol>
-                {config.sections.map((section, index) => (
-                  <li
-                    className="live-actions"
-                    key={section}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', section);
-                      setMoving(section);
-                    }}
-                    onDragEnd={() => setMoving(undefined)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      if (moving) move(moving, section);
-                      setMoving(undefined);
-                    }}
-                  >
-                    <strong>{section}</strong>
-                    <button
-                      type="button"
-                      aria-label={'Move ' + section + ' up'}
-                      disabled={!index}
-                      onClick={() => {
-                        const target = config.sections[index - 1];
-                        if (target) move(section, target);
-                      }}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={'Move ' + section + ' down'}
-                      disabled={index === config.sections.length - 1}
-                      onClick={() => {
-                        const target = config.sections[index + 1];
-                        if (target) move(section, target);
-                      }}
-                    >
-                      ↓
-                    </button>
-                    {!['menu', 'cart'].includes(section) && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          edit({
-                            ...config,
-                            sections: config.sections.filter(
-                              (item) => item !== section,
-                            ),
-                          })
-                        }
-                      >
-                        Hide {section}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ol>
-              {sections
-                .filter((section) => !config.sections.includes(section))
-                .map((section) => (
-                  <button
-                    key={section}
-                    type="button"
-                    onClick={() =>
-                      edit({
-                        ...config,
-                        sections: [...config.sections, section],
-                      })
-                    }
-                  >
-                    Show {section}
-                  </button>
-                ))}
-            </fieldset>
-            <div className="live-actions">
-              <button
-                type="button"
-                disabled={!frames.past.length}
-                onClick={() =>
-                  setFrames((old) => {
-                    const previous = old.past.at(-1);
-                    return previous
-                      ? {
-                          past: old.past.slice(0, -1),
-                          current: previous,
-                          future: [old.current, ...old.future],
-                        }
-                      : old;
-                  })
-                }
-              >
-                Undo
-              </button>
-              <button
-                type="button"
-                disabled={!frames.future.length}
-                onClick={() =>
-                  setFrames((old) => {
-                    const next = old.future[0];
-                    return next
-                      ? {
-                          past: [...old.past, old.current],
-                          current: next,
-                          future: old.future.slice(1),
-                        }
-                      : old;
-                  })
-                }
-              >
-                Redo
-              </button>
-              <button type="button" onClick={() => edit(defaults)}>
-                Reset to defaults
-              </button>
-            </div>
-            <button
-              className="live-primary"
-              disabled={task.busy || !library.data}
-            >
-              Save visual draft
-            </button>
-          </form>
-          <div className="live-actions">
-            <button
-              type="button"
-              onClick={() =>
-                downloadText(
-                  'dineflow-theme.json',
-                  JSON.stringify(config, null, 2),
-                  'application/json',
-                )
-              }
-            >
-              Export configuration
-            </button>
-            <Field
-              label="Import theme JSON"
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                e.currentTarget.value = '';
-                if (file)
-                  void task.run(async () => {
-                    if (file.size > 20000)
-                      throw new Error('Theme configuration is too large');
-                    edit(
-                      visualThemeConfig.parse(JSON.parse(await file.text())),
-                    );
-                  }, 'Configuration imported. Save a draft to persist it.');
-              }}
-            />
-          </div>
-          <TaskStatus task={task} />
+    <section className="studio-workspace">
+      <header className="studio-title">
+        <div>
+          <h2>Visual theme builder</h2>
           {selected && (
-            <div className="live-actions">
-              {selected.status === 'draft' && (
-                <Confirm
-                  text="Publish visual version"
-                  disabled={
-                    task.busy ||
-                    JSON.stringify(config) !==
-                      JSON.stringify(selected.config) ||
-                    name !== selected.name ||
-                    base !== selected.base.themeId + '@' + selected.base.version
-                  }
-                  action={() => release('publish')}
-                />
-              )}
-              {selected.status !== 'withdrawn' && (
-                <Confirm
-                  text="Archive selected version"
-                  disabled={task.busy}
-                  action={() => release('archive')}
-                />
-              )}
-            </div>
+            <p>
+              {selected.name} · Version {selected.version} · {selected.status}
+            </p>
           )}
         </div>
-        <div className="live-form">
-          <Select
-            label="Visual preview device"
-            value={device}
-            onChange={(e) => setDevice(e.currentTarget.value)}
+        <div className="live-actions">
+          <button type="button" onClick={() => choose()}>
+            Create visual theme
+          </button>
+          <button
+            type="submit"
+            form="visual-draft"
+            className="live-primary"
+            disabled={task.busy || !library.data}
           >
-            <option value="mobile">Mobile</option>
-            <option value="tablet">Tablet</option>
-            <option value="desktop">Desktop</option>
-          </Select>
-          <div className={'visual-preview ' + device}>
-            <p className="live-muted">Sample menu preview</p>
-            <div
-              className="live-guest visual-preview-frame"
-              data-visual-header={config.header}
+            Save visual draft
+          </button>
+          {selected?.status === 'draft' && (
+            <Confirm
+              text="Publish visual version"
+              disabled={
+                task.busy ||
+                JSON.stringify(config) !== JSON.stringify(selected.config) ||
+                name !== selected.name ||
+                base !== selected.base.themeId + '@' + selected.base.version
+              }
+              action={() => release('publish')}
+            />
+          )}
+        </div>
+      </header>
+      <ReadStatus {...library} />
+      <div className="studio-body">
+        <aside className="studio-library" aria-label="Theme library">
+          <h3>Library</h3>
+          <div className="live-actions">
+            {selected && (
+              <button type="button" onClick={() => choose(selected, true)}>
+                Duplicate selected version
+              </button>
+            )}
+            {cursor && (
+              <button type="button" onClick={() => setCursor(undefined)}>
+                First theme page
+              </button>
+            )}
+            {library.data?.nextCursor && (
+              <button
+                type="button"
+                onClick={() => setCursor(library.data?.nextCursor ?? undefined)}
+              >
+                More themes
+              </button>
+            )}
+          </div>
+          <ul className="live-list">
+            {library.data?.items.map((item) => (
+              <li key={item.themeId}>
+                <button
+                  type="button"
+                  aria-pressed={selected?.themeId === item.themeId}
+                  onClick={() => choose(item)}
+                >
+                  {item.name}
+                </button>
+                <span>
+                  {item.status} · v{item.version}
+                  {item.exclusiveRestaurantId ? ' · exclusive' : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <div className="live-studio-grid">
+          <div className="live-form studio-inspector">
+            <h3>Design settings</h3>
+            <form
+              id="visual-draft"
+              className="live-form"
+              onSubmit={(event) => {
+                form(event);
+                const [themeId = '', version = ''] = base.split('@');
+                void task.run(async () => {
+                  const draft = await api('saveVisualDraft', {
+                    token,
+                    body: {
+                      ...(selected ? { themeId: selected.themeId } : {}),
+                      name,
+                      base: { themeId, version },
+                      exclusiveRestaurantId: exclusive || null,
+                      config,
+                    },
+                  });
+                  setSelected(draft);
+                  library.reload();
+                  history.reload();
+                }, 'Draft saved.');
+              }}
             >
-              <header className="guest-header">
-                <strong>Eleven &amp; Olive</strong>
-                {config.header !== 'centered' && <span>Table 4</span>}
-              </header>
-              {config.navigation !== 'none' && (
-                <div className="visual-nav">
-                  <span>Menu</span>
-                  {config.navigation === 'full' && (
-                    <>
-                      <span>Cart</span>
-                      <span>Contact</span>
-                    </>
-                  )}
-                </div>
-              )}
-              <VisualLayout
-                config={config}
-                blocks={{
-                  welcome: (
-                    <div className="visual-example-hero">
-                      <h3>Eleven &amp; Olive</h3>
-                      <p>Seasonal food, made to share.</p>
-                    </div>
-                  ),
-                  banner: <p className="live-notice">Weekend specials</p>,
-                  categories: (
-                    <p className="live-order-list">
-                      Small plates · Mains · Drinks
-                    </p>
-                  ),
-                  filters: <span>Search menu</span>,
-                  menu: (
-                    <ul className="customer-menu-entries">
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          Tandoori Paneer · ₹325
-                        </div>
-                      </li>
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          Aubergine Chaat · ₹285
-                        </div>
-                      </li>
-                    </ul>
-                  ),
-                  cart: (
-                    <div className="live-notice">Cart · Review your order</div>
-                  ),
+              <Field
+                label="Design name"
+                required
+                maxLength={100}
+                value={name}
+                onChange={(e) => setName(e.currentTarget.value)}
+              />
+              <Select
+                label="Compiled base"
+                value={base}
+                onChange={(e) => setBase(e.currentTarget.value)}
+              >
+                {library.data?.compiled.map((key) => (
+                  <option key={key.themeId + '@' + key.version}>
+                    {key.themeId + '@' + key.version}
+                  </option>
+                ))}
+              </Select>
+              <Field
+                label="Exclusive restaurant ID (optional)"
+                value={exclusive}
+                readOnly={Boolean(selected)}
+                onChange={(e) => setExclusive(e.currentTarget.value)}
+              />
+              <div className="live-grid">
+                {Object.entries(choices).map(([property, options]) => (
+                  <Select
+                    key={property}
+                    label={property[0]?.toUpperCase() + property.slice(1)}
+                    value={config[property as keyof typeof choices]}
+                    onChange={(e) =>
+                      edit({ ...config, [property]: e.currentTarget.value })
+                    }
+                  >
+                    {options.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </Select>
+                ))}
+              </div>
+              <div className="live-grid">
+                {(['surface', 'foreground', 'accent'] as const).map((color) => (
+                  <Field
+                    key={color}
+                    label={color + ' color'}
+                    type="color"
+                    value={config.tokens[color]}
+                    onChange={(e) =>
+                      edit({
+                        ...config,
+                        tokens: {
+                          ...config.tokens,
+                          [color]: e.currentTarget.value,
+                        },
+                      })
+                    }
+                  />
+                ))}
+              </div>
+              <fieldset>
+                <legend>Section visibility and order</legend>
+                <ol>
+                  {config.sections.map((section, index) => (
+                    <li
+                      className="live-actions"
+                      key={section}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', section);
+                        setMoving(section);
+                      }}
+                      onDragEnd={() => setMoving(undefined)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (moving) move(moving, section);
+                        setMoving(undefined);
+                      }}
+                    >
+                      <strong>{section}</strong>
+                      <button
+                        type="button"
+                        aria-label={'Move ' + section + ' up'}
+                        disabled={!index}
+                        onClick={() => {
+                          const target = config.sections[index - 1];
+                          if (target) move(section, target);
+                        }}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={'Move ' + section + ' down'}
+                        disabled={index === config.sections.length - 1}
+                        onClick={() => {
+                          const target = config.sections[index + 1];
+                          if (target) move(section, target);
+                        }}
+                      >
+                        ↓
+                      </button>
+                      {!['menu', 'cart'].includes(section) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            edit({
+                              ...config,
+                              sections: config.sections.filter(
+                                (item) => item !== section,
+                              ),
+                            })
+                          }
+                        >
+                          Hide {section}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+                {sections
+                  .filter((section) => !config.sections.includes(section))
+                  .map((section) => (
+                    <button
+                      key={section}
+                      type="button"
+                      onClick={() =>
+                        edit({
+                          ...config,
+                          sections: [...config.sections, section],
+                        })
+                      }
+                    >
+                      Show {section}
+                    </button>
+                  ))}
+              </fieldset>
+              <div className="live-actions">
+                <button
+                  type="button"
+                  disabled={!frames.past.length}
+                  onClick={() =>
+                    setFrames((old) => {
+                      const previous = old.past.at(-1);
+                      return previous
+                        ? {
+                            past: old.past.slice(0, -1),
+                            current: previous,
+                            future: [old.current, ...old.future],
+                          }
+                        : old;
+                    })
+                  }
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  disabled={!frames.future.length}
+                  onClick={() =>
+                    setFrames((old) => {
+                      const next = old.future[0];
+                      return next
+                        ? {
+                            past: [...old.past, old.current],
+                            current: next,
+                            future: old.future.slice(1),
+                          }
+                        : old;
+                    })
+                  }
+                >
+                  Redo
+                </button>
+                <button type="button" onClick={() => edit(defaults)}>
+                  Reset to defaults
+                </button>
+              </div>
+            </form>
+            <div className="live-actions">
+              <button
+                type="button"
+                onClick={() =>
+                  downloadText(
+                    'dineflow-theme.json',
+                    JSON.stringify(config, null, 2),
+                    'application/json',
+                  )
+                }
+              >
+                Export configuration
+              </button>
+              <Field
+                label="Import theme JSON"
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => {
+                  const file = e.currentTarget.files?.[0];
+                  e.currentTarget.value = '';
+                  if (file)
+                    void task.run(async () => {
+                      if (file.size > 20000)
+                        throw new Error('Theme configuration is too large');
+                      edit(
+                        visualThemeConfig.parse(JSON.parse(await file.text())),
+                      );
+                    }, 'Configuration imported. Save a draft to persist it.');
                 }}
               />
             </div>
+            <TaskStatus task={task} />
+            {selected && (
+              <div className="live-actions">
+                {selected.status !== 'withdrawn' && (
+                  <Confirm
+                    text="Archive selected version"
+                    disabled={task.busy}
+                    action={() => release('archive')}
+                  />
+                )}
+              </div>
+            )}
           </div>
-          {selected && (
-            <>
-              <h3>Version history</h3>
-              <ReadStatus {...history} />
-              <ul className="live-list">
-                {history.data?.items.map((item) => (
-                  <li key={item.version}>
-                    <button type="button" onClick={() => choose(item)}>
-                      Version {item.version} · {item.status}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {historyCursor && (
-                <button
-                  type="button"
-                  onClick={() => setHistoryCursor(undefined)}
-                >
-                  Latest versions
-                </button>
-              )}
-              {history.data?.nextCursor && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setHistoryCursor(history.data?.nextCursor ?? undefined)
-                  }
-                >
-                  Earlier versions
-                </button>
-              )}
-              {selected.status === 'published' && (
-                <ThemeAssignment
-                  key={selected.themeId + '@' + selected.version}
-                  token={token}
-                  current={selected}
+          <div className="live-form studio-canvas">
+            <Select
+              label="Visual preview device"
+              value={device}
+              onChange={(e) => setDevice(e.currentTarget.value)}
+            >
+              <option value="mobile">Mobile</option>
+              <option value="tablet">Tablet</option>
+              <option value="desktop">Desktop</option>
+            </Select>
+            <div className={'visual-preview ' + device}>
+              <p className="live-muted">Sample menu preview</p>
+              <div
+                className="live-guest visual-preview-frame"
+                data-visual-header={config.header}
+              >
+                <header className="guest-header">
+                  <strong>Eleven &amp; Olive</strong>
+                  {config.header !== 'centered' && <span>Table 4</span>}
+                </header>
+                {config.navigation !== 'none' && (
+                  <div className="visual-nav">
+                    <span>Menu</span>
+                    {config.navigation === 'full' && (
+                      <>
+                        <span>Cart</span>
+                        <span>Contact</span>
+                      </>
+                    )}
+                  </div>
+                )}
+                <VisualLayout
+                  config={config}
+                  blocks={{
+                    welcome: (
+                      <div className="visual-example-hero">
+                        <h3>Eleven &amp; Olive</h3>
+                        <p>Seasonal food, made to share.</p>
+                      </div>
+                    ),
+                    banner: <p className="live-notice">Weekend specials</p>,
+                    categories: (
+                      <p className="live-order-list">
+                        Small plates · Mains · Drinks
+                      </p>
+                    ),
+                    filters: <span>Search menu</span>,
+                    menu: (
+                      <ul className="customer-menu-entries">
+                        <li className="customer-dish">
+                          <div className="dish-description">
+                            Tandoori Paneer · ₹325
+                          </div>
+                        </li>
+                        <li className="customer-dish">
+                          <div className="dish-description">
+                            Aubergine Chaat · ₹285
+                          </div>
+                        </li>
+                      </ul>
+                    ),
+                    cart: (
+                      <div className="live-notice">
+                        Cart · Review your order
+                      </div>
+                    ),
+                  }}
                 />
-              )}
-            </>
-          )}
+              </div>
+            </div>
+            {selected && (
+              <>
+                <h3>Version history</h3>
+                <ReadStatus {...history} />
+                <ul className="live-list">
+                  {history.data?.items.map((item) => (
+                    <li key={item.version}>
+                      <button type="button" onClick={() => choose(item)}>
+                        Version {item.version} · {item.status}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {historyCursor && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryCursor(undefined)}
+                  >
+                    Latest versions
+                  </button>
+                )}
+                {history.data?.nextCursor && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setHistoryCursor(history.data?.nextCursor ?? undefined)
+                    }
+                  >
+                    Earlier versions
+                  </button>
+                )}
+                {selected.status === 'published' && (
+                  <ThemeAssignment
+                    key={selected.themeId + '@' + selected.version}
+                    token={token}
+                    current={selected}
+                  />
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </Panel>
+    </section>
   );
 }

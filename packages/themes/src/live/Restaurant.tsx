@@ -24,6 +24,7 @@ import {
   useRead,
   useTask,
   value,
+  Workbench,
 } from './ui.tsx';
 
 const Menu = lazy(() => import('./MenuAdmin.tsx'));
@@ -529,6 +530,7 @@ function BranchWorkspace({
   const available = nav.filter((item) => item.access);
   const active =
     available.find((item) => item.id === page)?.id ?? available[0]?.id;
+  const serviceOnly = Boolean(tables.data && !menu.data && !profile.data);
   const pending = profile.pending || menu.pending || tables.pending;
   const denied = [profile.error, menu.error, tables.error].every(
     (error) => error instanceof ApiError && error.code === 'FORBIDDEN',
@@ -540,91 +542,115 @@ function BranchWorkspace({
   };
   return (
     <BusinessStyle appearance={appearance.data?.appearance}>
-      <div className="business-stack">
-        <details className="live-panel">
-          <summary>Change workspace</summary>
-          <ContextPicker onSelect={change} initial={scope} />
-        </details>
-        {pending && !active && <Loading label="Checking workspace access" />}
-        {!pending && !active && (
-          <Panel
-            title={
-              denied ? 'Access unavailable' : 'Could not open this workspace'
-            }
-            intro={
-              denied
-                ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
-                : 'Check the selected IDs and your connection.'
-            }
-          >
-            <button onClick={retry}>Retry</button>
-          </Panel>
-        )}
-        {available.length > 0 && (
-          <nav className="live-nav" aria-label="Restaurant workspace">
-            {available.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                aria-current={item.id === active ? 'page' : undefined}
-                onClick={() => setPage(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        )}
-        <Suspense fallback={<Loading />}>
-          {automation && active && (
-            <Notifications token={token} scope={scope} />
+      <Workbench
+        label="Restaurant workspace"
+        active={active}
+        select={setPage}
+        groups={[
+          {
+            label: 'Service',
+            entries: available.filter((item) =>
+              ['business', 'operations', 'tables'].includes(item.id),
+            ),
+          },
+          {
+            label: 'Restaurant',
+            entries: available.filter((item) =>
+              ['menu', 'staff', 'branches'].includes(item.id),
+            ),
+          },
+          {
+            label: 'Settings',
+            entries: available.filter((item) =>
+              ['profile', 'automation'].includes(item.id),
+            ),
+          },
+        ]}
+        tools={
+          <details className="workspace-switch">
+            <summary>Change workspace</summary>
+            <ContextPicker onSelect={change} initial={scope} />
+          </details>
+        }
+      >
+        <div
+          className={
+            'business-stack' + (serviceOnly ? ' waiter-workspace' : '')
+          }
+        >
+          {profile.data && (
+            <header className="workspace-context">
+              <span>Restaurant</span>
+              <strong>{profile.data.branding.displayName}</strong>
+            </header>
           )}
-          {active === 'automation' && (
-            <AutomationWorkspace
-              token={token}
-              scope={scope}
-              items={menu.data?.items ?? []}
-            />
+          {pending && !active && <Loading label="Checking workspace access" />}
+          {!pending && !active && (
+            <Panel
+              title={
+                denied ? 'Access unavailable' : 'Could not open this workspace'
+              }
+              intro={
+                denied
+                  ? 'Your account has no supported permissions here. Check the IDs or ask your restaurant owner.'
+                  : 'Check the selected IDs and your connection.'
+              }
+            >
+              <button onClick={retry}>Retry</button>
+            </Panel>
           )}
-          {active === 'business' && (
-            <BusinessWorkspace
-              token={token}
-              scope={scope}
-              owner={Boolean(profile.data)}
-              appearanceChanged={appearance.reload}
-            />
-          )}
-          {active === 'operations' && (
-            <Operations token={token} scope={scope} />
-          )}
-          {active === 'profile' && profile.data && (
-            <Profile token={token} scope={scope} restaurant={profile.data} />
-          )}
-          {active === 'branches' && (
-            <Branches token={token} scope={scope} open={change} />
-          )}
-          {active === 'staff' && <Staff token={token} scope={scope} />}
-          {active === 'menu' && menu.data && (
-            <Menu
-              token={token}
-              scope={scope}
-              initial={menu.data}
-              mode={profile.data?.mode}
-              ordering={ordering}
-              business={business}
-            />
-          )}
-          {active === 'tables' && tables.data && (
-            <Tables
-              token={token}
-              scope={scope}
-              initial={tables.data}
-              management={Boolean(menu.data)}
-              restaurant={profile.data}
-              business={business}
-            />
-          )}
-        </Suspense>
-      </div>
+          <Suspense fallback={<Loading />}>
+            {automation && active && (
+              <Notifications token={token} scope={scope} />
+            )}
+            {active === 'automation' && (
+              <AutomationWorkspace
+                token={token}
+                scope={scope}
+                items={menu.data?.items ?? []}
+              />
+            )}
+            {active === 'business' && (
+              <BusinessWorkspace
+                token={token}
+                scope={scope}
+                owner={Boolean(profile.data)}
+                appearanceChanged={appearance.reload}
+              />
+            )}
+            {active === 'operations' && (
+              <Operations token={token} scope={scope} />
+            )}
+            {active === 'profile' && profile.data && (
+              <Profile token={token} scope={scope} restaurant={profile.data} />
+            )}
+            {active === 'branches' && (
+              <Branches token={token} scope={scope} open={change} />
+            )}
+            {active === 'staff' && <Staff token={token} scope={scope} />}
+            {active === 'menu' && menu.data && (
+              <Menu
+                token={token}
+                scope={scope}
+                initial={menu.data}
+                mode={profile.data?.mode}
+                ordering={ordering}
+                business={business}
+              />
+            )}
+            {active === 'tables' && tables.data && (
+              <Tables
+                token={token}
+                scope={scope}
+                initial={tables.data}
+                management={Boolean(menu.data)}
+                restaurant={profile.data}
+                business={business}
+              />
+            )}
+          </Suspense>
+        </div>
+      </Workbench>
     </BusinessStyle>
   );
 }

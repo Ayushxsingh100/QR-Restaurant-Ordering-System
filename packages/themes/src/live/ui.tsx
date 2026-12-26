@@ -16,6 +16,48 @@ export const headings = {
 };
 export type AppSurface = keyof typeof headings;
 
+export function Workbench<T extends string>({
+  label,
+  groups,
+  active,
+  select,
+  tools,
+  children,
+}: {
+  label: string;
+  groups: { label: string; entries: { id: T; label: string }[] }[];
+  active: T | undefined;
+  select: (id: T) => void;
+  tools?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="workbench">
+      <nav className="workbench-nav" aria-label={label}>
+        {groups
+          .filter(({ entries }) => entries.length)
+          .map(({ label, entries }) => (
+            <div className="workbench-group" key={label}>
+              <p>{label}</p>
+              {entries.map(({ id, label }) => (
+                <button
+                  type="button"
+                  key={id}
+                  aria-current={active === id ? 'page' : undefined}
+                  onClick={() => select(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ))}
+        {tools}
+      </nav>
+      <div className="workbench-content">{children}</div>
+    </div>
+  );
+}
+
 export function Workspace({
   surface,
   children,
@@ -26,7 +68,7 @@ export function Workspace({
   utilities?: ReactNode;
 }) {
   return (
-    <div className="df-preview df-live">
+    <div className="df-preview df-live" data-surface={surface}>
       <a className="skip-preview" href="#workspace">
         Skip to content
       </a>

@@ -5,6 +5,7 @@ import type { AppSurface } from './ui.tsx';
 import '../frontend/base.css';
 import './live.css';
 import './business.css';
+import './refinement.css';
 
 const Preview = lazy(async () => ({
   default: (await import('../index.ts')).FoundationSurface,

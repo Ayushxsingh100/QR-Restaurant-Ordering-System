@@ -57,41 +57,44 @@ function Tickets({ token, scope }: { token: string; scope: Scope }) {
   }
   return (
     <>
-      <div className="live-actions">
-        <button
-          type="button"
-          aria-pressed={!muted}
-          onClick={() =>
-            void task.run(async () => {
-              if (!muted) {
-                setMuted(true);
-                return;
-              }
-              audio.current ??= new AudioContext();
-              await audio.current.resume();
-              setMuted(false);
-            })
-          }
-        >
-          {muted ? 'Enable sound alerts' : 'Mute sound alerts'}
-        </button>
-        <Field
-          label="Alert volume"
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={volume}
-          onChange={(e) => setVolume(Number(e.currentTarget.value))}
-        />
-        {'speechSynthesis' in window && (
-          <Check
-            label="Voice announcements"
-            checked={voice}
-            onChange={(e) => setVoice(e.currentTarget.checked)}
+      <details className="queue-preferences">
+        <summary>Sound & announcements</summary>
+        <div className="live-actions">
+          <button
+            type="button"
+            aria-pressed={!muted}
+            onClick={() =>
+              void task.run(async () => {
+                if (!muted) {
+                  setMuted(true);
+                  return;
+                }
+                audio.current ??= new AudioContext();
+                await audio.current.resume();
+                setMuted(false);
+              })
+            }
+          >
+            {muted ? 'Enable sound alerts' : 'Mute sound alerts'}
+          </button>
+          <Field
+            label="Alert volume"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={volume}
+            onChange={(e) => setVolume(Number(e.currentTarget.value))}
           />
-        )}
-      </div>
+          {'speechSynthesis' in window && (
+            <Check
+              label="Voice announcements"
+              checked={voice}
+              onChange={(e) => setVoice(e.currentTarget.checked)}
+            />
+          )}
+        </div>
+      </details>
       <ReadStatus {...request} />
       <TaskStatus task={task} />
       {request.data && (
@@ -255,7 +258,7 @@ function KitchenWorkspace({
   const [scope, select] = useState<Scope>();
   return (
     <>
-      <details className="live-panel" open={!scope}>
+      <details className="live-panel kitchen-branch-picker" open={!scope}>
         <summary>{scope ? 'Change branch' : 'Open a kitchen branch'}</summary>
         <ContextPicker onSelect={select} />
       </details>

@@ -344,79 +344,115 @@ export default function OrderFeed({
       orderRows.flatMap((order) => order.lines.map((line) => line.station)),
     ),
   ].sort();
+  const lanes = [
+    {
+      title: 'New',
+      orders: orderRows.filter(({ status }) => status === 'submitted'),
+    },
+    {
+      title: 'In the kitchen',
+      orders: orderRows.filter(
+        ({ status }) => status === 'accepted' || status === 'in_progress',
+      ),
+    },
+    {
+      title: 'Ready for service',
+      orders: orderRows.filter(({ status }) => status === 'ready'),
+    },
+  ];
+  function ticket(order: Order) {
+    return (
+      <Card
+        key={order.id}
+        order={order}
+        role={role}
+        kitchen={kitchen}
+        station={filters.station}
+        token={token}
+        scope={scope}
+        refresh={request.reload}
+        now={now}
+      />
+    );
+  }
   return (
     <section
       className="live-order-feed"
       aria-label={kitchen ? 'Kitchen tickets' : 'Orders'}
     >
-      <form
-        className="live-form"
-        onSubmit={(e) => {
-          const data = form(e);
-          const station = value(data, 'station').trim();
-          const status = value(data, 'status') as Order['status'] | '';
-          const tableId = value(data, 'tableId').trim();
-          const from = value(data, 'from');
-          const until = value(data, 'until');
-          setFilters({
-            view: value(data, 'view') === 'history' ? 'history' : 'active',
-            ...(station ? { station } : {}),
-            ...(status ? { status } : {}),
-            ...(tableId ? { tableId } : {}),
-            ...(from
-              ? { from: new Date(from + 'T00:00:00').toISOString() }
-              : {}),
-            ...(until
-              ? { until: new Date(until + 'T00:00:00').toISOString() }
-              : {}),
-          });
-          setCursor(undefined);
-          setNotice('');
-          previous.current = undefined;
-        }}
-      >
-        <div className="live-grid">
-          <Select label="Order view" name="view" defaultValue={filters.view}>
-            <option value="active">Active orders</option>
-            <option value="history">Order history</option>
-          </Select>
-          {kitchen && (
-            <>
-              <Field
-                label="Station filter"
-                name="station"
-                list="kitchen-stations"
-                maxLength={100}
-              />
-              <datalist id="kitchen-stations">
-                {stations.map((station) => (
-                  <option key={station} value={station} />
-                ))}
-              </datalist>
-            </>
-          )}
-          {!kitchen && (
-            <>
-              <Select label="Status filter" name="status">
-                <option value="">All statuses</option>
-                {Object.entries(states).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Field
-                label="Table ID filter"
-                name="tableId"
-                defaultValue={initialTable}
-              />
-              <Field label="From date" name="from" type="date" />
-              <Field label="Before date" name="until" type="date" />
-            </>
-          )}
-        </div>
-        <button>Apply order filters</button>
-      </form>
+      <details className="order-filters" open={initialTable ? true : undefined}>
+        <summary>
+          {kitchen ? 'Station & order filters' : 'Order filters & history'}
+        </summary>
+        <form
+          className="live-form"
+          onSubmit={(e) => {
+            const data = form(e);
+            const station = value(data, 'station').trim();
+            const status = value(data, 'status') as Order['status'] | '';
+            const tableId = value(data, 'tableId').trim();
+            const from = value(data, 'from');
+            const until = value(data, 'until');
+            setFilters({
+              view: value(data, 'view') === 'history' ? 'history' : 'active',
+              ...(station ? { station } : {}),
+              ...(status ? { status } : {}),
+              ...(tableId ? { tableId } : {}),
+              ...(from
+                ? { from: new Date(from + 'T00:00:00').toISOString() }
+                : {}),
+              ...(until
+                ? { until: new Date(until + 'T00:00:00').toISOString() }
+                : {}),
+            });
+            setCursor(undefined);
+            setNotice('');
+            previous.current = undefined;
+          }}
+        >
+          <div className="live-grid">
+            <Select label="Order view" name="view" defaultValue={filters.view}>
+              <option value="active">Active orders</option>
+              <option value="history">Order history</option>
+            </Select>
+            {kitchen && (
+              <>
+                <Field
+                  label="Station filter"
+                  name="station"
+                  list="kitchen-stations"
+                  maxLength={100}
+                />
+                <datalist id="kitchen-stations">
+                  {stations.map((station) => (
+                    <option key={station} value={station} />
+                  ))}
+                </datalist>
+              </>
+            )}
+            {!kitchen && (
+              <>
+                <Select label="Status filter" name="status">
+                  <option value="">All statuses</option>
+                  {Object.entries(states).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+                <Field
+                  label="Table ID filter"
+                  name="tableId"
+                  defaultValue={initialTable}
+                />
+                <Field label="From date" name="from" type="date" />
+                <Field label="Before date" name="until" type="date" />
+              </>
+            )}
+          </div>
+          <button>Apply order filters</button>
+        </form>
+      </details>
       <p role="status" className="live-kitchen-status">
         {request.pending
           ? 'Loading orders…'
@@ -433,21 +469,32 @@ export default function OrderFeed({
             : 'No matching order history.'}
         </p>
       )}
-      <div className="live-ticket-grid">
-        {orderRows.map((order) => (
-          <Card
-            key={order.id}
-            order={order}
-            role={role}
-            kitchen={kitchen}
-            station={filters.station}
-            token={token}
-            scope={scope}
-            refresh={request.reload}
-            now={now}
-          />
-        ))}
-      </div>
+      {kitchen && filters.view === 'active' ? (
+        <div className="queue-lanes">
+          {lanes.map(({ title, orders }) => (
+            <section key={title} className="queue-lane" aria-label={title}>
+              <h3>
+                {title} <span>{orders.length}</span>
+              </h3>
+              {orders.length ? (
+                orders.map(ticket)
+              ) : (
+                <p className="live-muted">No tickets</p>
+              )}
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="live-ticket-grid">
+          {(role === 'waiter' && filters.view === 'active'
+            ? [...orderRows].sort(
+                (a, b) =>
+                  Number(b.status === 'ready') - Number(a.status === 'ready'),
+              )
+            : orderRows
+          ).map(ticket)}
+        </div>
+      )}
       <div className="live-actions">
         {cursor && (
           <button onClick={() => setCursor(undefined)}>First page</button>

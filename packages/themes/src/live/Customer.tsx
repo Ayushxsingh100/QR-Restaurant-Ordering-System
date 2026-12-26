@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Leaf, MapPin, ShoppingBag } from 'lucide-react';
 import { contrast } from '../frontend/contrast.ts';
@@ -361,10 +361,38 @@ function DigitalMenu({
   const restaurant = menu.restaurant;
   const logo = mediaUrl(restaurant.branding.logoUrl);
   const firstPhoto = mediaUrl(
-    items.find((item) => item.imageUrl)?.imageUrl ?? null,
+    (
+      items.find(
+        (item) =>
+          item.imageUrl && extras.data?.suggestions.featured.includes(item.id),
+      ) ?? items.find((item) => item.imageUrl)
+    )?.imageUrl ?? null,
+  );
+  const cartCount = cart.reduce((count, line) => count + line.quantity, 0);
+  const groups = new Map(
+    menu.menu.categories.map((group) => [group.id, group.name]),
   );
   const price = (amount: number) =>
     money(amount, restaurant.currency, restaurant.language);
+  function addToCart(line: CartLine) {
+    setCart((previous) => {
+      const existing = previous.find((entry) => entry.key === line.key);
+      if (!existing)
+        return previous.length < 30 ? [...previous, line] : previous;
+      return previous.map((entry) =>
+        entry === existing
+          ? { ...entry, quantity: Math.min(20, entry.quantity + line.quantity) }
+          : entry,
+      );
+    });
+    setCartNotice(
+      line.name +
+        t(
+          ordering ? ' added to the cart.' : ' added to the cart preview.',
+          ' कार्ट में जोड़ा गया।',
+        ),
+    );
+  }
   const filtered = items.filter(
     (item) =>
       (!category || category === item.categoryId) &&
@@ -396,14 +424,10 @@ function DigitalMenu({
         aria-label="Restaurant welcome"
       >
         <div className="guest-welcome-copy">
-          <p className="guest-kicker">{menu.branch.name}</p>
           <h2>{restaurant.branding.displayName}</h2>
-          {(welcome || restaurant.branding.tagline) && (
-            <p>{welcome || restaurant.branding.tagline}</p>
+          {(restaurant.branding.tagline || welcome) && (
+            <p>{restaurant.branding.tagline || welcome}</p>
           )}
-          <a className="guest-menu-link" href="#digital-menu-items">
-            {t('Explore the menu', 'मेनू देखें')}
-          </a>
         </div>
         {firstPhoto && (
           <img
@@ -430,7 +454,7 @@ function DigitalMenu({
           value={diet}
           onChange={(e) => setDiet(e.currentTarget.value)}
         >
-          <option value="">{t('All classifications', 'सभी आहार')}</option>
+          <option value="">{t('All diets', 'सभी आहार')}</option>
           <option value="vegan">{t('Vegan', 'पूर्ण शाकाहारी')}</option>
           <option value="vegetarian">{t('Vegetarian', 'शाकाहारी')}</option>
           <option value="non-vegetarian">
@@ -472,114 +496,125 @@ function DigitalMenu({
         tabIndex={-1}
         className="live-guest-menu"
       >
-        <h2>Menu</h2>
-        <p role="status">
+        <h2 className="sr-only">Menu</h2>
+        <p role="status" className="sr-only">
           {filtered.length} {filtered.length === 1 ? 'dish' : 'dishes'}
           {cursor ? ' on loaded pages' : ''}
         </p>
         {filtered.length ? (
           <ul className="customer-menu-entries" aria-label="Menu items">
-            {filtered.map((item) => {
+            {filtered.map((item, index) => {
               const image = mediaUrl(item.imageUrl);
               return (
-                <li
-                  key={item.id}
-                  id={'dish-' + item.id}
-                  className="customer-dish"
-                >
-                  {image && (
-                    <img
-                      className="menu-photo live-food"
-                      src={image}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      referrerPolicy="no-referrer"
-                    />
-                  )}
-                  <div className="dish-description">
-                    <p className="dish-diet">
-                      <Leaf size={15} aria-hidden="true" />{' '}
-                      {t(
-                        diets[item.diet],
-                        {
-                          vegan: 'पूर्ण शाकाहारी',
-                          vegetarian: 'शाकाहारी',
-                          'non-vegetarian': 'मांसाहारी',
-                          unspecified: 'आहार वर्ग उपलब्ध नहीं',
-                        }[item.diet],
-                      )}
-                    </p>
-                    <h3>{item.name}</h3>
-                    {extras.data?.suggestions.featured.includes(item.id) && (
-                      <span>{t('Featured', 'विशेष')}</span>
+                <Fragment key={item.id}>
+                  {!category &&
+                    filtered[index - 1]?.categoryId !== item.categoryId && (
+                      <li className="menu-course">
+                        <h3>{groups.get(item.categoryId)}</h3>
+                      </li>
                     )}
-                    {extras.data?.popular.includes(item.id) && (
-                      <span>{t('Popular', 'लोकप्रिय')}</span>
-                    )}
-                    {extras.data?.suggestions.recommendations
-                      .filter((row) => row.item === item.id)
-                      .map((row) => {
-                        const suggested = filtered.find(
-                          (dish) => dish.id === row.addOn,
-                        );
-                        return suggested ? (
-                          <p key={row.addOn}>
-                            {t('Pairs with', 'इसके साथ आज़माएँ')}{' '}
-                            <a href={'#dish-' + suggested.id}>
-                              {suggested.name}
-                            </a>
-                          </p>
-                        ) : null;
-                      })}
-                    <p>{item.description}</p>
-                    <strong>{price(item.priceMinor)}</strong>
-                    <details
-                      open={visual?.detail === 'expanded' ? true : undefined}
-                    >
-                      <summary>
-                        {t('Details and options', 'विवरण और विकल्प')}
-                        <span className="sr-only"> for {item.name}</span>
-                      </summary>
-                      <ItemOptions
-                        item={item}
-                        currency={restaurant.currency}
-                        language={language}
-                        ordering={ordering}
-                        locked={Boolean(guestToken) && locked}
-                        t={t}
-                        add={(line) => {
-                          setCart((previous) =>
-                            previous.some((entry) => entry.key === line.key)
-                              ? previous.map((entry) =>
-                                  entry.key === line.key
-                                    ? {
-                                        ...entry,
-                                        quantity: Math.min(
-                                          20,
-                                          entry.quantity + line.quantity,
-                                        ),
-                                      }
-                                    : entry,
-                                )
-                              : previous.length < 30
-                                ? [...previous, line]
-                                : previous,
-                          );
-                          setCartNotice(
-                            item.name +
-                              t(
-                                ordering
-                                  ? ' added to the cart.'
-                                  : ' added to the cart preview.',
-                                ' कार्ट में जोड़ा गया।',
-                              ),
-                          );
-                        }}
+                  <li
+                    key={item.id}
+                    id={'dish-' + item.id}
+                    className="customer-dish"
+                  >
+                    {image && (
+                      <img
+                        className="menu-photo live-food"
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
                       />
-                    </details>
-                  </div>
-                </li>
+                    )}
+                    <div className="dish-description">
+                      {item.diet !== 'unspecified' && (
+                        <p className="dish-diet">
+                          <Leaf size={15} aria-hidden="true" />{' '}
+                          {t(
+                            diets[item.diet],
+                            {
+                              vegan: 'पूर्ण शाकाहारी',
+                              vegetarian: 'शाकाहारी',
+                              'non-vegetarian': 'मांसाहारी',
+                              unspecified: 'आहार वर्ग उपलब्ध नहीं',
+                            }[item.diet],
+                          )}
+                        </p>
+                      )}
+                      <h3>{item.name}</h3>
+                      {extras.data?.suggestions.featured.includes(item.id) && (
+                        <span>{t('Featured', 'विशेष')}</span>
+                      )}
+                      {!extras.data?.suggestions.featured.includes(item.id) &&
+                        extras.data?.popular.includes(item.id) && (
+                          <span>{t('Popular', 'लोकप्रिय')}</span>
+                        )}
+                      {extras.data?.suggestions.recommendations
+                        .filter((row) => row.item === item.id)
+                        .map((row) => {
+                          const suggested = filtered.find(
+                            (dish) => dish.id === row.addOn,
+                          );
+                          return suggested ? (
+                            <p key={row.addOn}>
+                              {t('Pairs with', 'इसके साथ आज़माएँ')}{' '}
+                              <a href={'#dish-' + suggested.id}>
+                                {suggested.name}
+                              </a>
+                            </p>
+                          ) : null;
+                        })}
+                      <p>{item.description}</p>
+                      <div className="dish-purchase">
+                        <strong>{price(item.priceMinor)}</strong>
+                        {ordering &&
+                          !item.variants.length &&
+                          !item.modifierGroups.length && (
+                            <button
+                              type="button"
+                              className="dish-quick-add"
+                              disabled={locked}
+                              aria-label={t('Add ', 'जोड़ें ') + item.name}
+                              onClick={() =>
+                                addToCart({
+                                  key: JSON.stringify([item.id, null, '']),
+                                  itemId: item.id,
+                                  optionIds: [],
+                                  variantId: null,
+                                  instructions: '',
+                                  name: item.name,
+                                  choices: [],
+                                  total: item.priceMinor,
+                                  quantity: 1,
+                                })
+                              }
+                            >
+                              {t('Add', 'जोड़ें')}
+                            </button>
+                          )}
+                      </div>
+                      <details
+                        open={visual?.detail === 'expanded' ? true : undefined}
+                      >
+                        <summary>
+                          {t('Details and options', 'विवरण और विकल्प')}
+                          <span className="sr-only"> for {item.name}</span>
+                        </summary>
+                        <ItemOptions
+                          item={item}
+                          currency={restaurant.currency}
+                          language={language}
+                          ordering={ordering}
+                          locked={Boolean(guestToken) && locked}
+                          t={t}
+                          add={addToCart}
+                        />
+                      </details>
+                    </div>
+                  </li>
+                </Fragment>
               );
             })}
           </ul>
@@ -628,7 +663,15 @@ function DigitalMenu({
   };
   const cartSection = ordering ? (
     <>
-      <p className="guest-admission" role="status">
+      <Guest
+        menu={menu}
+        qrToken={qrToken}
+        onSession={setGuestToken}
+        t={t}
+        closed={closed}
+        reload={reload}
+      />
+      <p className="sr-only" role="status">
         {cartNotice}
       </p>
       {guestToken ? (
@@ -659,10 +702,7 @@ function DigitalMenu({
         >
           <h2>{t('Shopping cart', 'कार्ट')}</h2>
           <p>
-            {t(
-              'Join the table to review your cart and order.',
-              'कार्ट देखने और ऑर्डर देने के लिए टेबल से जुड़ें।',
-            )}
+            {t('Join your table to order.', 'ऑर्डर करने के लिए अपनी टेबल से जुड़ें।')}
           </p>
           <ul>
             {cart.map((line) => (
@@ -676,6 +716,14 @@ function DigitalMenu({
     </>
   ) : (
     <section className="guest-admission" aria-label="Cart preview">
+      <Guest
+        menu={menu}
+        qrToken={qrToken}
+        onSession={setGuestToken}
+        t={t}
+        closed={closed}
+        reload={reload}
+      />
       <h2>
         <ShoppingBag size={19} aria-hidden="true" /> Cart preview
       </h2>
@@ -742,11 +790,7 @@ function DigitalMenu({
               referrerPolicy="no-referrer"
             />
           )}
-          {branding?.hidePlatform ? (
-            <h1>{restaurant.branding.displayName}</h1>
-          ) : (
-            restaurant.name
-          )}
+          <h1>{restaurant.branding.displayName || restaurant.name}</h1>
         </div>
         <span className="fixture-table">
           <MapPin size={16} aria-hidden="true" /> {menu.table.label}
@@ -761,28 +805,6 @@ function DigitalMenu({
           </button>
         )}
       </header>
-      {extras.data && (
-        <div className="visual-nav">
-          {extras.data.whatsapp && (
-            <a
-              href={shareWhatsApp(extras.data.message, extras.data.whatsapp)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
-            </a>
-          )}
-          {extras.data.displayUrl && (
-            <a
-              href={shareWhatsApp(extras.data.displayUrl)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('Share menu', 'मेनू साझा करें')}
-            </a>
-          )}
-        </div>
-      )}
       {visual && visual.navigation !== 'none' && (
         <nav
           className="visual-nav"
@@ -805,14 +827,6 @@ function DigitalMenu({
           )}
         </p>
       )}
-      <Guest
-        menu={menu}
-        qrToken={qrToken}
-        onSession={setGuestToken}
-        t={t}
-        closed={closed}
-        reload={reload}
-      />
       {business && presentation.pending ? (
         <p className="guest-admission" role="status">
           {t('Loading menu appearance…', 'मेनू डिज़ाइन लोड हो रहा है…')}
@@ -855,16 +869,44 @@ function DigitalMenu({
         </Suspense>
       ) : (
         <>
-          {banner && <p className="guest-admission visual-banner">{banner}</p>}
           <div className="guest-content">
             <ThemeLayout themeId={themeId} blocks={blocks} />
           </div>
-          {cartSection}
+          <div id="business-guest-cart">{cartSection}</div>
         </>
+      )}
+      {ordering && (
+        <a className="guest-cart-dock" href="#business-guest-cart">
+          <ShoppingBag size={18} aria-hidden="true" />
+          {cartCount
+            ? t('View cart', 'कार्ट देखें') + ' · ' + cartCount
+            : guestToken
+              ? t('Orders & service', 'ऑर्डर और सेवा')
+              : t('Join table', 'टेबल से जुड़ें')}
+        </a>
       )}
       {presentation.data && (
         <footer id="restaurant-contact" className="guest-admission">
+          {(banner || welcome) && <p>{banner || welcome}</p>}
           <div className="live-actions">
+            {extras.data?.whatsapp && (
+              <a
+                href={shareWhatsApp(extras.data.message, extras.data.whatsapp)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
+              </a>
+            )}
+            {extras.data?.displayUrl && (
+              <a
+                href={shareWhatsApp(extras.data.displayUrl)}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('Share menu', 'मेनू साझा करें')}
+              </a>
+            )}
             {presentation.data.contactEmail && (
               <a href={'mailto:' + presentation.data.contactEmail}>
                 {t('Email restaurant', 'ईमेल करें')}

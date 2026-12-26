@@ -318,9 +318,15 @@ export default function Operations({ token, scope }: Props) {
   const [table, setTable] = useState<string>();
   const role = summary.data?.role;
   return (
-    <Panel title="Live operations">
+    <section
+      className={
+        'live-panel service-workspace' +
+        (role === 'waiter' ? ' service-handheld' : '')
+      }
+    >
+      <h2>{role === 'waiter' ? 'Floor service' : 'Live operations'}</h2>
       <ReadStatus {...summary} />
-      {summary.data && (
+      {summary.data && role !== 'waiter' && (
         <dl className="live-operation-summary">
           <div>
             <dt>Orders today</dt>
@@ -360,7 +366,7 @@ export default function Operations({ token, scope }: Props) {
                 setPage('orders');
               }}
             >
-              Orders
+              {role === 'waiter' ? 'Orders to serve' : 'Orders'}
             </button>
             {role !== 'kitchen' && (
               <>
@@ -406,6 +412,6 @@ export default function Operations({ token, scope }: Props) {
           {page === 'service' && <Service token={token} scope={scope} />}
         </>
       )}
-    </Panel>
+    </section>
   );
 }

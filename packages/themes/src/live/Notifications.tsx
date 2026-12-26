@@ -116,7 +116,7 @@ export default function Notifications({
   const [open, setOpen] = useState(false);
   return (
     <details
-      className="live-panel"
+      className="live-panel notification-disclosure"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>Notifications</summary>

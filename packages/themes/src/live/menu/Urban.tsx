@@ -3,11 +3,13 @@ export default function Urban({ blocks }: { blocks: ThemeBlocks }) {
   return (
     <>
       {blocks.hero}
-      <div className="urban-bar">
-        {blocks.filters}
-        {blocks.categories}
+      <div className="guest-rail">
+        <aside>{blocks.categories}</aside>
+        <div>
+          {blocks.filters}
+          {blocks.menu}
+        </div>
       </div>
-      {blocks.menu}
     </>
   );
 }

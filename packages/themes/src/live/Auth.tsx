@@ -12,10 +12,31 @@ import {
   Workspace,
 } from './ui.tsx';
 import type { AppSurface } from './ui.tsx';
+import qrcode from 'qrcode-generator';
 
 type Session = Output<'verifyMfa'>;
 type Challenge = Extract<Output<'login'>, { challenge: string }>;
 
+function AuthenticatorSetup({ uri }: { uri: string }) {
+  const qr = qrcode(0, 'M');
+  qr.addData(uri);
+  qr.make();
+  return (
+    <div className="authenticator-setup">
+      <p>Scan with your authenticator, then enter the six-digit code.</p>
+      <img
+        src={qr.createDataURL(4, 16)}
+        alt="Authenticator enrollment QR code"
+        width={170}
+        height={170}
+      />
+      <details>
+        <summary>Use a setup key instead</summary>
+        <output className="live-secret">{uri}</output>
+      </details>
+    </div>
+  );
+}
 function Password({
   label = 'Password',
   newPassword = false,
@@ -289,15 +310,7 @@ export function Auth({
                 />
               ) : (
                 <>
-                  {setupUri && (
-                    <div className="live-notice">
-                      <p>
-                        Import this setup URI into your authenticator and enter
-                        its current code.
-                      </p>
-                      <output className="live-secret">{setupUri}</output>
-                    </div>
-                  )}
+                  {setupUri && <AuthenticatorSetup uri={setupUri} />}
                   <Field
                     label="Six-digit authenticator code"
                     name="code"

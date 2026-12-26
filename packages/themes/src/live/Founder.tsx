@@ -24,6 +24,7 @@ import {
   useRead,
   useTask,
   value,
+  Workbench,
 } from './ui.tsx';
 
 const Studio = lazy(() => import('./Studio.tsx'));
@@ -462,19 +463,36 @@ function Console({
     ]);
     setSelected(updated);
   }
+  const entries = Object.entries(tabs).map(([id, label]) => ({
+    id: id as NonNullable<typeof page>,
+    label,
+  }));
   return (
-    <>
-      <nav className="live-nav" aria-label="Founder workspace">
-        {Object.entries(tabs).map(([id, label]) => (
-          <button
-            key={id}
-            aria-current={id === page ? 'page' : undefined}
-            onClick={() => setPage(id as keyof typeof tabs)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
+    <Workbench
+      label="Founder workspace"
+      active={page}
+      select={setPage}
+      groups={[
+        {
+          label: 'Portfolio',
+          entries: entries.filter(({ id }) =>
+            ['directory', 'onboard', 'policy'].includes(id),
+          ),
+        },
+        {
+          label: 'Design',
+          entries: entries.filter(
+            ({ id }) => id === 'visual' || id === 'themes',
+          ),
+        },
+        {
+          label: 'System',
+          entries: entries.filter(
+            ({ id }) => id === 'automation' || id === 'health',
+          ),
+        },
+      ]}
+    >
       {page === 'automation' && automation && (
         <Suspense fallback={<Loading />}>
           <FounderAutomation token={token} />
@@ -604,7 +622,7 @@ function Console({
           </ul>
         </Panel>
       )}
-    </>
+    </Workbench>
   );
 }
 
