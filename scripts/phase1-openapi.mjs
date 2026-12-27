@@ -42,12 +42,13 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
   if (
     operationId === 'onboard' ||
     operationId === 'orderSubmission' ||
-    operationId === 'kitchenTicketProcessing'
+    operationId === 'kitchenTicketProcessing' ||
+    operationId === 'orderAction'
   ) {
     params.push({
       name: 'Idempotency-Key',
       in: 'header',
-      required: operationId !== 'kitchenTicketProcessing',
+      required: operationId === 'onboard' || operationId === 'orderSubmission',
       schema: {
         type: 'string',
         minLength: 16,

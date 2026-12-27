@@ -240,7 +240,11 @@ export const orderingHandlers: Handlers<OrderingOperation> = {
           (SELECT count(*)::int FROM dineflow.operational_orders,boundary WHERE created_at>=starts) AS "ordersToday",
           (SELECT round(avg(extract(epoch FROM (h.created_at-o.created_at))))::int
            FROM dineflow.order_status_history h JOIN dineflow.operational_orders o USING (restaurant_id,branch_id,order_id),boundary
-           WHERE h.status='ready' AND h.created_at>=starts) AS "averagePreparationSeconds"`,
+           WHERE h.status='ready' AND NOT EXISTS (
+             SELECT 1 FROM dineflow.order_status_history u
+             WHERE u.order_id=h.order_id AND u.restaurant_id=h.restaurant_id AND u.branch_id=h.branch_id
+               AND u.order_version>h.order_version AND u.reason='kitchen_undo' AND u.status<>'ready'
+           ) AND h.created_at>=starts) AS "averagePreparationSeconds"`,
         ),
       );
       if (!role) fail(403, 'FORBIDDEN', 'A staff role is required');

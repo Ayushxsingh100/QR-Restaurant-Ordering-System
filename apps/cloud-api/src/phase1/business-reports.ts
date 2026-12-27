@@ -70,7 +70,11 @@ export async function makeReport(db: Sql, range?: Range): Promise<Report> {
       (SELECT count(*)::int FROM dineflow.dining_sessions WHERE status='active' AND expires_at>now()) AS "activeTables",
       (SELECT round(avg(extract(epoch FROM (h.created_at-o.created_at))))::int
        FROM dineflow.order_status_history h JOIN dineflow.operational_orders o USING (restaurant_id,branch_id,order_id)
-       WHERE h.status='ready' AND o.created_at >= $1 AND o.created_at < $2) AS "averagePrepSeconds"
+       WHERE h.status='ready' AND NOT EXISTS (
+             SELECT 1 FROM dineflow.order_status_history u
+             WHERE u.order_id=h.order_id AND u.restaurant_id=h.restaurant_id AND u.branch_id=h.branch_id
+               AND u.order_version>h.order_version AND u.reason='kitchen_undo' AND u.status<>'ready'
+           ) AND o.created_at >= $1 AND o.created_at < $2) AS "averagePrepSeconds"
     FROM dineflow.operational_orders WHERE created_at >= $1 AND created_at < $2`,
       args,
     ),

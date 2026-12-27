@@ -1,9 +1,9 @@
-import { idempotencyKeySchema, orderView } from '@dineflow/contracts';
+import { idempotencyKeySchema } from '@dineflow/contracts';
 import { canTransition } from '@dineflow/order-engine';
 import type { Context, Handlers } from './request.ts';
 import { authorized, parameter } from './request.ts';
 import { audit, fail, one, required } from './runtime.ts';
-import type { Actor, Role, Sql } from './runtime.ts';
+import type { Actor, Sql } from './runtime.ts';
 import { withGuest } from './guest-context.ts';
 import type { GuestContext } from './guest-context.ts';
 import { menuClock, orderableItems, requireStandalone } from './menu.ts';
@@ -13,6 +13,14 @@ import { digest } from './secrets.ts';
 import { requireFeature } from './business-policy.ts';
 import { history, lockOrder, readOrder } from './order-records.ts';
 import type { Status, ItemState } from './order-records.ts';
+
+import {
+  authorizeOrderChange,
+  captureReversal,
+  findReceipt,
+  saveReceipt,
+  undoKitchenOperations,
+} from './kitchen-undo.ts';
 
 async function priceCart(
   { db, currency }: GuestContext,
@@ -76,11 +84,6 @@ async function priceCart(
   };
 }
 
-function allowed(role: Role | undefined, roles: readonly Role[]) {
-  if (!role || !roles.includes(role))
-    fail(403, 'FORBIDDEN', 'Your role cannot perform this operation');
-}
-
 async function updateOrder(
   db: Sql,
   actor: Actor,
@@ -104,7 +107,11 @@ async function updateOrder(
 }
 
 export const orderCommands: Handlers<
-  'orderQuote' | 'orderSubmission' | 'orderAction' | 'kitchenTicketProcessing'
+  | 'orderQuote'
+  | 'orderSubmission'
+  | 'orderAction'
+  | 'kitchenTicketProcessing'
+  | 'kitchenUndo'
 > = {
   orderQuote(ctx) {
     return withGuest(ctx, false, async (guest) => {
@@ -229,13 +236,27 @@ export const orderCommands: Handlers<
     return authorized(ctx, async ({ db, actor, role }) => {
       requireStandalone((await readRestaurant(db)).mode);
       const { action, version, reason } = ctx.body;
-      if (action === 'cancel' || action === 'priority')
-        allowed(role, ['owner', 'manager']);
-      else if (action === 'serve')
-        allowed(role, ['owner', 'manager', 'waiter']);
-      else allowed(role, ['owner', 'manager', 'kitchen']);
+      authorizeOrderChange(role, action);
       const id = parameter(ctx, 'orderId');
       const current = required(await lockOrder(db, id), 'Order unavailable');
+      const operation = ctx.idempotencyKey;
+      const reversible =
+        action === 'accept' || action === 'reject' || action === 'serve';
+      const fingerprint = digest(JSON.stringify([action, version, reason]));
+      if (operation) {
+        if (
+          !reversible ||
+          !ctx.runtime.releaseStorage ||
+          !idempotencyKeySchema.safeParse(operation).success
+        )
+          fail(
+            400,
+            'INVALID_INPUT',
+            'A reversible kitchen action requires a valid operation key',
+          );
+        const prior = await findReceipt(db, id, operation, actor, fingerprint);
+        if (prior) return prior;
+      }
       if (current.version !== version)
         fail(409, 'STALE_REVISION', 'Refresh this order before updating it');
       if (action === 'priority') {
@@ -263,6 +284,10 @@ export const orderCommands: Handlers<
       }[action] as Status;
       if (!canTransition('operationalOrder', current.status, next))
         fail(409, 'CONFLICT', 'The order cannot move to that status');
+      const snapshot =
+        operation && reversible
+          ? await captureReversal(db, id, current, action, ctx.runtime.business)
+          : undefined;
       if (action === 'reject' || action === 'cancel') {
         if (!reason) fail(400, 'INVALID_INPUT', 'A reason is required');
         await db.query(
@@ -275,7 +300,7 @@ export const orderCommands: Handlers<
           "UPDATE dineflow.kitchen_items SET status='served',version=version+1,updated_at=now() WHERE order_id=$1 AND status='ready'",
           [id],
         );
-      return updateOrder(
+      const result = await updateOrder(
         db,
         actor,
         id,
@@ -285,18 +310,41 @@ export const orderCommands: Handlers<
         action,
         reason,
       );
+      if (operation && snapshot)
+        await saveReceipt(
+          db,
+          id,
+          operation,
+          actor,
+          fingerprint,
+          result,
+          snapshot,
+        );
+      return result;
     });
   },
+  kitchenUndo(ctx) {
+    return authorized(ctx, async ({ db, actor, role }) => {
+      requireStandalone((await readRestaurant(db)).mode);
+      if (!ctx.runtime.releaseStorage)
+        fail(409, 'CAPABILITY_UNAVAILABLE', 'Kitchen undo is unavailable');
+      return undoKitchenOperations(
+        db,
+        actor,
+        role,
+        parameter(ctx, 'orderId'),
+        ctx.body.version,
+        ctx.body.operations,
+        ctx.runtime.business,
+      );
+    });
+  },
+
   kitchenTicketProcessing(ctx) {
     return authorized(ctx, async ({ db, actor, role }) => {
       requireStandalone((await readRestaurant(db)).mode);
       const { action, version } = ctx.body;
-      allowed(
-        role,
-        action === 'serve'
-          ? ['owner', 'manager', 'waiter']
-          : ['owner', 'manager', 'kitchen'],
-      );
+      authorizeOrderChange(role, action);
       const id = parameter(ctx, 'orderId');
       const item = parameter(ctx, 'orderItemId');
       const order = required(await lockOrder(db, id), 'Order unavailable');
@@ -313,27 +361,8 @@ export const orderCommands: Handlers<
         );
       const fingerprint = digest(JSON.stringify([item, action, version]));
       if (operation) {
-        const prior = await one<{
-          actor: string;
-          fingerprint: string;
-          response: unknown;
-        }>(
-          db,
-          `
-          SELECT actor_id AS actor,request_digest AS fingerprint,response
-          FROM dineflow.kitchen_operation_receipts WHERE order_id=$1 AND operation_id=$2
-        `,
-          [id, operation],
-        );
-        if (prior) {
-          if (prior.actor !== actor.id || prior.fingerprint !== fingerprint)
-            fail(
-              409,
-              'CONFLICT',
-              'This kitchen operation key was used with different details or credentials',
-            );
-          return orderView.parse(prior.response);
-        }
+        const prior = await findReceipt(db, id, operation, actor, fingerprint);
+        if (prior) return prior;
       }
       if (order.version !== version)
         fail(409, 'STALE_REVISION', 'Refresh this order before updating it');
@@ -356,6 +385,16 @@ export const orderCommands: Handlers<
       ] as ItemState;
       if (!canTransition('kitchenItem', current.status, status))
         fail(409, 'CONFLICT', 'The item cannot move to that status');
+      const snapshot = operation
+        ? await captureReversal(
+            db,
+            id,
+            order,
+            action,
+            ctx.runtime.business,
+            item,
+          )
+        : undefined;
       await db.query(
         `UPDATE dineflow.kitchen_items SET status=$3,version=version+1,updated_at=now()
         ${ctx.runtime.business ? ",preparation_started_at=CASE WHEN $3='preparing' THEN now() ELSE preparation_started_at END,first_ready_at=CASE WHEN $3='ready' THEN now() ELSE first_ready_at END" : ''}
@@ -387,13 +426,15 @@ export const orderCommands: Handlers<
         next,
         'item_' + action,
       );
-      if (operation)
-        await db.query(
-          `
-          INSERT INTO dineflow.kitchen_operation_receipts(restaurant_id,branch_id,order_id,operation_id,actor_id,request_digest,response)
-          VALUES(dineflow.current_restaurant(),dineflow.current_branch(),$1,$2,$3,$4,$5::jsonb)
-        `,
-          [id, operation, actor.id, fingerprint, JSON.stringify(result)],
+      if (operation && snapshot)
+        await saveReceipt(
+          db,
+          id,
+          operation,
+          actor,
+          fingerprint,
+          result,
+          snapshot,
         );
       return result;
     });

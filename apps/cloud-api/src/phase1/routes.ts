@@ -123,7 +123,9 @@ export async function registerPhase1(
             key === 'capabilities' ||
             (runtime &&
               (phase1Implemented.includes(key as Phase1Operation) ||
-                (runtime.ordering && Object.hasOwn(orderingEndpoints, key)) ||
+                (runtime.ordering &&
+                  Object.hasOwn(orderingEndpoints, key) &&
+                  (key !== 'kitchenUndo' || runtime.releaseStorage)) ||
                 (runtime.business && Object.hasOwn(businessEndpoints, key)) ||
                 (runtime.automation &&
                   Object.hasOwn(automationEndpoints, key))))

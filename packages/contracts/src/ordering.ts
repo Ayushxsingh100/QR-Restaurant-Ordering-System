@@ -192,6 +192,16 @@ export const orderingEndpoints = {
     }),
     response: orderView,
   },
+  kitchenUndo: {
+    method: 'POST',
+    path: branch + '/orders/{orderId}/kitchen-undo',
+    access: 'service',
+    body: z.strictObject({
+      version,
+      operations: z.array(z.uuid()).min(1).max(60),
+    }),
+    response: orderView,
+  },
   roomTables: {
     method: 'GET',
     path: branch + '/operations/tables',
