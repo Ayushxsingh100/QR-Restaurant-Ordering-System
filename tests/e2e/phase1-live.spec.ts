@@ -164,6 +164,7 @@ async function setup(
       delayCapabilities = delay;
     },
     close: async () => {
+      await context.unrouteAll({ behavior: 'wait' });
       await app.close();
       await db.close();
     },
