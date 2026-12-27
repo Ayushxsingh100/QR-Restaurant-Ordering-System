@@ -156,3 +156,12 @@ export function money(value: number, currency: string, locale = 'en-IN') {
     value / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2),
   );
 }
+
+export function menuPrice(value: number, currency: string, locale = 'en-IN') {
+  const unit = new Intl.NumberFormat(locale, { style: 'currency', currency });
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: 0,
+  }).format(value / 10 ** (unit.resolvedOptions().maximumFractionDigits ?? 2));
+}

@@ -399,7 +399,12 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.getByLabel('Variant name 1').fill('Large');
     await staff.getByLabel('Price adjustment in minor units').fill('7500');
     await staff.getByRole('button', { name: 'Create item' }).click();
-    await expect(staff.getByText('Tandoori Paneer · Available')).toBeVisible();
+    await expect(
+      staff
+        .getByRole('row')
+        .filter({ hasText: 'Tandoori Paneer' })
+        .getByText('Available', { exact: true }),
+    ).toBeVisible();
     await staff.getByRole('button', { name: 'Tables & QR' }).click();
     await staff.getByText('Add table', { exact: true }).click();
     await staff.getByLabel('Table label').fill('Table 08');
@@ -1349,6 +1354,10 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
       await (await auth).json(),
     );
     await expect(
+      page.getByRole('heading', { name: 'Restaurants', exact: true }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Dashboard', exact: true }).click();
+    await expect(
       page.getByRole('heading', { name: 'Platform dashboard' }),
     ).toBeVisible();
 
@@ -1584,7 +1593,10 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
     await dashboard.getByLabel('Branch ID').fill(org.branch.id);
     await dashboard.getByRole('button', { name: 'Open workspace' }).click();
     await expect(
-      dashboard.getByText('Operational ordered value', { exact: true }),
+      dashboard.getByRole('heading', {
+        name: 'Order value today',
+        exact: true,
+      }),
     ).toBeVisible();
     await dashboard
       .getByRole('button', { name: 'Analytics', exact: true })
@@ -1646,7 +1658,9 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
     await page
       .getByRole('button', { name: 'Visual Theme Studio', exact: true })
       .click();
+    await page.getByText('Theme settings', { exact: true }).click();
     await page.getByLabel('Design name').fill('Studio release');
+    await page.getByRole('button', { name: 'Design', exact: true }).click();
     await page.getByLabel('Cards', { exact: true }).selectOption('list');
     await page.getByRole('button', { name: 'Move menu up' }).click();
     const draftResponse = page.waitForResponse((r) =>

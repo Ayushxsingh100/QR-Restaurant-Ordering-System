@@ -572,10 +572,12 @@ function Directory({
   token,
   thresholds,
   onboard,
+  openLook,
 }: {
   token: string;
   thresholds: Settings['warningThresholds'];
   onboard: () => void;
+  openLook: () => void;
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'active' | 'suspended' | 'archived'>();
@@ -596,106 +598,138 @@ function Directory({
   );
   return (
     <>
-      <Panel title="Restaurant directory">
-        <form
-          className="live-form"
-          onSubmit={(e) => {
-            const data = form(e);
-            setSearch(value(data, 'search'));
-            setStatus((value(data, 'status') || undefined) as typeof status);
-            setCursor(undefined);
-          }}
-        >
-          <div className="live-grid">
-            <Field
-              label="Search restaurants"
-              name="search"
-              type="search"
-              maxLength={100}
-            />
-            <Select label="Status filter" name="status">
-              <option value="">All</option>
-              <option value="active">Active</option>
-              <option value="suspended">Suspended</option>
-              <option value="archived">Archived</option>
-            </Select>
-          </div>
-          <div className="live-actions">
-            <button>Filter directory</button>
-            <button type="button" className="live-primary" onClick={onboard}>
-              Onboard restaurant
-            </button>
-            {!!request.data?.items.length && (
+      <section
+        className="v2-founder-directory"
+        aria-labelledby="founder-restaurants"
+      >
+        <header className="v2-heading v2-heading-row">
+          <h2 id="founder-restaurants">Restaurants</h2>
+          <button
+            type="button"
+            className="v2-button"
+            data-tone="primary"
+            onClick={onboard}
+          >
+            Add a restaurant
+          </button>
+        </header>
+        <div className="v2-directory-tools">
+          <input
+            aria-label="Search restaurants"
+            placeholder="Search by name"
+            type="search"
+            maxLength={100}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.currentTarget.value);
+              setCursor(undefined);
+            }}
+          />
+          <div
+            className="v2-dir-filters"
+            role="group"
+            aria-label="Filter by status"
+          >
+            {(
+              [
+                ['All', undefined],
+                ['Active', 'active'],
+                ['Inactive', 'suspended'],
+                ['Archived', 'archived'],
+              ] as const
+            ).map(([label, key]) => (
               <button
                 type="button"
-                onClick={() =>
-                  downloadRows('restaurant-directory-page.csv', [
-                    ['Name', 'Slug', 'Status', 'Branches'],
-                    ...request.data!.items.map((row) => [
-                      row.name,
-                      row.slug,
-                      row.archived ? 'archived' : row.status,
-                      row.branches,
-                    ]),
-                  ])
-                }
+                key={label}
+                aria-pressed={status === key}
+                onClick={() => {
+                  setStatus(key);
+                  setCursor(undefined);
+                }}
               >
-                Export directory page CSV
+                {label}
               </button>
-            )}
+            ))}
           </div>
-        </form>
+          {Boolean(request.data?.items.length) && (
+            <button
+              type="button"
+              className="v2-text"
+              onClick={() =>
+                downloadRows('restaurant-directory-page.csv', [
+                  ['Name', 'Slug', 'Status', 'Branches'],
+                  ...request.data!.items.map((row) => [
+                    row.name,
+                    row.slug,
+                    row.archived ? 'archived' : row.status,
+                    row.branches,
+                  ]),
+                ])
+              }
+            >
+              Export list
+            </button>
+          )}
+        </div>
         <ReadStatus {...request} />
         {request.data && !request.data.items.length && (
-          <p>No restaurants match this view.</p>
+          <p>No restaurants match this search.</p>
         )}
-        {Boolean(request.data?.items.length) && (
-          <div
-            className="product-table-scroll"
-            tabIndex={0}
-            role="region"
-            aria-label="Restaurant directory results"
-          >
-            <table className="product-table">
-              <thead>
-                <tr>
-                  <th scope="col">Restaurant</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Locations</th>
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {request.data?.items.map((row) => (
-                  <tr key={row.id}>
-                    <th scope="row">
-                      <span className="table-name">
-                        <i aria-hidden="true">{row.name.slice(0, 1)}</i>
-                        {row.name}
-                      </span>
-                    </th>
-                    <td>
-                      <span
-                        className="table-status"
-                        data-status={row.archived ? 'archived' : row.status}
-                      >
-                        {row.archived ? 'Archived' : row.status}
-                      </span>
-                    </td>
-                    <td>{row.branches}</td>
-                    <td>
-                      <button type="button" onClick={() => setTenant(row)}>
-                        Manage<span className="sr-only"> {row.name}</span>
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <div className="v2-directory-cards">
+          {request.data?.items.map((row) => (
+            <article key={row.id} className="v2-card v2-restaurant-record">
+              <div className="v2-venue-mark" aria-hidden="true">
+                {row.name.slice(0, 1)}
+              </div>
+              <div>
+                <h3>{row.name}</h3>
+                <p>
+                  {row.branches} {row.branches === 1 ? 'location' : 'locations'}
+                </p>
+              </div>
+              <strong
+                className="v2-venue-status"
+                data-active={!row.archived && row.status === 'active'}
+              >
+                {row.archived
+                  ? 'Archived'
+                  : row.status === 'active'
+                    ? 'Active'
+                    : 'Inactive'}
+              </strong>
+              <div className="v2-directory-actions">
+                <button
+                  type="button"
+                  className="v2-button"
+                  data-tone="primary"
+                  onClick={() => setTenant(row)}
+                >
+                  Manage<span className="sr-only"> {row.name}</span>
+                </button>
+                <button
+                  type="button"
+                  className="v2-button"
+                  data-tone="panel"
+                  onClick={openLook}
+                >
+                  Change look
+                </button>
+              </div>
+            </article>
+          ))}
+          <section className="v2-card v2-onboard-card">
+            <h3>Add your next restaurant</h3>
+            <ol>
+              <li>Name, logo and address</li>
+              <li>Dishes, photos and prices</li>
+              <li>Pick how the menu looks</li>
+              <li>Print a QR code for each table</li>
+            </ol>
+            <button type="button" className="v2-button" onClick={onboard}>
+              Start
+            </button>
+          </section>
+        </div>
         <div className="live-actions">
           {cursor && (
             <button onClick={() => setCursor(undefined)}>
@@ -710,7 +744,7 @@ function Directory({
             </button>
           )}
         </div>
-      </Panel>
+      </section>
       {tenant && (
         <TenantDetail
           key={tenant.id}
@@ -814,11 +848,13 @@ function Audit({ token }: { token: string }) {
 export default function FounderBusiness({
   token,
   onboard,
+  openLook,
 }: {
   token: string;
   onboard: () => void;
+  openLook: () => void;
 }) {
-  const [page, setPage] = useState('Dashboard');
+  const [page, setPage] = useState('Tenant directory');
   const request = useRead(
     (signal) => api('founderDashboard', { token, signal }),
     'platform',
@@ -955,6 +991,7 @@ export default function FounderBusiness({
           <Directory
             token={token}
             onboard={onboard}
+            openLook={openLook}
             thresholds={platform.warningThresholds}
           />
         )}

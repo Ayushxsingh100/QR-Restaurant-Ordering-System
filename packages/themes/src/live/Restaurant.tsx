@@ -2,7 +2,8 @@ import { lazy, Suspense, useState } from 'react';
 import { id } from '@dineflow/contracts';
 import { api, ApiError } from './api.ts';
 import type { Output, Scope } from './api.ts';
-import { Auth } from './Auth.tsx';
+import { AccountActions, Auth } from './Auth.tsx';
+import type { AccountTools } from './Auth.tsx';
 import { uploadImage } from './uploadImage.ts';
 import { BusinessStyle } from './BusinessDesign.tsx';
 import {
@@ -556,6 +557,7 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
 
 function BranchWorkspace({
   token,
+  account,
   scope,
   change,
   ordering,
@@ -563,6 +565,7 @@ function BranchWorkspace({
   automation,
 }: {
   token: string;
+  account: AccountTools;
   scope: Scope;
   change: (scope: Scope) => void;
   ordering: boolean;
@@ -598,7 +601,7 @@ function BranchWorkspace({
   const nav: { id: Page; label: string; access: boolean }[] = [
     {
       id: 'business',
-      label: 'Business dashboard',
+      label: 'Today',
       access: business && Boolean(profile.data || menu.data),
     },
     {
@@ -638,6 +641,7 @@ function BranchWorkspace({
     <BusinessStyle appearance={appearance.data?.appearance}>
       <Workbench
         label="Restaurant workspace"
+        account={<AccountActions tools={account} />}
         context={profile.data?.branding.displayName}
         actions={
           automation &&
@@ -712,6 +716,7 @@ function BranchWorkspace({
                 scope={scope}
                 owner={Boolean(profile.data)}
                 appearanceChanged={appearance.reload}
+                openOperations={() => setPage('operations')}
               />
             )}
             {active === 'operations' && (
@@ -754,11 +759,13 @@ function BranchWorkspace({
 
 function Owner({
   token,
+  account,
   ordering,
   business,
   automation,
 }: {
   token: string;
+  account: AccountTools;
   ordering: boolean;
   business: boolean;
   automation: boolean;
@@ -768,6 +775,7 @@ function Owner({
     <BranchWorkspace
       key={scope.restaurantId + scope.branchId}
       token={token}
+      account={account}
       scope={scope}
       change={select}
       ordering={ordering}
@@ -780,6 +788,7 @@ function Owner({
       intro="Open the workspace link from your restaurant, or enter the references provided by your manager."
     >
       <ContextPicker onSelect={select} />
+      <AccountActions tools={account} />
     </Panel>
   );
 }
@@ -794,10 +803,11 @@ export default function RestaurantApp({
   automation: boolean;
 }) {
   return (
-    <Auth surface="restaurant-admin">
-      {(token) => (
+    <Auth surface="restaurant-admin" inlineTools>
+      {(token, account) => (
         <Owner
           token={token}
+          account={account}
           ordering={ordering}
           business={business}
           automation={automation}

@@ -61,6 +61,7 @@ export function Workbench<T extends string>({
   children,
   context,
   actions,
+  account,
 }: {
   label: string;
   groups: { label: string; entries: { id: T; label: string }[] }[];
@@ -70,6 +71,7 @@ export function Workbench<T extends string>({
   children: ReactNode;
   context?: string | undefined;
   actions?: ReactNode;
+  account?: ReactNode;
 }) {
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -100,7 +102,11 @@ export function Workbench<T extends string>({
     return () => window.removeEventListener('keydown', shortcut);
   }, []);
   return (
-    <div className="workbench" data-compact={compact} data-menu-open={mobile}>
+    <div
+      className="workbench design-v2 v2-workbench"
+      data-compact={compact}
+      data-menu-open={mobile}
+    >
       <button
         type="button"
         className="workbench-scrim"
@@ -121,7 +127,9 @@ export function Workbench<T extends string>({
               {context ||
                 (label.startsWith('Founder') ? 'DineFlow' : 'Restaurant')}
             </strong>
-            <small>{label}</small>
+            <small>
+              {label.startsWith('Founder') ? 'Founder' : 'Restaurant'}
+            </small>
           </div>
         </div>
         <button
@@ -159,7 +167,12 @@ export function Workbench<T extends string>({
               })}
             </div>
           ))}
-        {tools && <div className="workbench-tools">{tools}</div>}
+        {(tools || account) && (
+          <div className="workbench-tools">
+            {tools}
+            {account}
+          </div>
+        )}
       </nav>
       <div className="workbench-heading">
         <div>

@@ -2,7 +2,8 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { id } from '@dineflow/contracts';
 import { api } from './api.ts';
 import type { Output } from './api.ts';
-import { Auth } from './Auth.tsx';
+import { AccountActions, Auth } from './Auth.tsx';
+import type { AccountTools } from './Auth.tsx';
 import {
   BrandingFields,
   BranchFields,
@@ -418,10 +419,12 @@ function Configuration({
 
 function Console({
   token,
+  account,
   business,
   automation,
 }: {
   token: string;
+  account: AccountTools;
   business: boolean;
   automation: boolean;
 }) {
@@ -469,6 +472,7 @@ function Console({
   return (
     <Workbench
       label="Founder workspace"
+      account={<AccountActions tools={account} />}
       active={page}
       select={setPage}
       groups={[
@@ -505,6 +509,7 @@ function Console({
               setOnboardCycle((value) => value + 1);
               setPage('onboard');
             }}
+            openLook={() => setPage('visual')}
           />
         </Suspense>
       )}
@@ -633,9 +638,14 @@ export default function FounderApp({
   automation: boolean;
 }) {
   return (
-    <Auth surface="founder">
-      {(token) => (
-        <Console token={token} business={business} automation={automation} />
+    <Auth surface="founder" inlineTools>
+      {(token, account) => (
+        <Console
+          token={token}
+          account={account}
+          business={business}
+          automation={automation}
+        />
       )}
     </Auth>
   );

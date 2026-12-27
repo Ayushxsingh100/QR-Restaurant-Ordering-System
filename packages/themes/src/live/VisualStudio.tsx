@@ -1,3 +1,4 @@
+import { contrast } from '../frontend/contrast.ts';
 import { useState } from 'react';
 import {
   Layers3,
@@ -73,7 +74,12 @@ const sectionSettings: Record<Section, string[]> = {
   menu: ['cards', 'detail', 'spacing', 'border', 'shadow'],
   cart: ['cart', 'checkout'],
 };
-const defaults: Config = defaultVisualTheme;
+const defaults: Config = {
+  ...defaultVisualTheme,
+  hero: 'cover',
+  cards: 'list',
+  tokens: { surface: '#FFFFFF', foreground: '#1D1D1F', accent: '#0F7A3A' },
+};
 
 function ThemeAssignment({
   token,
@@ -291,7 +297,7 @@ export default function VisualStudio({ token }: { token: string }) {
         : Promise.resolve({ items: [], nextCursor: null }),
     selected?.themeId + ':' + historyCursor,
   );
-  const [name, setName] = useState('');
+  const [name, setName] = useState('Menu look');
   const [base, setBase] = useState('modern-minimal@1');
   const [exclusive, setExclusive] = useState('');
   const [frames, setFrames] = useState({
@@ -317,7 +323,7 @@ export default function VisualStudio({ token }: { token: string }) {
   function choose(release?: Release, duplicate = false) {
     setSelected(duplicate ? undefined : release);
     setHistoryCursor(undefined);
-    setName(release ? release.name + (duplicate ? ' copy' : '') : '');
+    setName(release ? release.name + (duplicate ? ' copy' : '') : 'Menu look');
     setBase(
       release
         ? release.base.themeId + '@' + release.base.version
@@ -381,10 +387,10 @@ export default function VisualStudio({ token }: { token: string }) {
     };
   }
   return (
-    <section className="studio-workspace">
+    <section className="studio-workspace v2-look">
       <header className="studio-title">
         <div>
-          <h2>Visual theme builder</h2>
+          <h2>Menu look</h2>
           {selected && (
             <p>
               {selected.name} · Version {selected.version} · {selected.status}
@@ -401,7 +407,7 @@ export default function VisualStudio({ token }: { token: string }) {
             className="live-primary"
             disabled={task.busy || !library.data || !name.trim() || !base}
           >
-            Save visual draft
+            Save <span className="sr-only">visual draft</span>
           </button>
           {selected?.status === 'draft' && (
             <Confirm
@@ -418,14 +424,144 @@ export default function VisualStudio({ token }: { token: string }) {
         </div>
       </header>
       <ReadStatus {...library} />
-      <div className="studio-body">
-        <aside
-          className="studio-library"
-          aria-label="Theme components and library"
-        >
+      <div className="live-studio-grid">
+        <div className="live-form studio-inspector">
+          <div className="v2-look-colors v2-card">
+            <h3>Main colour</h3>
+            <div className="v2-swatches" role="group" aria-label="Main colour">
+              {(
+                [
+                  ['Green', '#0F7A3A'],
+                  ['Chilli', '#B3202A'],
+                  ['Orange', '#B84A00'],
+                  ['Blue', '#1658A8'],
+                  ['Plum', '#7A2A63'],
+                  ['Black', '#1D1D1F'],
+                ] as const
+              ).map(([label, color]) => (
+                <button
+                  type="button"
+                  key={color}
+                  title={label}
+                  aria-label={label}
+                  aria-pressed={
+                    config.tokens.accent.toLowerCase() === color.toLowerCase()
+                  }
+                  style={{ backgroundColor: color }}
+                  onClick={() =>
+                    edit({
+                      ...config,
+                      tokens: { ...config.tokens, accent: color },
+                    })
+                  }
+                />
+              ))}
+            </div>
+            <div className="v2-look-tokens">
+              {(
+                [
+                  ['Page', 'surface'],
+                  ['Text', 'foreground'],
+                  ['Own colour', 'accent'],
+                ] as const
+              ).map(([label, key]) => (
+                <Field
+                  key={key}
+                  label={label}
+                  type="color"
+                  value={config.tokens[key]}
+                  onChange={(e) =>
+                    edit({
+                      ...config,
+                      tokens: {
+                        ...config.tokens,
+                        [key]: e.currentTarget.value,
+                      },
+                    })
+                  }
+                />
+              ))}
+            </div>
+            {contrast(config.tokens.foreground, config.tokens.surface) <
+              4.5 && (
+              <p role="alert">
+                Menu text is hard to read. Use a darker text or lighter surface.
+              </p>
+            )}
+          </div>
+          <div className="v2-look-options v2-card">
+            <div role="group" aria-label="Header">
+              <strong>Header</strong>
+              <button
+                type="button"
+                aria-pressed={config.header !== 'centered'}
+                onClick={() => edit({ ...config, header: 'split' })}
+              >
+                Sides
+              </button>
+              <button
+                type="button"
+                aria-pressed={config.header === 'centered'}
+                onClick={() => edit({ ...config, header: 'centered' })}
+              >
+                Centre
+              </button>
+            </div>
+            <div role="group" aria-label="Links">
+              <strong>Links</strong>
+              <button
+                type="button"
+                aria-pressed={config.navigation !== 'none'}
+                onClick={() => edit({ ...config, navigation: 'full' })}
+              >
+                Show
+              </button>
+              <button
+                type="button"
+                aria-pressed={config.navigation === 'none'}
+                onClick={() => edit({ ...config, navigation: 'none' })}
+              >
+                Hide
+              </button>
+            </div>
+            <div role="group" aria-label="Photo">
+              <strong>Photo</strong>
+              <button
+                type="button"
+                aria-pressed={config.hero !== 'split'}
+                onClick={() => edit({ ...config, hero: 'cover' })}
+              >
+                Big
+              </button>
+              <button
+                type="button"
+                aria-pressed={config.hero === 'split'}
+                onClick={() => edit({ ...config, hero: 'split' })}
+              >
+                Small
+              </button>
+            </div>
+            <div role="group" aria-label="Background">
+              <strong>Background</strong>
+              <button
+                type="button"
+                aria-pressed={config.background === 'plain'}
+                onClick={() => edit({ ...config, background: 'plain' })}
+              >
+                Plain
+              </button>
+              <button
+                type="button"
+                aria-pressed={config.background === 'brand-image'}
+                onClick={() => edit({ ...config, background: 'brand-image' })}
+              >
+                Brand image
+              </button>
+            </div>
+          </div>
           <div className="studio-layers">
             <h3>
-              <Layers3 size={16} aria-hidden="true" /> Components
+              <Layers3 size={16} aria-hidden="true" /> What guests see
             </h3>
             <ol>
               {config.sections.map((section, index) => (
@@ -554,9 +690,9 @@ export default function VisualStudio({ token }: { token: string }) {
               ))}
             </ul>
           </details>
-        </aside>
-        <div className="live-studio-grid">
-          <div className="live-form studio-inspector">
+
+          <details className="v2-look-advanced">
+            <summary>Theme settings</summary>
             <h3>
               <Paintbrush size={16} aria-hidden="true" /> Properties
             </h3>
@@ -767,137 +903,142 @@ export default function VisualStudio({ token }: { token: string }) {
                 )}
               </div>
             )}
+          </details>
+        </div>
+        <div className="live-form studio-canvas">
+          <div
+            className="studio-device"
+            role="group"
+            aria-label="Visual preview device"
+          >
+            {(
+              [
+                { id: 'mobile', icon: Smartphone, label: 'Phone' },
+                { id: 'tablet', icon: Tablet, label: 'Tablet' },
+                { id: 'desktop', icon: Monitor, label: 'Desktop' },
+              ] as const
+            ).map(({ id, icon: Icon, label }) => (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={device === id}
+                title={label}
+                aria-label={label}
+                onClick={() => setDevice(id)}
+              >
+                <Icon size={16} aria-hidden="true" /> {label}
+              </button>
+            ))}
+            <span>Preview</span>
           </div>
-          <div className="live-form studio-canvas">
+          <div className={'visual-preview ' + device}>
+            <p className="live-muted">Sample menu preview</p>
             <div
-              className="studio-device"
-              role="group"
-              aria-label="Visual preview device"
+              className="live-guest visual-preview-frame"
+              data-visual-header={config.header}
             >
-              {(
-                [
-                  { id: 'mobile', icon: Smartphone, label: 'Mobile' },
-                  { id: 'tablet', icon: Tablet, label: 'Tablet' },
-                  { id: 'desktop', icon: Monitor, label: 'Desktop' },
-                ] as const
-              ).map(({ id, icon: Icon, label }) => (
+              <header className="guest-header">
+                <strong>Eleven &amp; Olive</strong>
+                {config.header !== 'centered' && <span>Table 4</span>}
+              </header>
+              {config.navigation !== 'none' && (
+                <div className="visual-nav">
+                  <span>Menu</span>
+                  {config.navigation === 'full' && (
+                    <>
+                      <span>Cart</span>
+                      <span>Contact</span>
+                    </>
+                  )}
+                </div>
+              )}
+              <VisualLayout
+                config={config}
+                blocks={wrapBlocks({
+                  welcome: (
+                    <div className="visual-example-hero">
+                      <div>
+                        <p>Seasonal food, made to share.</p>
+                      </div>
+                      <Photo index={0} className="studio-hero-photo" />
+                    </div>
+                  ),
+                  banner: <p className="live-notice">Weekend specials</p>,
+                  categories: (
+                    <div className="v2-preview-categories">
+                      <strong>Small plates</strong>
+                      <span>Mains</span>
+                      <span>Drinks</span>
+                    </div>
+                  ),
+                  filters: (
+                    <span className="v2-preview-search">Search menu</span>
+                  ),
+                  menu: (
+                    <ul className="customer-menu-entries">
+                      <li className="customer-dish">
+                        <div className="dish-description">
+                          <strong>Tandoori Paneer</strong>
+                          <span>₹325</span>
+                        </div>
+                      </li>
+                      <li className="customer-dish">
+                        <div className="dish-description">
+                          <strong>Aubergine Chaat</strong>
+                          <span>₹285</span>
+                        </div>
+                      </li>
+                    </ul>
+                  ),
+                  cart: (
+                    <strong className="v2-preview-cart">
+                      Review your order
+                    </strong>
+                  ),
+                })}
+              />
+            </div>
+          </div>
+          {selected && (
+            <details className="studio-versions">
+              <summary>Version history and assignment</summary>
+              <ReadStatus {...history} />
+              <ul className="live-list">
+                {history.data?.items.map((item) => (
+                  <li key={item.version}>
+                    <button type="button" onClick={() => choose(item)}>
+                      Version {item.version} · {item.status}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {historyCursor && (
                 <button
                   type="button"
-                  key={id}
-                  aria-pressed={device === id}
-                  title={label}
-                  aria-label={label}
-                  onClick={() => setDevice(id)}
+                  onClick={() => setHistoryCursor(undefined)}
                 >
-                  <Icon size={18} aria-hidden="true" />
+                  Latest versions
                 </button>
-              ))}
-              <span>Preview</span>
-            </div>
-            <div className={'visual-preview ' + device}>
-              <p className="live-muted">Sample menu preview</p>
-              <div
-                className="live-guest visual-preview-frame"
-                data-visual-header={config.header}
-              >
-                <header className="guest-header">
-                  <strong>Eleven &amp; Olive</strong>
-                  {config.header !== 'centered' && <span>Table 4</span>}
-                </header>
-                {config.navigation !== 'none' && (
-                  <div className="visual-nav">
-                    <span>Menu</span>
-                    {config.navigation === 'full' && (
-                      <>
-                        <span>Cart</span>
-                        <span>Contact</span>
-                      </>
-                    )}
-                  </div>
-                )}
-                <VisualLayout
-                  config={config}
-                  blocks={wrapBlocks({
-                    welcome: (
-                      <div className="visual-example-hero">
-                        <div>
-                          <h3>Eleven &amp; Olive</h3>
-                          <p>Seasonal food, made to share.</p>
-                        </div>
-                        <Photo index={0} className="studio-hero-photo" />
-                      </div>
-                    ),
-                    banner: <p className="live-notice">Weekend specials</p>,
-                    categories: (
-                      <p className="live-order-list">
-                        Small plates · Mains · Drinks
-                      </p>
-                    ),
-                    filters: <span>Search menu</span>,
-                    menu: (
-                      <ul className="customer-menu-entries">
-                        <li className="customer-dish">
-                          <div className="dish-description">
-                            Tandoori Paneer · ₹325
-                          </div>
-                        </li>
-                        <li className="customer-dish">
-                          <div className="dish-description">
-                            Aubergine Chaat · ₹285
-                          </div>
-                        </li>
-                      </ul>
-                    ),
-                    cart: (
-                      <div className="live-notice">
-                        Cart · Review your order
-                      </div>
-                    ),
-                  })}
+              )}
+              {history.data?.nextCursor && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHistoryCursor(history.data?.nextCursor ?? undefined)
+                  }
+                >
+                  Earlier versions
+                </button>
+              )}
+              {selected.status === 'published' && (
+                <ThemeAssignment
+                  key={selected.themeId + '@' + selected.version}
+                  token={token}
+                  current={selected}
                 />
-              </div>
-            </div>
-            {selected && (
-              <details className="studio-versions">
-                <summary>Version history and assignment</summary>
-                <ReadStatus {...history} />
-                <ul className="live-list">
-                  {history.data?.items.map((item) => (
-                    <li key={item.version}>
-                      <button type="button" onClick={() => choose(item)}>
-                        Version {item.version} · {item.status}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {historyCursor && (
-                  <button
-                    type="button"
-                    onClick={() => setHistoryCursor(undefined)}
-                  >
-                    Latest versions
-                  </button>
-                )}
-                {history.data?.nextCursor && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setHistoryCursor(history.data?.nextCursor ?? undefined)
-                    }
-                  >
-                    Earlier versions
-                  </button>
-                )}
-                {selected.status === 'published' && (
-                  <ThemeAssignment
-                    key={selected.themeId + '@' + selected.version}
-                    token={token}
-                    current={selected}
-                  />
-                )}
-              </details>
-            )}
-          </div>
+              )}
+            </details>
+          )}
         </div>
       </div>
     </section>

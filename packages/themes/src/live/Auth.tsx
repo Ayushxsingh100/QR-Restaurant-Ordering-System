@@ -79,6 +79,19 @@ export type AccountTools = {
   busy: boolean;
 };
 
+export function AccountActions({ tools }: { tools: AccountTools }) {
+  return (
+    <div className="v2-account-actions">
+      <button type="button" onClick={tools.recovery}>
+        Recovery options
+      </button>
+      <button type="button" disabled={tools.busy} onClick={tools.signOut}>
+        Sign out
+      </button>
+    </div>
+  );
+}
+
 export function Auth({
   surface,
   children,

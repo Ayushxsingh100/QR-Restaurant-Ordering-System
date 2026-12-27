@@ -2,8 +2,9 @@ import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Leaf, MapPin, ShoppingBag } from 'lucide-react';
 import { contrast } from '../frontend/contrast.ts';
-import { api, ApiError, mediaUrl, money } from './api.ts';
+import { api, ApiError, mediaUrl, menuPrice, money } from './api.ts';
 import type { Output } from './api.ts';
+import GuestOrdering from './GuestOrdering.tsx';
 import type { CartLine, Translate } from './GuestOrdering.tsx';
 import { shareWhatsApp } from './sharing.ts';
 import {
@@ -20,10 +21,10 @@ import {
 } from './ui.tsx';
 import { liveTheme, ThemeLayout } from './menu/registry.tsx';
 import '../frontend/customer.css';
+import GuestV2 from './GuestV2.tsx';
 
 type Menu = Output<'publicMenu'>;
 type Item = Menu['menu']['items'][number];
-const GuestOrdering = lazy(() => import('./GuestOrdering.tsx'));
 const VisualLayout = lazy(() => import('./menu/VisualLayout.tsx'));
 const diets: Record<Item['diet'], string> = {
   vegan: 'Vegan',
@@ -40,7 +41,9 @@ function ItemOptions({
   ordering,
   locked,
   t,
+  v2 = false,
 }: {
+  v2?: boolean;
   item: Item;
   currency: string;
   language: string;
@@ -50,10 +53,34 @@ function ItemOptions({
   t: Translate;
 }) {
   const [error, setError] = useState('');
-  const price = (amount: number) => money(amount, currency, language);
+  const [quantity, setQuantity] = useState(1);
+  const [subtotal, setSubtotal] = useState(item.priceMinor);
+  function updatePrice(data: FormData) {
+    const variant = item.variants.find(
+      (entry) => entry.id === value(data, 'variant'),
+    );
+    const options = item.modifierGroups.flatMap((group) =>
+      group.options.filter((option) =>
+        data.getAll(group.id).includes(option.id),
+      ),
+    );
+    setSubtotal(
+      item.priceMinor +
+        (variant?.priceDeltaMinor ?? 0) +
+        options.reduce((sum, option) => sum + option.priceDeltaMinor, 0),
+    );
+  }
+  const price = (amount: number) =>
+    (v2 ? menuPrice : money)(amount, currency, language);
   return (
     <form
       className="live-form dish-options"
+      data-v2={v2 || undefined}
+      onChange={
+        v2
+          ? (event) => updatePrice(new FormData(event.currentTarget))
+          : undefined
+      }
       onSubmit={(e) => {
         const data = form(e);
         const variant = item.variants.find(
@@ -146,25 +173,65 @@ function ItemOptions({
       )}
       {ordering && (
         <div className="live-grid">
+          {!v2 && (
+            <Field
+              label={t('Quantity', 'मात्रा')}
+              name="quantity"
+              type="number"
+              min={1}
+              max={20}
+              defaultValue={1}
+              required
+            />
+          )}
           <Field
-            label={t('Quantity', 'मात्रा')}
-            name="quantity"
-            type="number"
-            min={1}
-            max={20}
-            defaultValue={1}
-            required
-          />
-          <Field
-            label={t('Special instructions', 'विशेष निर्देश')}
+            label={
+              v2
+                ? t('Note for the kitchen', 'रसोई के लिए नोट')
+                : t('Special instructions', 'विशेष निर्देश')
+            }
             name="instructions"
             maxLength={240}
           />
         </div>
       )}
-      <button disabled={locked}>
-        {ordering ? t('Add to cart', 'कार्ट में जोड़ें') : 'Add to cart preview'}
-      </button>
+      {v2 ? (
+        <div className="v2-dish-buy">
+          <input type="hidden" name="quantity" value={quantity} />
+          <div className="v2-stepper">
+            <button
+              type="button"
+              aria-label={t('Remove one', 'एक घटाएँ')}
+              onClick={() => setQuantity(quantity - 1)}
+              disabled={quantity <= 1}
+            >
+              −
+            </button>
+            <output>{quantity}</output>
+            <button
+              type="button"
+              aria-label={t('Add one', 'एक बढ़ाएँ')}
+              onClick={() => setQuantity(quantity + 1)}
+              disabled={quantity >= 20}
+            >
+              +
+            </button>
+          </div>
+          <button
+            type="submit"
+            className="v2-button"
+            data-tone="primary"
+            disabled={locked}
+          >
+            {t('Add to order', 'ऑर्डर में जोड़ें')}{' '}
+            <strong>{price(subtotal * quantity)}</strong>
+          </button>
+        </div>
+      ) : (
+        <button disabled={locked}>
+          {ordering ? t('Add to cart', 'कार्ट में जोड़ें') : 'Add to cart preview'}
+        </button>
+      )}
     </form>
   );
 }
@@ -403,6 +470,112 @@ function DigitalMenu({
         .toLocaleLowerCase()
         .includes(query.trim().toLocaleLowerCase()),
   );
+  const contactFooter = presentation.data && (
+    <footer id="restaurant-contact" className="guest-admission">
+      {(banner || welcome) && <p>{banner || welcome}</p>}
+      <div className="live-actions">
+        {extras.data?.whatsapp && (
+          <a
+            href={shareWhatsApp(extras.data.message, extras.data.whatsapp)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
+          </a>
+        )}
+        {extras.data?.displayUrl && (
+          <a
+            href={shareWhatsApp(extras.data.displayUrl)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('Share menu', 'मेनू साझा करें')}
+          </a>
+        )}
+        {presentation.data.contactEmail && (
+          <a href={'mailto:' + presentation.data.contactEmail}>
+            {t('Email restaurant', 'ईमेल करें')}
+          </a>
+        )}
+        {presentation.data.contactPhone && (
+          <a href={'tel:' + presentation.data.contactPhone}>
+            {t('Call restaurant', 'फ़ोन करें')}
+          </a>
+        )}
+        {branding?.instagram && (
+          <a href={branding.instagram} rel="noreferrer">
+            Instagram
+          </a>
+        )}
+        {branding?.facebook && (
+          <a href={branding.facebook} rel="noreferrer">
+            Facebook
+          </a>
+        )}
+        {branding?.review && (
+          <a href={branding.review} rel="noreferrer">
+            {t('Leave a Google review', 'Google समीक्षा दें')}
+          </a>
+        )}
+      </div>
+      {!branding?.hidePlatform && (
+        <small>{presentation.data.platformName}</small>
+      )}
+    </footer>
+  );
+  if (
+    ordering &&
+    themeId === 'modern-minimal' &&
+    !visual &&
+    !presentation.pending
+  ) {
+    return (
+      <GuestV2
+        menu={menu}
+        qrToken={qrToken}
+        reload={reload}
+        cart={cart}
+        setCart={setCart}
+        guestToken={guestToken}
+        setGuestToken={setGuestToken}
+        closed={closed}
+        setClosed={setClosed}
+        locked={locked}
+        setLocked={setLocked}
+        hindi={hindi}
+        setHindi={setHindi}
+        items={items}
+        setItems={setItems}
+        cursor={cursor}
+        setCursor={setCursor}
+        featured={extras.data?.suggestions.featured ?? []}
+        automation={automation}
+        contact={contactFooter}
+        options={(item, add) => (
+          <ItemOptions
+            item={item}
+            currency={restaurant.currency}
+            language={language}
+            ordering
+            locked={locked}
+            t={t}
+            add={add}
+            v2
+          />
+        )}
+        admission={(onSession) => (
+          <Guest
+            menu={menu}
+            qrToken={qrToken}
+            onSession={onSession}
+            closed={closed}
+            reload={reload}
+            t={t}
+          />
+        )}
+      />
+    );
+  }
   const style = {
     '--guest-surface': menu.theme.config.tokens.surface,
     '--guest-ink': menu.theme.config.tokens.foreground,
@@ -899,59 +1072,7 @@ function DigitalMenu({
               : t('Join table', 'टेबल से जुड़ें')}
         </a>
       )}
-      {presentation.data && (
-        <footer id="restaurant-contact" className="guest-admission">
-          {(banner || welcome) && <p>{banner || welcome}</p>}
-          <div className="live-actions">
-            {extras.data?.whatsapp && (
-              <a
-                href={shareWhatsApp(extras.data.message, extras.data.whatsapp)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
-              </a>
-            )}
-            {extras.data?.displayUrl && (
-              <a
-                href={shareWhatsApp(extras.data.displayUrl)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('Share menu', 'मेनू साझा करें')}
-              </a>
-            )}
-            {presentation.data.contactEmail && (
-              <a href={'mailto:' + presentation.data.contactEmail}>
-                {t('Email restaurant', 'ईमेल करें')}
-              </a>
-            )}
-            {presentation.data.contactPhone && (
-              <a href={'tel:' + presentation.data.contactPhone}>
-                {t('Call restaurant', 'फ़ोन करें')}
-              </a>
-            )}
-            {branding?.instagram && (
-              <a href={branding.instagram} rel="noreferrer">
-                Instagram
-              </a>
-            )}
-            {branding?.facebook && (
-              <a href={branding.facebook} rel="noreferrer">
-                Facebook
-              </a>
-            )}
-            {branding?.review && (
-              <a href={branding.review} rel="noreferrer">
-                {t('Leave a Google review', 'Google समीक्षा दें')}
-              </a>
-            )}
-          </div>
-          {!branding?.hidePlatform && (
-            <small>{presentation.data.platformName}</small>
-          )}
-        </footer>
-      )}
+      {contactFooter}
     </article>
   );
 }

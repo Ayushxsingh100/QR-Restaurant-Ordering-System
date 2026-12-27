@@ -1,3 +1,4 @@
+import OwnerToday from './OwnerToday.tsx';
 import { useState } from 'react';
 import { api, money } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
@@ -712,12 +713,13 @@ export default function BusinessWorkspace({
   scope,
   owner,
   appearanceChanged,
-}: Access & { owner: boolean; appearanceChanged: () => void }) {
+  openOperations,
+}: Access & {
+  owner: boolean;
+  appearanceChanged: () => void;
+  openOperations: () => void;
+}) {
   const [tab, setTab] = useState('overview');
-  const summary = useRead(
-    (signal) => api('businessSummary', { token, params: scope, signal }),
-    scope.branchId,
-  );
   const tabs = [
     'overview',
     'analytics',
@@ -739,45 +741,11 @@ export default function BusinessWorkspace({
         ))}
       </nav>
       {tab === 'overview' && (
-        <section className="product-overview" aria-labelledby="overview-title">
-          <header className="product-page-title">
-            <div>
-              <h2 id="overview-title">Today’s restaurant activity</h2>
-              <p>
-                {new Intl.DateTimeFormat(undefined, {
-                  dateStyle: 'full',
-                }).format(new Date())}
-              </p>
-            </div>
-            <button type="button" onClick={() => setTab('analytics')}>
-              View analytics <span aria-hidden="true">↗</span>
-            </button>
-          </header>
-          <ReadStatus {...summary} />
-          {summary.data && (
-            <>
-              <ReportCards report={summary.data} />
-              <div className="overview-details">
-                <Chart
-                  title="Popular dishes"
-                  items={summary.data.items.slice(0, 5).map((item) => ({
-                    label: item.label,
-                    amount: item.quantity,
-                  }))}
-                />
-                <Chart
-                  title="Orders by hour"
-                  items={summary.data.hours
-                    .filter((hour) => hour.orders)
-                    .map((hour) => ({
-                      label: String(hour.hour).padStart(2, '0') + ':00',
-                      amount: hour.orders,
-                    }))}
-                />
-              </div>
-            </>
-          )}
-        </section>
+        <OwnerToday
+          token={token}
+          scope={scope}
+          openOperations={openOperations}
+        />
       )}
       {tab === 'analytics' && (
         <Analytics token={token} scope={scope} owner={owner} />
