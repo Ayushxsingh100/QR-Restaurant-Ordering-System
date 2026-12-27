@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import {
   contractVersion,
+  founderPasskeyOperations,
   phase1Endpoints,
   phaseErrorSchema,
   phase1Implemented,
@@ -70,7 +71,10 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
   }
   const content =
     operationId === 'publicMedia'
-      ? { 'image/webp': { schema: { type: 'string', format: 'binary' } } }
+      ? {
+          'image/webp': { schema: { type: 'string', format: 'binary' } },
+          'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+        }
       : {
           'application/json': {
             schema: schema(endpoint.response),
@@ -91,15 +95,20 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
     operationId,
     description: authorization[endpoint.access],
     'x-dineflow-access': endpoint.access,
-    'x-implementation-status': phase1Implemented.includes(operationId)
-      ? 'implemented'
-      : Object.hasOwn(orderingEndpoints, operationId)
-        ? 'requires-ordering-migration'
-        : Object.hasOwn(businessEndpoints, operationId)
-          ? 'requires-business-migration'
-          : Object.hasOwn(automationEndpoints, operationId)
-            ? 'requires-automation-migration'
-            : 'planned',
+    'x-implementation-status':
+      operationId === 'operationsRealtime'
+        ? 'requires-cloud-realtime-configuration'
+        : founderPasskeyOperations.includes(operationId)
+          ? 'requires-founder-passkey-migration-and-https'
+          : phase1Implemented.includes(operationId)
+            ? 'implemented'
+            : Object.hasOwn(orderingEndpoints, operationId)
+              ? 'requires-ordering-migration'
+              : Object.hasOwn(businessEndpoints, operationId)
+                ? 'requires-business-migration'
+                : Object.hasOwn(automationEndpoints, operationId)
+                  ? 'requires-automation-migration'
+                  : 'planned',
     security: endpoint.access === 'public' ? [] : [{ opaqueBearer: [] }],
     ...(params.length ? { parameters: params } : {}),
     ...(endpoint.body

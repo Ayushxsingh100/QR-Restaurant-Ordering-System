@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import sharp from 'sharp';
 import { id, scopeSchema } from '@dineflow/contracts';
 import type { Scope } from '@dineflow/contracts';
 import { z } from 'zod';
@@ -41,6 +40,11 @@ export function localMedia(directory: string): MediaStore {
 }
 
 let activeDecoders = 0;
+
+export function mediaType(data: Uint8Array): 'image/jpeg' | 'image/webp' {
+  return data[0] === 0xff && data[1] === 0xd8 ? 'image/jpeg' : 'image/webp';
+}
+
 async function optimize(data: Buffer) {
   if (data.length > 2_097_152) fail(413, 'TOO_LARGE', 'Media exceeds 2 MiB');
   const raster =
@@ -62,6 +66,7 @@ async function optimize(data: Buffer) {
     );
   activeDecoders += 1;
   try {
+    const { default: sharp } = await import('sharp');
     const image = sharp(data, {
       limitInputPixels: 16_000_000,
       failOn: 'warning',
@@ -105,7 +110,21 @@ async function optimize(data: Buffer) {
 
 export async function upload(ctx: Context<'uploadMedia'>) {
   await authorized(ctx, async () => true);
-  const image = await optimize(Buffer.from(ctx.body.data, 'base64'));
+  if (ctx.runtime.enforceCapacity) {
+    const measured = await ctx.runtime.capacity?.().catch(() => undefined);
+    if (
+      !measured ||
+      Math.max(measured.database.percent ?? 0, measured.storage.percent) >= 95
+    )
+      fail(
+        503,
+        'UNAVAILABLE',
+        'Uploads are paused while infrastructure capacity is reviewed',
+      );
+  }
+  const image = await (ctx.runtime.optimizeImage ?? optimize)(
+    Buffer.from(ctx.body.data, 'base64'),
+  );
   const mediaId = randomUUID();
   const filename = ctx.body.filename.replace(/[^\p{L}\p{N}._ -]/gu, '_');
   return authorized(ctx, async ({ db, actor }) => {
@@ -141,7 +160,7 @@ export async function upload(ctx: Context<'uploadMedia'>) {
     return {
       id: mediaId,
       filename,
-      contentType: 'image/webp' as const,
+      contentType: mediaType(image.data),
       byteLength: image.data.length,
       width: image.info.width,
       height: image.info.height,

@@ -23,6 +23,11 @@ export interface MediaStore {
   remove(id: string): Promise<void>;
 }
 
+export type OptimizeImage = (input: Buffer) => Promise<{
+  data: Buffer;
+  info: { width: number; height: number };
+}>;
+
 export interface Runtime {
   readonly ordering?: boolean;
   readonly business?: boolean;
@@ -43,6 +48,20 @@ export interface Runtime {
   readonly key: Buffer;
   readonly publicUrl: URL;
   readonly media: MediaStore;
+  readonly optimizeImage?: OptimizeImage;
+  readonly founderPasskeys?: boolean;
+  readonly standaloneOnly?: boolean;
+  readonly passkeyStorage?: boolean;
+  readonly operationsRealtime?: (
+    scope: Scope,
+    actor: Actor,
+  ) => {
+    project: string;
+    publicKey: string;
+    topic: string;
+    accessToken: string;
+    expiresAt: string;
+  };
 }
 
 export interface Actor {
@@ -113,7 +132,9 @@ export function setFlag(
     | 'inventory'
     | 'notification_recipient'
     | 'technical_worker'
-    | 'push_worker',
+    | 'push_worker'
+    | 'passkey_identity'
+    | 'passkey_credential',
   value: string,
 ) {
   return db.query('SELECT set_config($1, $2, true)', [

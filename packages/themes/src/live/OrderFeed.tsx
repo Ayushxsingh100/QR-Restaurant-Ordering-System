@@ -303,6 +303,7 @@ export default function OrderFeed({
       }),
     scope.branchId + ':' + JSON.stringify(filters) + ':' + cursor,
     filters.view === 'active' ? 6000 : 20000,
+    filters.view === 'active' ? { token, scope } : undefined,
   );
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);

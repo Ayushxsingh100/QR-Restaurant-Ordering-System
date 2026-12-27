@@ -270,7 +270,7 @@ export const menuItem = z.strictObject({
 export const mediaResponse = z.strictObject({
   id,
   filename: name,
-  contentType: z.literal('image/webp'),
+  contentType: z.enum(['image/webp', 'image/jpeg']),
   byteLength: z.int().min(1),
   width: z.int().min(1),
   height: z.int().min(1),
@@ -352,6 +352,28 @@ type Endpoint = {
 
 const restaurantPath = '/v1/restaurants/{restaurantId}';
 const branchPath = `${restaurantPath}/branches/{branchId}`;
+
+const passkeyTicket = z.string().min(32).max(2048);
+const passkeyOptions = z.strictObject({
+  ticket: passkeyTicket,
+  options: z.record(z.string(), z.unknown()),
+});
+const passkeyProof = z.strictObject({
+  ticket: passkeyTicket,
+  response: z.looseObject({
+    id: z.string().regex(/^[A-Za-z0-9_-]{16,1024}$/),
+    rawId: z.string().regex(/^[A-Za-z0-9_-]{16,1024}$/),
+    type: z.literal('public-key'),
+    response: z.record(z.string(), z.unknown()),
+  }),
+});
+export const founderPasskeyOperations = [
+  'founderPasskeyBegin',
+  'founderPasskeyVerify',
+  'founderPasskeyRegisterBegin',
+  'founderPasskeyRegisterVerify',
+  'founderPasskeyRevoke',
+] as const;
 
 export const phase1Endpoints = {
   ...businessEndpoints,
@@ -695,6 +717,56 @@ export const phase1Endpoints = {
     access: 'public',
     query: z.strictObject({ ticket: z.string().min(40).max(500) }),
     response: z.string(),
+  },
+  founderPasskeyBegin: {
+    method: 'POST',
+    path: '/v1/auth/passkeys/options',
+    access: 'public',
+    response: passkeyOptions,
+  },
+  founderPasskeyVerify: {
+    method: 'POST',
+    path: '/v1/auth/passkeys/verify',
+    access: 'public',
+    body: passkeyProof,
+    response: z.strictObject({
+      status: z.literal('mfa-verification'),
+      challenge: token,
+      expiresAt: z.iso.datetime(),
+    }),
+  },
+  founderPasskeyRegisterBegin: {
+    method: 'POST',
+    path: '/v1/auth/passkeys/registration-options',
+    access: 'founder',
+    response: passkeyOptions,
+  },
+  founderPasskeyRegisterVerify: {
+    method: 'POST',
+    path: '/v1/auth/passkeys/register',
+    access: 'founder',
+    body: passkeyProof,
+    response: ok,
+  },
+  founderPasskeyRevoke: {
+    method: 'DELETE',
+    path: '/v1/auth/passkeys',
+    access: 'founder',
+    response: ok,
+  },
+  operationsRealtime: {
+    method: 'GET',
+    path: `${branchPath}/operations-realtime`,
+    access: 'service',
+    response: z.strictObject({
+      project: z.string().regex(/^[a-z0-9]{20}$/),
+      publicKey: z.string().min(16).max(2048),
+      topic: z
+        .string()
+        .regex(/^dineflow:operations:[0-9a-f-]{36}:[0-9a-f-]{36}$/),
+      accessToken: z.string().min(32).max(4096),
+      expiresAt: z.iso.datetime(),
+    }),
   },
 } as const satisfies Record<string, Endpoint>;
 

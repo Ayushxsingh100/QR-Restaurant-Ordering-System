@@ -185,6 +185,7 @@ function Sessions({
       }),
     scope.branchId + ':' + cursor,
     12000,
+    { token, scope },
   );
   return (
     <Panel
@@ -236,6 +237,7 @@ function Service({ token, scope }: Props) {
       }),
     scope.branchId + ':' + cursor,
     9000,
+    { token, scope },
   );
   const task = useTask();
   const kinds = {
@@ -313,6 +315,7 @@ export default function Operations({ token, scope }: Props) {
     (signal) => api('roomSummary', { token, params: scope, signal }),
     scope.branchId,
     18000,
+    { token, scope },
   );
   const [page, setPage] = useState<'orders' | 'tables' | 'service'>('orders');
   const [table, setTable] = useState<string>();

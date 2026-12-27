@@ -1,0 +1,80 @@
+# Install in .github/workflows only in the dedicated private backup repository.
+name: DineFlow cloud backup
+
+on:
+  schedule:
+    - cron: '43 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: dineflow-encrypted-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      DINEFLOW_PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.14.0'
+      - name: Check storage budget and prepare an isolated restore database
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          used=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .size_in_bytes' | awk '{s += $1} END {printf "%.0f\n", s}')
+          test "$used" -le 240000000
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-17
+          sudo pg_ctlcluster 17 main start
+          restore_password=$(openssl rand -hex 32)
+          echo "::add-mask::$restore_password"
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "CREATE ROLE dineflow_restore LOGIN SUPERUSER PASSWORD '$restore_password'"
+          sudo -u postgres createdb -O dineflow_restore dineflow_restore
+          echo "DINEFLOW_RESTORE_DATABASE_URL=postgresql://dineflow_restore:$restore_password@127.0.0.1:5432/dineflow_restore" >> "$GITHUB_ENV"
+      - name: Encrypt the database and media
+        env:
+          DINEFLOW_BACKUP_DIR: ${{ runner.temp }}/dineflow-encrypted
+          DINEFLOW_SUPABASE_PROJECT: ${{ vars.DINEFLOW_SUPABASE_PROJECT }}
+          DINEFLOW_MEDIA_BUCKET: ${{ vars.DINEFLOW_MEDIA_BUCKET }}
+          DINEFLOW_BACKUP_DATABASE_URL: ${{ secrets.DINEFLOW_BACKUP_DATABASE_URL }}
+          DINEFLOW_BACKUP_STORAGE_KEY: ${{ secrets.DINEFLOW_BACKUP_STORAGE_KEY }}
+          DINEFLOW_BACKUP_KEY: ${{ secrets.DINEFLOW_BACKUP_KEY }}
+          DINEFLOW_PG_CA_PEM: ${{ secrets.DINEFLOW_PG_CA_PEM }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export PGSSLROOTCERT="$RUNNER_TEMP/dineflow-pg-ca.pem"
+          printf '%s\n' "$DINEFLOW_PG_CA_PEM" > "$PGSSLROOTCERT"
+          trap 'rm -f -- "$PGSSLROOTCERT"' EXIT
+          node scripts/cloud-backup.mjs create
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: encrypted
+        with:
+          name: dineflow-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/dineflow-encrypted/*.dqb
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Prepare the download directory
+        run: install -m 0700 -d "$RUNNER_TEMP/dineflow-restore"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: dineflow-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/dineflow-restore
+      - name: Restore the downloaded archive
+        env:
+          DINEFLOW_BACKUP_DIR: ${{ runner.temp }}/dineflow-restore
+          DINEFLOW_BACKUP_KEY: ${{ secrets.DINEFLOW_BACKUP_KEY }}
+        run: node scripts/cloud-backup.mjs restore-check

@@ -6,6 +6,14 @@ const itemId = '10000000-0000-4000-8000-000000000011';
 
 // Synthetic UI fixtures. Tokens are placeholders and authenticate nowhere.
 export const phase1Fixtures = {
+  operationsRealtime: {
+    project: 'abcdefghijklmnopqrst',
+    publicKey: 'sb_publishable_synthetic_fixture_only',
+    topic:
+      'dineflow:operations:10000000-0000-4000-8000-000000000010:10000000-0000-4000-8000-000000000011',
+    accessToken: 'synthetic-placeholder-never-authenticates',
+    expiresAt: '2030-01-01T12:05:00Z',
+  } satisfies z.output<typeof phase1Endpoints.operationsRealtime.response>,
   login: {
     status: 'mfa-verification',
     challenge: 'a'.repeat(43),

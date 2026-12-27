@@ -5,6 +5,7 @@ import {
   businessEndpoints,
   automationEndpoints,
   id,
+  founderPasskeyOperations,
   orderingEndpoints,
   phase1Endpoints,
   phase1Implemented,
@@ -12,15 +13,16 @@ import {
 import type { Phase1Operation } from '@dineflow/contracts';
 import openapi from '../../../../docs/phase-1/openapi.v1.json' with { type: 'json' };
 import { authHandlers } from './auth.ts';
+import { passkeyHandlers } from './passkeys.ts';
 import { diningHandlers } from './dining.ts';
-import { mediaScope, readMedia, upload } from './media.ts';
+import { mediaScope, mediaType, readMedia, upload } from './media.ts';
 import { menuHandlers } from './menu.ts';
 import { organizationHandlers } from './organization.ts';
 import { phaseErrorResponse, routeStatus } from './route-errors.ts';
 import { PhaseError, fail, setScope } from './runtime.ts';
 import type { Runtime } from './runtime.ts';
 import type { Context, Handlers } from './request.ts';
-import { parameter } from './request.ts';
+import { authorized, parameter, scopeOf } from './request.ts';
 import { themeHandlers } from './themes.ts';
 import { orderingHandlers } from './ordering.ts';
 import { businessHandlers } from './business.ts';
@@ -30,6 +32,7 @@ import { notificationWorker } from './browser-push.ts';
 type RoutedOperation = Exclude<Phase1Operation, 'capabilities' | 'publicMedia'>;
 const handlers: Handlers<RoutedOperation> = {
   ...authHandlers,
+  ...passkeyHandlers,
   ...diningHandlers,
   ...menuHandlers,
   ...organizationHandlers,
@@ -38,6 +41,14 @@ const handlers: Handlers<RoutedOperation> = {
   ...businessHandlers,
   ...automationHandlers,
   uploadMedia: upload,
+  operationsRealtime(ctx) {
+    return authorized(ctx, async (access) => {
+      const issue = ctx.runtime.operationsRealtime;
+      if (!issue)
+        fail(404, 'NOT_FOUND', 'Live operations updates are unavailable');
+      return issue(scopeOf(access), access.actor);
+    });
+  },
 };
 
 function singleHeader(request: FastifyRequest, name: string) {
@@ -56,6 +67,8 @@ function parse<T extends z.ZodType>(schema: T, input: unknown): z.output<T> {
 }
 
 function rate(key: Phase1Operation) {
+  if (founderPasskeyOperations.some((operation) => operation === key))
+    return 12;
   if (
     key === 'orderSubmission' ||
     key === 'requestService' ||
@@ -122,7 +135,12 @@ export async function registerPhase1(
             key,
             key === 'capabilities' ||
             (runtime &&
-              (phase1Implemented.includes(key as Phase1Operation) ||
+              ((key === 'operationsRealtime' && runtime.operationsRealtime) ||
+                (runtime.founderPasskeys &&
+                  founderPasskeyOperations.some(
+                    (operation) => operation === key,
+                  )) ||
+                phase1Implemented.includes(key as Phase1Operation) ||
                 (runtime.ordering &&
                   Object.hasOwn(orderingEndpoints, key) &&
                   (key !== 'kitchenUndo' || runtime.releaseStorage)) ||
@@ -173,23 +191,19 @@ export async function registerPhase1(
               'CAPABILITY_UNAVAILABLE',
               'Automation storage is not enabled',
             );
-          if (
-            runtime.enforceCapacity &&
-            (key === 'onboard' || key === 'uploadMedia')
-          ) {
+          if (runtime.enforceCapacity && key === 'onboard') {
             const measured = await runtime.capacity?.().catch(() => undefined);
-            const limit = key === 'onboard' ? 85 : 95;
             if (
               !measured ||
               Math.max(
                 measured.database.percent ?? 0,
                 measured.storage.percent,
-              ) >= limit
+              ) >= 85
             )
               fail(
                 503,
                 'UNAVAILABLE',
-                'New onboarding or uploads are paused while infrastructure capacity is reviewed',
+                'New onboarding is paused while infrastructure capacity is reviewed',
               );
           }
           const params = parse(z.record(z.string(), id), request.params ?? {});
@@ -219,7 +233,7 @@ export async function registerPhase1(
               await setScope(db, scope);
               return readMedia(runtime, db, mediaId);
             });
-            return reply.type('image/webp').send(Buffer.from(data));
+            return reply.type(mediaType(data)).send(Buffer.from(data));
           }
 
           const handler = handlers[key as RoutedOperation] as unknown as (

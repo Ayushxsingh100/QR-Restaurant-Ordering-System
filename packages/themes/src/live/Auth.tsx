@@ -14,6 +14,10 @@ import {
 import type { AppSurface } from './ui.tsx';
 import { ChefHat, Eye, EyeOff, LayoutGrid, Utensils } from 'lucide-react';
 import qrcode from 'qrcode-generator';
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 
 type Session = Output<'verifyMfa'>;
 type Challenge = Extract<Output<'login'>, { challenge: string }>;
@@ -109,8 +113,20 @@ export function Auth({
   const [session, setSession] = useState<Session>();
   const [event, setEvent] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
+  const [passkeys, setPasskeys] = useState(false);
   const task = useTask();
   const needsFounder = surface === 'founder';
+  useEffect(() => {
+    if (!needsFounder || !window.PublicKeyCredential) return;
+    const controller = new AbortController();
+    void api('capabilities', { signal: controller.signal })
+      .then(({ capabilities }) => {
+        if (!controller.signal.aborted)
+          setPasskeys(capabilities.founderPasskeyBegin === 'implemented');
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [needsFounder]);
   const expiry = session?.expiresAt ?? challenge?.expiresAt;
   useEffect(() => {
     if (!expiry) return;
@@ -201,35 +217,105 @@ export function Auth({
         }
       >
         {screen === 'recovery-code' ? (
-          <Panel
-            title="Create a recovery code"
-            intro="Store the returned code securely offline. Creating a new code replaces the previous one."
-          >
-            <form
-              className="live-form"
-              onSubmit={(e) => {
-                const password = value(form(e), 'password');
-                e.currentTarget.reset();
-                void task.run(async () =>
-                  setRecoveryCode(
-                    (
-                      await api('issueRecovery', {
-                        token: session.accessToken,
-                        body: { password },
-                      })
-                    ).recoveryCode,
-                  ),
-                );
-              }}
+          <>
+            <Panel
+              title="Create a recovery code"
+              intro="Store the returned code securely offline. Creating a new code replaces the previous one."
             >
-              <Password label="Confirm password" />
-              <button disabled={task.busy}>Create recovery code</button>
-            </form>
-            <TaskStatus task={task} />
-            {recoveryCode && (
-              <output className="live-secret">{recoveryCode}</output>
+              <form
+                className="live-form"
+                onSubmit={(e) => {
+                  const password = value(form(e), 'password');
+                  e.currentTarget.reset();
+                  void task.run(async () =>
+                    setRecoveryCode(
+                      (
+                        await api('issueRecovery', {
+                          token: session.accessToken,
+                          body: { password },
+                        })
+                      ).recoveryCode,
+                    ),
+                  );
+                }}
+              >
+                <Password label="Confirm password" />
+                <button disabled={task.busy}>Create recovery code</button>
+              </form>
+              <TaskStatus task={task} />
+              {recoveryCode && (
+                <output className="live-secret">{recoveryCode}</output>
+              )}
+            </Panel>
+            {passkeys && (
+              <Panel
+                title="Passkeys"
+                intro="Use a passkey in place of your password. Your authenticator code is still required."
+              >
+                <div className="live-actions">
+                  <button
+                    type="button"
+                    disabled={task.busy}
+                    onClick={() =>
+                      void task.run(async () => {
+                        const account = { token: session.accessToken };
+                        const { startRegistration } =
+                          await import('@simplewebauthn/browser');
+                        const options = await api(
+                          'founderPasskeyRegisterBegin',
+                          account,
+                        );
+                        const response = await startRegistration({
+                          optionsJSON:
+                            options.options as unknown as PublicKeyCredentialCreationOptionsJSON,
+                        });
+                        await api('founderPasskeyRegisterVerify', {
+                          ...account,
+                          body: {
+                            ticket: options.ticket,
+                            response: {
+                              ...response,
+                              response: { ...response.response },
+                            },
+                          },
+                        });
+                        setEvent('Passkey added.');
+                      })
+                    }
+                  >
+                    Add a passkey
+                  </button>
+                </div>
+                <details>
+                  <summary>Remove all passkeys</summary>
+                  <p>
+                    This removes all enrolled passkeys and signs out all founder
+                    sessions.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={task.busy}
+                    onClick={() =>
+                      void task.run(async () => {
+                        await api('founderPasskeyRevoke', {
+                          token: session.accessToken,
+                        });
+                        setSession(undefined);
+                        setScreen('login');
+                        setRecoveryCode('');
+                        setEvent(
+                          'Passkeys removed. Sign in with your password and authenticator.',
+                        );
+                      })
+                    }
+                  >
+                    Remove passkeys and sign out
+                  </button>
+                </details>
+                {event && <p role="status">{event}</p>}
+              </Panel>
             )}
-          </Panel>
+          </>
         ) : (
           children(session.accessToken, tools)
         )}
@@ -424,6 +510,36 @@ export function Auth({
                       ? 'Change password'
                       : 'Sign in'}
               </button>
+              {passkeys && !challenge && screen === 'login' && (
+                <button
+                  type="button"
+                  disabled={task.busy}
+                  onClick={() =>
+                    void task.run(async () => {
+                      const { startAuthentication } =
+                        await import('@simplewebauthn/browser');
+                      const options = await api('founderPasskeyBegin');
+                      const response = await startAuthentication({
+                        optionsJSON:
+                          options.options as unknown as PublicKeyCredentialRequestOptionsJSON,
+                      });
+                      setChallenge(
+                        await api('founderPasskeyVerify', {
+                          body: {
+                            ticket: options.ticket,
+                            response: {
+                              ...response,
+                              response: { ...response.response },
+                            },
+                          },
+                        }),
+                      );
+                    })
+                  }
+                >
+                  Sign in with a passkey
+                </button>
+              )}
             </form>
             <TaskStatus task={task} />
             <div className="live-actions live-auth-nav">

@@ -12,6 +12,11 @@ import { fail } from './runtime.ts';
 const work = { N: 1 << 17, r: 8, p: 1, maxmem: 160 * 1024 * 1024 };
 const dummy = `scrypt-v1.${Buffer.alloc(16).toString('base64url')}.${Buffer.alloc(32).toString('base64url')}`;
 let activePasswordJobs = 0;
+let passwordJobLimit = 2;
+
+export function restrictPasswordConcurrency() {
+  passwordJobLimit = 1;
+}
 
 export const newSecret = () => randomBytes(32).toString('base64url');
 export const digest = (value: string) =>
@@ -32,7 +37,7 @@ export function equals(first: string, second: string) {
 }
 
 async function passwordKey(password: string, salt: Buffer): Promise<Buffer> {
-  if (activePasswordJobs >= 2)
+  if (activePasswordJobs >= passwordJobLimit)
     fail(429, 'RATE_LIMITED', 'Authentication capacity reached. Retry shortly');
   activePasswordJobs += 1;
   try {

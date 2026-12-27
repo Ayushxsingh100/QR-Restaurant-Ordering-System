@@ -205,6 +205,12 @@ export const organizationHandlers: Handlers<
 > = {
   onboard(ctx) {
     return authorized(ctx, async ({ actor, db }) => {
+      if (ctx.runtime.standaloneOnly && ctx.body.mode !== 'standalone')
+        fail(
+          409,
+          'CAPABILITY_UNAVAILABLE',
+          'This deployment supports standalone restaurants',
+        );
       const header = idempotencyKeySchema.safeParse(ctx.idempotencyKey);
       if (!header.success)
         fail(

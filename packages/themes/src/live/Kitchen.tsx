@@ -348,6 +348,7 @@ function KitchenBoard({
     (signal) => readBoard(token, scope, signal),
     scope.branchId,
     3500,
+    { token, scope },
   );
   useEffect(() => setPatched(undefined), [request.data]);
 

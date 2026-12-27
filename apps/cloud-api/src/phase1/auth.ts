@@ -352,6 +352,13 @@ export const authHandlers: Handlers<
         [key, user.id],
       );
       if (!consumed) return invalidCredentials();
+      if (runtime.passkeyStorage) {
+        await setFlag(db, 'passkey_identity', user.id);
+        await db.query(
+          'DELETE FROM dineflow.founder_passkeys WHERE identity_id=$1',
+          [user.id],
+        );
+      }
       await db.query(
         'UPDATE dineflow.identities SET password_hash=$2 WHERE identity_id=$1',
         [user.id, newHash],

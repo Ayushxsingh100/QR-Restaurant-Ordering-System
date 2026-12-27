@@ -164,6 +164,7 @@ async function sqliteSnapshot(source, destination) {
 export async function backupRelease({
   url,
   media,
+  readCloudMedia,
   edge,
   directory,
   key,
@@ -172,8 +173,11 @@ export async function backupRelease({
 }) {
   const started = Date.now();
   const destination = await privateDir(directory);
-  const mediaSource = await realpath(media);
-  if (within(mediaSource, destination) || within(destination, mediaSource))
+  const mediaSource = readCloudMedia ? undefined : await realpath(media);
+  if (
+    mediaSource &&
+    (within(mediaSource, destination) || within(destination, mediaSource))
+  )
     throw new Error('Keep backups and live media in separate directories');
   if (!Number.isInteger(keep) || keep < 2 || keep > 720)
     throw new Error('Retain between 2 and 720 backup files');
@@ -205,15 +209,23 @@ export async function backupRelease({
     const files = ['database.dump'];
     for (const id of await mediaIds(url)) {
       const name = id + '.webp';
-      const source = join(mediaSource, name);
-      const info = await lstat(source);
-      if (!info.isFile() || info.isSymbolicLink())
-        throw new Error('Media is missing or is not a regular file');
-      await copyFile(
-        source,
-        join(archivedMedia, name),
-        constants.COPYFILE_EXCL,
-      );
+      if (readCloudMedia) {
+        const data = await readCloudMedia(id);
+        await writeFile(join(archivedMedia, name), data, {
+          flag: 'wx',
+          mode: 0o600,
+        });
+      } else {
+        const source = join(mediaSource, name);
+        const info = await lstat(source);
+        if (!info.isFile() || info.isSymbolicLink())
+          throw new Error('Media is missing or is not a regular file');
+        await copyFile(
+          source,
+          join(archivedMedia, name),
+          constants.COPYFILE_EXCL,
+        );
+      }
       files.push('media/' + name);
     }
     if (edge) {

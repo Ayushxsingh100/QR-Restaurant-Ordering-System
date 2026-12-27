@@ -51,14 +51,26 @@ const settings = z.object({
     .default(1560),
 });
 
-export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
+type CloudStorage = {
+  media: Runtime['media'];
+  optimizeImage: NonNullable<Runtime['optimizeImage']>;
+  storageUsage: () => Promise<{ bytes: number; budget: number }>;
+  ca: string;
+};
+
+export async function phase1Connection(
+  env: NodeJS.ProcessEnv = process.env,
+  cloud?: CloudStorage,
+) {
   if (!env.DINEFLOW_DATABASE_URL && !env.DINEFLOW_LOOKUP_DATABASE_URL)
     return undefined;
-  const config = settings.parse(env);
+  const config = settings.parse(
+    cloud ? { ...env, DINEFLOW_MEDIA_DIR: 'managed' } : env,
+  );
   const production = env.DINEFLOW_DEPLOYMENT === 'production';
   if (
     production &&
-    (!isAbsolute(config.DINEFLOW_MEDIA_DIR) ||
+    ((!cloud && !isAbsolute(config.DINEFLOW_MEDIA_DIR)) ||
       new Set(Buffer.from(config.DINEFLOW_SECRET_KEY, 'base64url')).size < 8)
   )
     throw new Error(
@@ -75,14 +87,16 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       'Phase 1 requires two PostgreSQL logins to the same database',
     );
   }
-  const ca = config.DINEFLOW_PG_CA_FILE
-    ? await readFile(config.DINEFLOW_PG_CA_FILE, 'utf8')
-    : undefined;
+  const ca =
+    cloud?.ca ||
+    (config.DINEFLOW_PG_CA_FILE
+      ? await readFile(config.DINEFLOW_PG_CA_FILE, 'utf8')
+      : undefined);
   const options = (url: URL, max: number) => ({
     connectionString: url.href,
     application_name: 'dineflow-phase-1',
     max,
-    idleTimeoutMillis: 30_000,
+    idleTimeoutMillis: cloud ? 5_000 : 30_000,
     connectionTimeoutMillis: 3_000,
     query_timeout: 6_000,
     ssl:
@@ -90,8 +104,9 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
         ? false
         : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
   });
-  const pool = new pg.Pool(options(applicationUrl, 8));
-  const lookup = new pg.Pool(options(lookupUrl, 3));
+  const poolSize = cloud ? 1 : 8;
+  const pool = new pg.Pool(options(applicationUrl, poolSize));
+  const lookup = new pg.Pool(options(lookupUrl, cloud ? 1 : 3));
   for (const instance of [pool, lookup])
     instance.on('error', () =>
       process.stderr.write('A PostgreSQL idle connection failed.\n'),
@@ -111,8 +126,9 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       business: boolean;
       automation: boolean;
       release: boolean;
+      passkeys: boolean;
     }>(
-      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release",
+      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release, to_regclass('dineflow.founder_passkeys') IS NOT NULL AS passkeys",
     );
     if (
       production &&
@@ -124,8 +140,19 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       )
     )
       throw new Error('Production schema is incomplete');
-    await mkdir(config.DINEFLOW_MEDIA_DIR, { recursive: true, mode: 0o700 });
-    await access(config.DINEFLOW_MEDIA_DIR, constants.W_OK);
+    if (!cloud) {
+      await mkdir(config.DINEFLOW_MEDIA_DIR, { recursive: true, mode: 0o700 });
+      await access(config.DINEFLOW_MEDIA_DIR, constants.W_OK);
+    }
+    const storageUsage =
+      cloud?.storageUsage ??
+      (async () => {
+        const fs = await statfs(config.DINEFLOW_MEDIA_DIR);
+        return {
+          bytes: (fs.blocks - fs.bavail) * fs.bsize,
+          budget: fs.blocks * fs.bsize,
+        };
+      });
     let capacitySample:
       ReturnType<NonNullable<Runtime['capacity']>> | undefined;
     let nextSample = 0;
@@ -136,12 +163,10 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
         pool.query<{ bytes: number }>(
           'SELECT pg_database_size(current_database())::float8 AS bytes',
         ),
-        statfs(config.DINEFLOW_MEDIA_DIR),
-      ]).then(([db, fs]) => {
+        storageUsage(),
+      ]).then(([db, storage]) => {
         const bytes = db.rows[0]?.bytes ?? 0;
         const budget = config.DINEFLOW_DATABASE_BUDGET_BYTES ?? null;
-        const disk = fs.blocks * fs.bsize;
-        const used = (fs.blocks - fs.bavail) * fs.bsize;
         return {
           database: {
             bytes,
@@ -149,9 +174,8 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
             percent: budget ? Math.floor((bytes / budget) * 100) : null,
           },
           storage: {
-            bytes: used,
-            budget: disk,
-            percent: Math.floor((used / disk) * 100),
+            ...storage,
+            percent: Math.floor((storage.bytes / storage.budget) * 100),
           },
         };
       });
@@ -163,12 +187,16 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       business: schema?.business === true,
       automation: schema?.automation === true,
       releaseStorage: schema?.release === true,
+      passkeyStorage: schema?.passkeys === true,
+      founderPasskeys:
+        schema?.passkeys === true &&
+        config.DINEFLOW_PUBLIC_BASE_URL.startsWith('https://'),
       enforceCapacity: production,
       readiness: async () => {
         await Promise.all([
           pool.query('SELECT 1'),
           lookup.query('SELECT 1'),
-          statfs(config.DINEFLOW_MEDIA_DIR),
+          storageUsage(),
         ]);
       },
       capacity,
@@ -209,13 +237,16 @@ export async function phase1Connection(env: NodeJS.ProcessEnv = process.env) {
       lookup: transaction(lookup),
       key: Buffer.from(config.DINEFLOW_SECRET_KEY, 'base64url'),
       publicUrl: new URL(config.DINEFLOW_PUBLIC_BASE_URL),
-      media: localMedia(config.DINEFLOW_MEDIA_DIR),
+      media: cloud?.media ?? localMedia(config.DINEFLOW_MEDIA_DIR),
+      ...(cloud ? { optimizeImage: cloud.optimizeImage } : {}),
     };
     return {
       runtime,
       close,
       poolUnderPressure: () =>
-        pool.waitingCount > 0 && pool.idleCount === 0 && pool.totalCount >= 8,
+        pool.waitingCount > 0 &&
+        pool.idleCount === 0 &&
+        pool.totalCount >= poolSize,
     };
   } catch (error) {
     await close();
