@@ -1,4 +1,4 @@
-# DineFlow QR v1.0.0 release candidate
+# DineFlow QR v1.0.0-rc.2 deployment guide
 
 Use a dedicated PostgreSQL 17 database, Node.js 24, pnpm 11.25.0 and Caddy on a maintained existing Linux host. The same HTTPS hostname serves the customer menu at `/`, restaurant administration at `/restaurant/`, kitchen at `/kitchen/`, founder console at `/founder/` and the Fastify API at `/v1/`. Keep PostgreSQL and Node on loopback. Start with a single authoritative database and API installation.
 
@@ -12,7 +12,11 @@ Use a dedicated PostgreSQL 17 database, Node.js 24, pnpm 11.25.0 and Caddy on a 
 | Oracle Always Free           | Capacity, account eligibility and idle reclamation require site-specific qualification. No account or instance was activated. [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)                                                                                                                          |
 | Existing hardware            | Selected. Node, PostgreSQL and Caddy run together with private persistent data and no mandatory platform fees. Existing electricity, internet and disk costs still apply. Use the host's existing stable hostname and confirm public HTTPS issuance or the venue's managed LAN trust. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)                         |
 
-No commercial cloud combination was qualified. Pages and Workers cannot be treated as a drop-in Fastify/PostgreSQL host. Check terms, account requirements, region and quotas before selecting any cloud provider. Keep optional delivery integrations disabled until configured and tested.
+No public deployment was commissioned for this candidate. The bundled Node/PostgreSQL/Caddy installation requires a dedicated authorized host and a stable public hostname. Keep optional delivery integrations disabled until configured and tested.
+
+Northflank Sandbox is an unqualified cloud candidate. The published plan offers two services, two jobs and one database with always-on compute. It requires a payment method for verification. Confirm commercial eligibility, persistent media storage, restricted database roles and independent backup storage for the exact account plan before choosing it. Cloudflare Workers Free allows 100,000 requests per day and 10 ms of CPU per invocation. Its Node compatibility does not qualify this release's server and persistent filesystem requirements. [Northflank plan](https://northflank.com/pricing) · [Cloudflare Workers limits](https://developers.cloudflare.com/workers/platform/limits/)
+
+A provider subdomain is tied to that provider's service. Keeping printed QR codes usable after a move requires control of the original HTTPS origin or an active redirect there. Cloudflare Quick Tunnels supply temporary development addresses. Qualify HTTPS and scan a table QR from a separate mobile network before printing cards. [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 
 ## Install and start
 
@@ -34,6 +38,8 @@ No commercial cloud combination was qualified. Pages and Workers cannot be treat
 
 For local development use the ordinary Vite development scripts, the API proxy environment from [local operations](../phase-1/operations.md), and a disposable database. The founder's enabled `?demo=1` route uses synthetic fixtures and cannot place live orders.
 
+For the supplied systemd units, keep both environment files root-owned with mode `0600`. Set `/var/lib/dineflow` to `root:dineflow` with mode `0750`, `media` to `dineflow:dineflow` with mode `0700`, and `backup-status` to `root:dineflow` with mode `2750`. Keep `backups` root-owned with mode `0700`. Enable the daily backup timer and verify its first run. If you change the paths, update the units' writable paths and preserve the same access separation.
+
 ## Operate, update and recover
 
 - In Founder, onboard the venue, invite its owner, configure limits and branding permissions, and assign a global, exclusive or branch theme. In Restaurant, verify the branch, create categories and items, add kitchen stations and staff, then add tables and print their stable QR cards. Open a dining session, run a real test order through Kitchen and Waiter, complete its bill request, close the session, and check operational reporting. Bill requests are service requests and do not create invoices or verify payment.
@@ -48,4 +54,4 @@ Run the authoritative Node/PostgreSQL installation on venue hardware when contin
 
 The optional [SQLite edge console](../../apps/edge-service/README.md) preserves previously accepted kitchen tickets and stages prepare and ready updates. It replays them with durable, idempotent keys once the authoritative API is reachable, and presents conflicts for staff review. It never takes new-order authority during an outage. A cloud-hosted venue with no reachable primary must pause new digital orders until it can reconnect. A second writable installation is unsafe during a network partition.
 
-Venue commissioning still requires DNS/TLS and actual mobile and kitchen devices, the first backup timer run and restore exercise, and observed capacity. No live deployment or commercial uptime qualification was performed by this release.
+Venue commissioning still requires public DNS and TLS, an actual mobile QR scan, production founder MFA and recovery verification, an isolated restore from the production backup timer, and measured workload capacity. This candidate has TOTP and offline recovery. Passkeys and security keys remain unimplemented. Preserve the 50%, 70%, 85% and 95% capacity thresholds. Use a separate demonstration tenant with fresh restricted accounts, and keep SmartDukaan and unqualified external delivery disabled.
