@@ -714,32 +714,36 @@ export default function BusinessWorkspace({
   owner,
   appearanceChanged,
   openOperations,
+  initialTab = 'overview',
 }: Access & {
   owner: boolean;
   appearanceChanged: () => void;
   openOperations: () => void;
+  initialTab?: 'overview' | 'support';
 }) {
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState<string>(initialTab);
   const tabs = [
     'overview',
     'analytics',
     'feedback',
     ...(owner ? ['branding', 'support'] : []),
   ];
+  const navigation = (
+    <nav className="live-nav" aria-label="Business management">
+      {tabs.map((label) => (
+        <button
+          type="button"
+          key={label}
+          aria-current={label === tab ? 'page' : undefined}
+          onClick={() => setTab(label)}
+        >
+          {label[0]?.toUpperCase() + label.slice(1)}
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div className="business-stack">
-      <nav className="live-nav" aria-label="Business management">
-        {tabs.map((label) => (
-          <button
-            type="button"
-            key={label}
-            aria-current={label === tab ? 'page' : undefined}
-            onClick={() => setTab(label)}
-          >
-            {label[0]?.toUpperCase() + label.slice(1)}
-          </button>
-        ))}
-      </nav>
       {tab === 'overview' && (
         <OwnerToday
           token={token}
@@ -747,6 +751,7 @@ export default function BusinessWorkspace({
           openOperations={openOperations}
         />
       )}
+      {navigation}
       {tab === 'analytics' && (
         <Analytics token={token} scope={scope} owner={owner} />
       )}

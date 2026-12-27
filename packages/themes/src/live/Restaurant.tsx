@@ -46,6 +46,7 @@ type Page =
   | 'tables'
   | 'operations'
   | 'business'
+  | 'support'
   | 'automation';
 
 export function initialWorkspace() {
@@ -606,7 +607,7 @@ function BranchWorkspace({
     },
     {
       id: 'operations',
-      label: 'Live operations',
+      label: profile.data ? 'Kitchen' : 'Live operations',
       access: ordering && Boolean(tables.data),
     },
     {
@@ -620,8 +621,13 @@ function BranchWorkspace({
     { id: 'tables', label: 'Tables & QR', access: Boolean(tables.data) },
     {
       id: 'automation',
-      label: 'Integrations & automation',
+      label: 'Integrations',
       access: automation && Boolean(profile.data),
+    },
+    {
+      id: 'support',
+      label: 'Support',
+      access: business && Boolean(profile.data),
     },
   ];
   const available = nav.filter((item) => item.access);
@@ -669,7 +675,7 @@ function BranchWorkspace({
           {
             label: 'Settings',
             entries: available.filter((item) =>
-              ['profile', 'automation'].includes(item.id),
+              ['profile', 'automation', 'support'].includes(item.id),
             ),
           },
         ]}
@@ -710,8 +716,10 @@ function BranchWorkspace({
                 items={menu.data?.items ?? []}
               />
             )}
-            {active === 'business' && (
+            {(active === 'business' || active === 'support') && (
               <BusinessWorkspace
+                key={active}
+                initialTab={active === 'support' ? 'support' : 'overview'}
                 token={token}
                 scope={scope}
                 owner={Boolean(profile.data)}

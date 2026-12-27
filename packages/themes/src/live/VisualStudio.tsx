@@ -1,5 +1,5 @@
 import { contrast } from '../frontend/contrast.ts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Layers3,
   Monitor,
@@ -283,6 +283,7 @@ export default function VisualStudio({ token }: { token: string }) {
   );
   const [selected, setSelected] = useState<Release>();
   const [historyCursor, setHistoryCursor] = useState<string>();
+  const versions = useRef<HTMLDetailsElement>(null);
   const history = useRead(
     (signal) =>
       selected
@@ -397,10 +398,48 @@ export default function VisualStudio({ token }: { token: string }) {
             </p>
           )}
         </div>
+        <div
+          className="studio-device"
+          role="group"
+          aria-label="Visual preview device"
+        >
+          {(
+            [
+              { id: 'mobile', icon: Smartphone, label: 'Phone' },
+              { id: 'tablet', icon: Tablet, label: 'Tablet' },
+              { id: 'desktop', icon: Monitor, label: 'Desktop' },
+            ] as const
+          ).map(({ id, icon: Icon, label }) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={device === id}
+              title={label}
+              aria-label={label}
+              onClick={() => setDevice(id)}
+            >
+              <Icon size={16} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
         <div className="live-actions">
           <button type="button" onClick={() => choose()}>
             Create visual theme
           </button>
+          {selected && (
+            <button
+              type="button"
+              onClick={() => {
+                const details = versions.current;
+                if (!details) return;
+                details.open = true;
+                details.querySelector('summary')?.focus();
+                details.scrollIntoView({ block: 'nearest' });
+              }}
+            >
+              Old versions
+            </button>
+          )}
           <button
             type="submit"
             form="visual-draft"
@@ -612,9 +651,15 @@ export default function VisualStudio({ token }: { token: string }) {
                   >
                     ↓
                   </button>
-                  {!['menu', 'cart'].includes(section) && (
+                  {section === 'menu' || section === 'cart' ? (
+                    <span className="studio-layer-always">Always on</span>
+                  ) : (
                     <button
                       type="button"
+                      className="studio-layer-switch"
+                      role="switch"
+                      aria-checked={true}
+                      aria-label={componentNames[section] + ' visibility'}
                       onClick={() =>
                         edit({
                           ...config,
@@ -623,29 +668,31 @@ export default function VisualStudio({ token }: { token: string }) {
                           ),
                         })
                       }
-                    >
-                      Hide
-                    </button>
+                    />
                   )}
                 </li>
               ))}
+              {sections
+                .filter((section) => !config.sections.includes(section))
+                .map((section) => (
+                  <li key={section} className="studio-layer-hidden">
+                    <span>{componentNames[section]}</span>
+                    <button
+                      type="button"
+                      className="studio-layer-switch"
+                      role="switch"
+                      aria-checked={false}
+                      aria-label={componentNames[section] + ' visibility'}
+                      onClick={() =>
+                        edit({
+                          ...config,
+                          sections: [...config.sections, section],
+                        })
+                      }
+                    />
+                  </li>
+                ))}
             </ol>
-            {sections
-              .filter((section) => !config.sections.includes(section))
-              .map((section) => (
-                <button
-                  key={section}
-                  type="button"
-                  onClick={() =>
-                    edit({
-                      ...config,
-                      sections: [...config.sections, section],
-                    })
-                  }
-                >
-                  + {componentNames[section]}
-                </button>
-              ))}
           </div>
 
           <details className="studio-projects">
@@ -906,31 +953,6 @@ export default function VisualStudio({ token }: { token: string }) {
           </details>
         </div>
         <div className="live-form studio-canvas">
-          <div
-            className="studio-device"
-            role="group"
-            aria-label="Visual preview device"
-          >
-            {(
-              [
-                { id: 'mobile', icon: Smartphone, label: 'Phone' },
-                { id: 'tablet', icon: Tablet, label: 'Tablet' },
-                { id: 'desktop', icon: Monitor, label: 'Desktop' },
-              ] as const
-            ).map(({ id, icon: Icon, label }) => (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={device === id}
-                title={label}
-                aria-label={label}
-                onClick={() => setDevice(id)}
-              >
-                <Icon size={16} aria-hidden="true" /> {label}
-              </button>
-            ))}
-            <span>Preview</span>
-          </div>
           <div className={'visual-preview ' + device}>
             <p className="live-muted">Sample menu preview</p>
             <div
@@ -1000,7 +1022,7 @@ export default function VisualStudio({ token }: { token: string }) {
             </div>
           </div>
           {selected && (
-            <details className="studio-versions">
+            <details className="studio-versions" ref={versions}>
               <summary>Version history and assignment</summary>
               <ReadStatus {...history} />
               <ul className="live-list">

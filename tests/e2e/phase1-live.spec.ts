@@ -273,6 +273,10 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await reflow(page);
     const restaurantPath = '/v1/restaurants/' + receipt.restaurant.id;
     const branchPath = restaurantPath + '/branches/' + receipt.branch.id;
+    const founderNavigation = page.getByRole('button', {
+      name: 'Open navigation',
+    });
+    if (await founderNavigation.isVisible()) await founderNavigation.click();
     await page
       .getByRole('button', { name: 'Theme Studio', exact: true })
       .click();
@@ -347,6 +351,10 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.getByLabel('Restaurant ID').fill(receipt.restaurant.id);
     await staff.getByLabel('Branch ID').fill(receipt.branch.id);
     await staff.getByRole('button', { name: 'Open workspace' }).click();
+    const staffNavigation = staff.getByRole('button', {
+      name: 'Open navigation',
+    });
+    if (await staffNavigation.isVisible()) await staffNavigation.click();
     await staff.getByRole('button', { name: 'Menu', exact: true }).click();
     await staff
       .getByRole('button', { name: 'Categories', exact: true })
@@ -405,6 +413,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
         .filter({ hasText: 'Tandoori Paneer' })
         .getByText('Available', { exact: true }),
     ).toBeVisible();
+    if (await staffNavigation.isVisible()) await staffNavigation.click();
     await staff.getByRole('button', { name: 'Tables & QR' }).click();
     await staff.getByText('Add table', { exact: true }).click();
     await staff.getByLabel('Table label').fill('Table 08');

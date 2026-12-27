@@ -269,7 +269,7 @@ export default function GuestOrdering({
         : t('Order status', 'ऑर्डर की स्थिति');
   return (
     <>
-      {design && (
+      {design && design.screen !== 'status' && (
         <header className="v2-order-top">
           <button
             type="button"
@@ -406,13 +406,10 @@ export default function GuestOrdering({
           {current ? (
             <>
               <div className="v2-status-hero" role="status">
-                <div
-                  className="v2-status-ring"
-                  data-progress={Math.max(0, stage)}
-                >
+                <div className="v2-status-ring" data-progress={stage}>
                   {current.lines[0] && photo(current.lines[0])}
                 </div>
-                <h2>
+                <h1>
                   {stage < 0
                     ? t('This order is closed', 'यह ऑर्डर बंद है')
                     : stage === 0
@@ -422,14 +419,19 @@ export default function GuestOrdering({
                         : stage === 2
                           ? t('Your food is ready', 'खाना तैयार है')
                           : t('Your food was served', 'खाना परोस दिया गया')}
-                </h2>
+                </h1>
                 <p>
                   {stage < 0
                     ? translated(orderLabels[current.status])
-                    : t(
-                        'This page updates when your order changes.',
-                        'ऑर्डर बदलते ही यहाँ दिखेगा।',
-                      )}
+                    : stage === 1
+                      ? t(
+                          'This page updates when it is ready.',
+                          'खाना तैयार होते ही यहाँ दिखेगा।',
+                        )
+                      : t(
+                          'This page updates when your order changes.',
+                          'ऑर्डर बदलते ही यहाँ दिखेगा।',
+                        )}
                 </p>
                 {stage >= 0 && (
                   <ol
@@ -470,13 +472,6 @@ export default function GuestOrdering({
                 : t('No orders yet.', 'अभी कोई ऑर्डर नहीं है।')}
             </p>
           )}
-          <button
-            className="v2-button v2-add-more"
-            data-tone="panel"
-            onClick={design.back}
-          >
-            {t('Add more dishes', 'और व्यंजन जोड़ें')}
-          </button>
           {Boolean(orders.length) && (
             <details className="v2-history">
               <summary>
@@ -516,6 +511,16 @@ export default function GuestOrdering({
               )}
             </details>
           )}
+          <footer className="v2-status-footer">
+            <button
+              type="button"
+              className="v2-button v2-add-more"
+              data-tone="panel"
+              onClick={design.back}
+            >
+              {t('Add more dishes', 'और व्यंजन जोड़ें')}
+            </button>
+          </footer>
         </section>
       )}
       {!design && (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { businessFeature } from '@dineflow/contracts';
 import { api } from './api.ts';
 import type { Body, Output } from './api.ts';
@@ -573,8 +574,10 @@ function Directory({
   thresholds,
   onboard,
   openLook,
+  navigation,
 }: {
   token: string;
+  navigation: ReactNode;
   thresholds: Settings['warningThresholds'];
   onboard: () => void;
   openLook: () => void;
@@ -613,6 +616,7 @@ function Directory({
             Add a restaurant
           </button>
         </header>
+        {navigation}
         <div className="v2-directory-tools">
           <input
             aria-label="Search restaurants"
@@ -861,23 +865,26 @@ export default function FounderBusiness({
   );
   const task = useTask();
   const platform = request.data?.platform;
+  const navigation = (
+    <nav className="live-nav" aria-label="Platform business">
+      {['Dashboard', 'Tenant directory', 'Audit', 'Platform settings'].map(
+        (item) => (
+          <button
+            type="button"
+            key={item}
+            aria-current={page === item ? 'page' : undefined}
+            onClick={() => setPage(item)}
+          >
+            {item}
+          </button>
+        ),
+      )}
+    </nav>
+  );
   return (
     <BusinessStyle appearance={platform?.appearance}>
       <div className="business-stack">
-        <nav className="live-nav" aria-label="Platform business">
-          {['Dashboard', 'Tenant directory', 'Audit', 'Platform settings'].map(
-            (item) => (
-              <button
-                type="button"
-                key={item}
-                aria-current={page === item ? 'page' : undefined}
-                onClick={() => setPage(item)}
-              >
-                {item}
-              </button>
-            ),
-          )}
-        </nav>
+        {(page !== 'Tenant directory' || !platform) && navigation}
         <ReadStatus {...request} />
         {page === 'Dashboard' && request.data && (
           <section
@@ -989,6 +996,7 @@ export default function FounderBusiness({
         )}
         {page === 'Tenant directory' && platform && (
           <Directory
+            navigation={navigation}
             token={token}
             onboard={onboard}
             openLook={openLook}

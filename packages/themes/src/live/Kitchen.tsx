@@ -54,7 +54,7 @@ const copy = {
     confirm: 'Yes, refuse',
     back: 'Go back',
     make: 'To make now',
-    added: 'All open orders added together',
+    added: 'Across all open orders',
     empty: 'Nothing here. New orders show up with a sound.',
     nothing: 'Nothing to make.',
     loading: 'Loading kitchen orders',

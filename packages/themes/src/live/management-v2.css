@@ -26,6 +26,7 @@
   color: var(--v2-soft);
 }
 .df-live .v2-workbench .workbench-nav .workbench-find {
+  justify-content: flex-start;
   min-height: 44px;
   border: 0;
   border-radius: 13px;
@@ -382,10 +383,14 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+.v2-founder-directory > .live-nav {
+  margin-bottom: 12px;
+}
 .v2-onboard-card {
   background: var(--v2-panel);
 }
 .v2-onboard-card ol {
+  list-style: decimal;
   margin: 9px 0 14px;
   padding-inline-start: 22px;
 }
@@ -406,6 +411,11 @@
   min-height: 650px;
 }
 .df-live .v2-look .studio-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--v2-desk);
 }
 .df-live .v2-look .studio-title h2 {
@@ -465,10 +475,54 @@
 .df-live .v2-look .studio-layers li {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
-.df-live .v2-look .studio-layers li button:last-child:nth-child(4) {
-  grid-column: auto;
+.df-live .v2-look .studio-inspector .studio-layers li .studio-layer-switch {
+  display: grid;
+  align-items: center;
+  grid-column: 4;
+  grid-row: 1;
+  justify-self: end;
   margin-left: 0;
-  justify-self: auto;
+  width: 44px;
+  min-height: 38px;
+  padding: 5px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+.studio-layer-switch::before,
+.studio-layer-switch::after {
+  grid-area: 1 / 1;
+  content: '';
+}
+.studio-layer-switch::before {
+  width: 34px;
+  height: 21px;
+  border: 1px solid var(--v2-soft);
+  border-radius: 999px;
+  background: var(--v2-panel);
+}
+.studio-layer-switch::after {
+  width: 13px;
+  height: 13px;
+  margin-inline: 4px;
+  border-radius: 50%;
+  background: var(--v2-soft);
+}
+.studio-layer-switch[aria-checked='true']::before {
+  border-color: var(--v2-action);
+  background: var(--v2-action);
+}
+.studio-layer-switch[aria-checked='true']::after {
+  justify-self: end;
+  background: white;
+}
+.studio-layer-always {
+  white-space: nowrap;
+  color: var(--v2-soft);
+  font-size: 12px;
+}
+.studio-layer-hidden > span {
+  padding-inline: 9px;
 }
 .df-live .v2-look .studio-device button {
   display: flex;
@@ -476,9 +530,13 @@
   font-size: 0.72rem;
   padding: 5px;
 }
+.df-live .v2-look .studio-canvas .visual-preview.mobile {
+  max-width: 400px;
+}
 .df-live .v2-look .visual-preview.mobile .visual-preview-frame {
-  border: 5px solid var(--v2-ink);
-  border-radius: 29px;
+  border: 7px solid var(--v2-ink);
+  border-radius: 34px;
+  box-shadow: none;
 }
 @media (max-width: 1050px) {
   .today-counters,

@@ -191,6 +191,9 @@ function ItemOptions({
                 : t('Special instructions', 'विशेष निर्देश')
             }
             name="instructions"
+            placeholder={
+              v2 ? t('For example, no onion', 'जैसे, बिना प्याज़') : undefined
+            }
             maxLength={240}
           />
         </div>
