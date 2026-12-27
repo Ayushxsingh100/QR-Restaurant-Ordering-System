@@ -73,12 +73,20 @@ function Password({
   );
 }
 
+export type AccountTools = {
+  recovery: () => void;
+  signOut: () => void;
+  busy: boolean;
+};
+
 export function Auth({
   surface,
   children,
+  inlineTools = false,
 }: {
+  inlineTools?: boolean;
   surface: Exclude<AppSurface, 'customer'>;
-  children: (token: string) => ReactNode;
+  children: (token: string, tools: AccountTools) => ReactNode;
 }) {
   const [screen, setScreen] = useState<
     'login' | 'invite' | 'recover' | 'recovery-code'
@@ -135,47 +143,48 @@ export function Auth({
     setScreen('login');
   }
 
-  if (session)
+  if (session) {
+    const tools: AccountTools = {
+      busy: task.busy,
+      recovery: () => {
+        setRecoveryCode('');
+        setScreen(screen === 'recovery-code' ? 'login' : 'recovery-code');
+      },
+      signOut: () =>
+        void task.run(async () => {
+          try {
+            await api('logout', { token: session.accessToken });
+            setEvent('Signed out.');
+          } catch (error) {
+            setEvent(
+              'Local session closed. Contact your administrator if you need to revoke the server session.',
+            );
+            throw error;
+          } finally {
+            setSession(undefined);
+            setScreen('login');
+            setRecoveryCode('');
+          }
+        }),
+    };
     return (
       <Workspace
         surface={surface}
         utilities={
-          <div className="live-actions">
-            <button
-              type="button"
-              onClick={() => {
-                setRecoveryCode('');
-                setScreen(
-                  screen === 'recovery-code' ? 'login' : 'recovery-code',
-                );
-              }}
-            >
-              Recovery options
-            </button>
-            <button
-              type="button"
-              disabled={task.busy}
-              onClick={() =>
-                void task.run(async () => {
-                  try {
-                    await api('logout', { token: session.accessToken });
-                    setEvent('Signed out.');
-                  } catch (error) {
-                    setEvent(
-                      'Local session closed. Contact your administrator if you need to revoke the server session.',
-                    );
-                    throw error;
-                  } finally {
-                    setSession(undefined);
-                    setScreen('login');
-                    setRecoveryCode('');
-                  }
-                })
-              }
-            >
-              Sign out
-            </button>
-          </div>
+          (!inlineTools || screen === 'recovery-code') && (
+            <div className="live-actions">
+              <button type="button" onClick={tools.recovery}>
+                Recovery options
+              </button>
+              <button
+                type="button"
+                disabled={tools.busy}
+                onClick={tools.signOut}
+              >
+                Sign out
+              </button>
+            </div>
+          )
         }
       >
         {screen === 'recovery-code' ? (
@@ -209,10 +218,11 @@ export function Auth({
             )}
           </Panel>
         ) : (
-          children(session.accessToken)
+          children(session.accessToken, tools)
         )}
       </Workspace>
     );
+  }
 
   const story = {
     kitchen: {

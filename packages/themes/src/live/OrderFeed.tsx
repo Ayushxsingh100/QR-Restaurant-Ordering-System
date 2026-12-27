@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
 import { usePolling } from './poll.ts';
+import { kitchenLateMinutes } from './design-v2.tsx';
 import {
   Field,
   form,
@@ -87,7 +88,7 @@ function Card({
   const overdue =
     active &&
     order.status !== 'ready' &&
-    now - Date.parse(order.createdAt) > 15 * 60 * 1000;
+    now - Date.parse(order.createdAt) >= kitchenLateMinutes * 60 * 1000;
   function action(next: Action, reason?: string) {
     void task.run(async () => {
       try {
@@ -273,6 +274,7 @@ export default function OrderFeed({
   kitchen = false,
   onIncoming,
   initialTable,
+  initialHistory = false,
 }: {
   token: string;
   scope: Scope;
@@ -280,11 +282,12 @@ export default function OrderFeed({
   kitchen?: boolean;
   onIncoming?: (count: number) => void;
   initialTable?: string | undefined;
+  initialHistory?: boolean;
 }) {
   const [filters, setFilters] = useState<Filters>(
     initialTable
       ? { view: 'history', tableId: initialTable }
-      : { view: 'active' },
+      : { view: initialHistory ? 'history' : 'active' },
   );
   const [cursor, setCursor] = useState<string>();
   const [now, setNow] = useState(Date.now);

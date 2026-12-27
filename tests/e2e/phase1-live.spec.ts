@@ -885,7 +885,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     await kitchen.getByLabel('Branch ID').fill(org.branch.id);
     await kitchen.getByRole('button', { name: 'Open workspace' }).click();
     await expect(
-      kitchen.getByText('No active orders in this view.'),
+      kitchen.getByText('Nothing here. New orders show up with a sound.'),
     ).toBeVisible();
 
     backend.dropNextOrderResponse();
@@ -968,7 +968,34 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       name: 'Order ' + order.reference,
     });
     await expect(ticket.getByText('No garnish')).toBeVisible();
-    await ticket.getByRole('button', { name: 'Accept order' }).click();
+    await ticket.getByRole('button', { name: 'Refuse', exact: true }).click();
+    await expect(
+      ticket.getByText('Refuse this order? The table will be told.'),
+    ).toBeVisible();
+    await expect(ticket.getByLabel('Reason')).toHaveAttribute('required', '');
+    await ticket.getByLabel('Reason').fill('Out of ingredients');
+    const refused = kitchen.waitForResponse(
+      (response) =>
+        response.url().endsWith('/orders/' + order.id + '/action') &&
+        response.ok(),
+    );
+    await ticket.getByRole('button', { name: 'Yes, refuse' }).click();
+    expect(
+      phase1Endpoints.orderAction.response.parse(await (await refused).json())
+        .status,
+    ).toBe('rejected');
+    const undoneRefusal = kitchen.waitForResponse(
+      (response) =>
+        response.url().endsWith('/orders/' + order.id + '/kitchen-undo') &&
+        response.ok(),
+    );
+    await kitchen.getByRole('button', { name: 'Undo', exact: true }).click();
+    const restored = phase1Endpoints.kitchenUndo.response.parse(
+      await (await undoneRefusal).json(),
+    );
+    expect(restored.status).toBe('submitted');
+    expect(restored.lines.map((line) => line.status)).toEqual(['queued']);
+    await ticket.getByRole('button', { name: 'Start cooking' }).click();
     const cook = await call('login', undefined, {
       email: accounts.kitchen,
       password,
@@ -1015,10 +1042,19 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       headers: { ...replayKey, authorization: 'Bearer ' + cook.accessToken },
     });
     expect(wrongReplay.statusCode).toBe(409);
-    await ticket.getByRole('button', { name: 'Mark ready' }).click();
+    await expect(ticket).toHaveAttribute(
+      'data-order-version',
+      String(prepared.version),
+      { timeout: 15000 },
+    );
+    await ticket.getByRole('button', { name: 'Food is ready' }).click();
     await expect(
-      ticket.getByText('Ready for service', { exact: true }),
+      ticket.getByText('Ready to serve', { exact: true }),
     ).toBeVisible();
+
+    await expect(
+      ticket.getByRole('button', { name: 'Served', exact: true }),
+    ).toBeDisabled();
 
     const service = await context.newPage();
     await service.setViewportSize({ width: 390, height: 820 });

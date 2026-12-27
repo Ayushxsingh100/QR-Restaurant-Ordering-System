@@ -7,6 +7,7 @@ import './live.css';
 import './business.css';
 import './refinement.css';
 import './product.css';
+import './design-v2.css';
 
 const Preview = lazy(async () => ({
   default: (await import('../index.ts')).FoundationSurface,
@@ -81,6 +82,9 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
         ordering={ordering}
         business={business}
         automation={automation}
+        undoAvailable={
+          discovery.data.capabilities.kitchenUndo === 'implemented'
+        }
       />
     );
   return <Founder business={business} automation={automation} />;
