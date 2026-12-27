@@ -322,6 +322,12 @@
   padding: 12px;
   margin-bottom: 14px;
 }
+.df-live .v2-workbench .v2-directory-tools .v2-text {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 999px;
+  background: var(--v2-card);
+}
 .df-live .v2-directory-tools input {
   flex: 1;
   min-width: min(220px, 100%);
