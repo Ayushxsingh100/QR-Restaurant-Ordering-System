@@ -90,6 +90,7 @@ async function setup(
       });
   const images = new Map<string, Uint8Array>();
   let loseOrderResponse = false;
+  let delayCapabilities: Promise<void> | undefined;
   const app = await buildApp(false, {
     ordering,
     business,
@@ -114,6 +115,11 @@ async function setup(
   await context.route('**/v1/**', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
+    if (url.pathname === '/v1/capabilities' && delayCapabilities) {
+      const delay = delayCapabilities;
+      delayCapabilities = undefined;
+      await delay;
+    }
     const payload = req.postDataBuffer();
     const response = await app.inject({
       method: req.method() as 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
@@ -153,6 +159,9 @@ async function setup(
     setupCode,
     dropNextOrderResponse: () => {
       loseOrderResponse = true;
+    },
+    delayNextCapabilities: (delay: Promise<void>) => {
+      delayCapabilities = delay;
     },
     close: async () => {
       await app.close();
@@ -864,7 +873,18 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     if (!pin) throw new Error('Expected a guest PIN');
 
     await page.setViewportSize({ width: 320, height: 740 });
-    await page.goto(qr.url);
+    let resumeCapabilities!: () => void;
+    const pendingCapabilities = new Promise<void>((resolve) => {
+      resumeCapabilities = resolve;
+    });
+    backend.delayNextCapabilities(pendingCapabilities);
+    try {
+      await page.goto(qr.url);
+      await expect(page.getByText('Checking table access…')).toBeVisible();
+      await expect(page.getByLabel('Temporary guest PIN')).toHaveCount(0);
+    } finally {
+      resumeCapabilities();
+    }
     await page.getByLabel('Temporary guest PIN').fill(pin);
     const admitted = page.waitForResponse((response) =>
       response.url().endsWith('/v1/public/guests/join'),

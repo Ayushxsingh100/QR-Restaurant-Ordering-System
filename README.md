@@ -1,6 +1,6 @@
 # DineFlow QR
 
-DineFlow QR is a multi-tenant restaurant ordering and operations platform. The current standalone release candidate is `v1.0.0-rc.2`. The [installation and operations guide](docs/deployment/commercial-release.md) covers venue setup, portable backups, and the remaining launch checks.
+DineFlow QR is a multi-tenant restaurant ordering and operations platform. The current standalone release candidate is `v1.0.0-rc.3`. The [installation and operations guide](docs/deployment/commercial-release.md) covers venue setup, portable backups, and the remaining launch checks.
 
 ## Local setup
 

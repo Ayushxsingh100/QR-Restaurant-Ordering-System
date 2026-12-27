@@ -147,7 +147,7 @@ it('requires explicit validated production mode and distinguishes liveness from 
     expect(readiness.statusCode).toBe(503);
     expect(readiness.json()).toEqual({
       status: 'unavailable',
-      version: '1.0.0-rc.2',
+      version: '1.0.0-rc.3',
     });
     expect(
       (

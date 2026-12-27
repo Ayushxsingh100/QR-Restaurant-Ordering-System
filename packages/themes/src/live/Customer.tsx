@@ -848,7 +848,11 @@ function DigitalMenu({
       </section>
     ),
   };
-  const cartSection = ordering ? (
+  const cartSection = capability.pending ? (
+    <p className="guest-admission" role="status">
+      {t('Checking table access…', 'टेबल की पहुँच जाँची जा रही है…')}
+    </p>
+  ) : ordering ? (
     <>
       <Guest
         menu={menu}
