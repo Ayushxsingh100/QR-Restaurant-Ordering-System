@@ -764,7 +764,9 @@ export default function MenuAdmin({
             body: { kind: 'item', changes: [{ id: item.id, available }] },
           });
         else {
-          const { id, imageUrl: _, variants, modifierGroups, ...rest } = item;
+          const { id, variants, modifierGroups, ...rest } = item;
+          // The signed photo link is read-only and not part of a write.
+          delete rest.imageUrl;
           await api('updateItem', {
             token,
             params: { ...scope, itemId: id },
