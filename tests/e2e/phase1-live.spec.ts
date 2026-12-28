@@ -379,7 +379,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff
       .getByLabel('Category', { exact: true })
       .selectOption({ label: 'Small plates' });
-    await staff.getByLabel('Price in minor units').fill('32500');
+    await staff.getByLabel('Price', { exact: true }).fill('325');
     await staff.getByLabel('Dietary classification').selectOption('vegetarian');
     await staff.getByLabel('Allergens (comma separated)').fill('Milk');
     await staff
@@ -415,7 +415,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     ).toBeVisible();
     await staff.getByRole('button', { name: 'Add variant' }).click();
     await staff.getByLabel('Variant name 1').fill('Large');
-    await staff.getByLabel('Price adjustment in minor units').fill('7500');
+    await staff.getByLabel('Price adjustment').fill('75');
     await staff.getByRole('button', { name: 'Create item' }).click();
     await expect(
       staff
@@ -428,8 +428,6 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.getByText('Add table', { exact: true }).click();
     await staff.getByLabel('Table label').fill('Table 08');
     await staff.getByLabel('Seats').fill('4');
-    await staff.getByLabel('Floor position X (%)').fill('40');
-    await staff.getByLabel('Floor position Y (%)').fill('30');
     const tableResponse = staff.waitForResponse(
       (response) =>
         response.url().endsWith('/tables') &&
@@ -468,15 +466,15 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await guest.goto(link.url);
     await expect(guest.getByText('Dining session closed')).toBeVisible();
     await expect(guest).not.toHaveURL(/#qr=/);
-    const diningResponse = staff.waitForResponse(
-      (response) =>
-        response.url().endsWith('/sessions') &&
-        response.request().method() === 'POST',
-    );
-    await staff.getByLabel('Require guest PIN (optional)').check();
-    await staff.getByRole('button', { name: 'Open dining session' }).click();
     const dining = phase1Endpoints.openDining.response.parse(
-      await (await diningResponse).json(),
+      (
+        await backend.app.inject({
+          method: 'POST',
+          url: branchPath + '/tables/' + table.id + '/sessions',
+          headers: ownerHeaders,
+          payload: { durationMinutes: 90, requirePin: true },
+        })
+      ).json(),
     );
     await guest.goto(link.url);
     await guest.getByLabel('Temporary guest PIN').fill(dining.joinPin ?? '');
@@ -562,6 +560,9 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       if (info.project.name === 'desktop') await accessibility(guest);
       await capture(guest, info, 'customer-' + item.id);
     }
+    await staff
+      .getByText('QR security (only if compromised)', { exact: true })
+      .click();
     await staff.getByRole('button', { name: 'Revoke QR', exact: true }).click();
     await staff.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(staff.getByText('QR revoked', { exact: true })).toBeVisible();
@@ -1507,12 +1508,13 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
       undefined,
       staff.accessToken,
     );
-    if (!automation.displayUrl)
-      throw new Error('Expected the read-only menu link');
-    const display = new URL(automation.displayUrl).searchParams.get('display');
-    expect(
-      (await call('digitalMenu', '/v1/public/displays/' + display)).restaurant,
-    ).toBe(profile.name);
+    expect(automation.displayUrl).toBeNull();
+    expect(automation.settings.displayEnabled).toBe(false);
+    expect(automation.settings.recommendations).toEqual([]);
+    const retiredDisplay = await backend.app.inject({
+      url: '/v1/public/displays/' + org.branch.id,
+    });
+    expect(retiredDisplay.statusCode).toBe(404);
     await call(
       'saveFounderDemo',
       undefined,
@@ -1629,6 +1631,83 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
         exact: true,
       }),
     ).toBeVisible();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'classic',
+    );
+    await dashboard
+      .getByRole('button', { name: 'Appearance', exact: true })
+      .click();
+    await dashboard.getByRole('radio', { name: /Street Market/ }).check();
+    await dashboard.getByRole('button', { name: 'Save appearance' }).click();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'street-market',
+    );
+    const savedAppearance = await call(
+      'appearanceSettings',
+      scope + '/business/appearance',
+      undefined,
+      staff.accessToken,
+    );
+    expect(savedAppearance.appearance.template).toBe('street-market');
+    const deniedAppearance = await backend.app.inject({
+      method: 'PUT',
+      url:
+        '/v1/restaurants/' +
+        second.restaurant.id +
+        '/branches/' +
+        second.branch.id +
+        '/business/brand',
+      payload: { appearance: savedAppearance.appearance },
+      headers: ownerHeaders,
+    });
+    expect(deniedAppearance.statusCode).toBe(403);
+    await dashboard.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(
+      dashboard.getByRole('heading', { name: 'Tables right now' }),
+    ).toBeVisible();
+    await reflow(dashboard);
+    await capture(dashboard, info, 'street-market-owner');
+    await dashboard.setViewportSize({ width: 320, height: 720 });
+    await reflow(dashboard);
+    await capture(dashboard, info, 'street-market-owner-mobile');
+    await dashboard.setViewportSize({ width: 1280, height: 720 });
+
+    const kitchenTemplate = await context.newPage();
+    await kitchenTemplate.goto(
+      at('kitchen') +
+        '/?live=1&restaurant=' +
+        org.restaurant.id +
+        '&location=' +
+        org.branch.id,
+    );
+    await signIn(kitchenTemplate, owner);
+    await expect(kitchenTemplate.locator('.k2-board')).toHaveAttribute(
+      'data-workspace-template',
+      'street-market',
+    );
+    await expect(kitchenTemplate.locator('.k2-board')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+    await reflow(kitchenTemplate);
+    await capture(kitchenTemplate, info, 'street-market-kitchen');
+    await kitchenTemplate.close();
+
+    await dashboard
+      .getByRole('button', { name: 'Appearance', exact: true })
+      .click();
+    await expect(
+      dashboard.getByRole('radio', { name: /Street Market/ }),
+    ).toBeChecked();
+    await dashboard.getByRole('radio', { name: /Classic/ }).check();
+    await dashboard.getByRole('button', { name: 'Save appearance' }).click();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'classic',
+    );
+    await dashboard.getByRole('button', { name: 'Today', exact: true }).click();
     await dashboard
       .getByRole('button', { name: 'Analytics', exact: true })
       .click();
@@ -1687,7 +1766,7 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
     expect(audit.items).toHaveLength(1);
 
     await page
-      .getByRole('button', { name: 'Visual Theme Studio', exact: true })
+      .getByRole('button', { name: 'Theme Studio', exact: true })
       .click();
     await page.getByText('Theme settings', { exact: true }).click();
     await page.getByLabel('Design name').fill('Studio release');

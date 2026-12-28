@@ -1,13 +1,6 @@
 import { contrast } from '../frontend/contrast.ts';
 import { useRef, useState } from 'react';
-import {
-  Layers3,
-  Monitor,
-  Smartphone,
-  Tablet,
-  Paintbrush,
-  GripVertical,
-} from 'lucide-react';
+import { Layers3, Monitor, Smartphone, Tablet, Paintbrush } from 'lucide-react';
 import { defaultVisualTheme, visualThemeConfig } from '@dineflow/contracts';
 import { api } from './api.ts';
 import type { Output } from './api.ts';
@@ -311,7 +304,6 @@ export default function VisualStudio({ token }: { token: string }) {
     'project',
   );
   const [device, setDevice] = useState('mobile');
-  const [moving, setMoving] = useState<Section>();
   const task = useTask();
   const config = frames.current;
   function edit(next: Config) {
@@ -604,29 +596,13 @@ export default function VisualStudio({ token }: { token: string }) {
             </h3>
             <ol>
               {config.sections.map((section, index) => (
-                <li
-                  className="live-actions"
-                  key={section}
-                  draggable
-                  onDragStart={(e) => {
-                    e.dataTransfer.setData('text/plain', section);
-                    setMoving(section);
-                  }}
-                  onDragEnd={() => setMoving(undefined)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (moving) move(moving, section);
-                    setMoving(undefined);
-                  }}
-                >
+                <li className="live-actions" key={section}>
                   <button
                     type="button"
                     className="studio-layer-select"
                     aria-pressed={component === section}
                     onClick={() => selectComponent(section)}
                   >
-                    <GripVertical size={14} aria-hidden="true" />
                     {componentNames[section]}
                   </button>
                   <button

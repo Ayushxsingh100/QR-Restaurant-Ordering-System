@@ -32,6 +32,9 @@ const Menu = lazy(() => import('./MenuAdmin.tsx'));
 const Tables = lazy(() => import('./TableAdmin.tsx'));
 const Operations = lazy(() => import('./Operations.tsx'));
 const BusinessWorkspace = lazy(() => import('./BusinessWorkspace.tsx'));
+const Appearance = lazy(async () => ({
+  default: (await import('./BusinessWorkspace.tsx')).Branding,
+}));
 const AutomationWorkspace = lazy(async () => ({
   default: (await import('./AutomationWorkspace.tsx')).BranchAutomation,
 }));
@@ -46,8 +49,8 @@ type Page =
   | 'tables'
   | 'operations'
   | 'business'
-  | 'support'
-  | 'automation';
+  | 'automation'
+  | 'appearance';
 
 export function initialWorkspace() {
   const params = new URLSearchParams(window.location.search);
@@ -599,6 +602,10 @@ function BranchWorkspace({
     scope.branchId + business,
   );
   const [page, setPage] = useState<Page>();
+  const [operationsPage, setOperationsPage] = useState<'orders' | 'tables'>(
+    'orders',
+  );
+  const serviceOnly = Boolean(tables.data && !menu.data && !profile.data);
   const nav: { id: Page; label: string; access: boolean }[] = [
     {
       id: 'business',
@@ -607,7 +614,7 @@ function BranchWorkspace({
     },
     {
       id: 'operations',
-      label: profile.data ? 'Kitchen' : 'Live operations',
+      label: 'Live service',
       access: ordering && Boolean(tables.data),
     },
     {
@@ -616,24 +623,27 @@ function BranchWorkspace({
       access: Boolean(profile.data),
     },
     { id: 'branches', label: 'Branches', access: Boolean(profile.data) },
+    {
+      id: 'appearance',
+      label: 'Appearance',
+      access: business && Boolean(profile.data),
+    },
     { id: 'staff', label: 'Staff', access: Boolean(profile.data) },
     { id: 'menu', label: 'Menu', access: Boolean(menu.data) },
-    { id: 'tables', label: 'Tables & QR', access: Boolean(tables.data) },
     {
-      id: 'automation',
-      label: 'Integrations',
-      access: automation && Boolean(profile.data),
+      id: 'tables',
+      label: 'Tables & QR',
+      access: Boolean(tables.data) && (!ordering || !serviceOnly),
     },
     {
-      id: 'support',
-      label: 'Support',
-      access: business && Boolean(profile.data),
+      id: 'automation',
+      label: 'Menu & reminders',
+      access: automation && Boolean(profile.data),
     },
   ];
   const available = nav.filter((item) => item.access);
   const active =
     available.find((item) => item.id === page)?.id ?? available[0]?.id;
-  const serviceOnly = Boolean(tables.data && !menu.data && !profile.data);
   const pending = profile.pending || menu.pending || tables.pending;
   const denied = [profile.error, menu.error, tables.error].every(
     (error) => error instanceof ApiError && error.code === 'FORBIDDEN',
@@ -658,7 +668,10 @@ function BranchWorkspace({
           )
         }
         active={active}
-        select={setPage}
+        select={(next) => {
+          if (next === 'operations') setOperationsPage('orders');
+          setPage(next);
+        }}
         groups={[
           {
             label: 'Service',
@@ -675,7 +688,7 @@ function BranchWorkspace({
           {
             label: 'Settings',
             entries: available.filter((item) =>
-              ['profile', 'automation', 'support'].includes(item.id),
+              ['profile', 'appearance', 'automation'].includes(item.id),
             ),
           },
         ]}
@@ -716,19 +729,31 @@ function BranchWorkspace({
                 items={menu.data?.items ?? []}
               />
             )}
-            {(active === 'business' || active === 'support') && (
+            {active === 'business' && (
               <BusinessWorkspace
                 key={active}
-                initialTab={active === 'support' ? 'support' : 'overview'}
                 token={token}
                 scope={scope}
                 owner={Boolean(profile.data)}
+                openOperations={() => {
+                  setOperationsPage('orders');
+                  setPage('operations');
+                }}
+              />
+            )}
+            {active === 'appearance' && (
+              <Appearance
+                token={token}
+                scope={scope}
                 appearanceChanged={appearance.reload}
-                openOperations={() => setPage('operations')}
               />
             )}
             {active === 'operations' && (
-              <Operations token={token} scope={scope} />
+              <Operations
+                token={token}
+                scope={scope}
+                initialPage={operationsPage}
+              />
             )}
             {active === 'profile' && profile.data && (
               <Profile token={token} scope={scope} restaurant={profile.data} />
@@ -757,6 +782,14 @@ function BranchWorkspace({
                 owner={Boolean(profile.data)}
                 restaurant={profile.data}
                 business={business}
+                openSessions={
+                  ordering
+                    ? () => {
+                        setOperationsPage('tables');
+                        setPage('operations');
+                      }
+                    : undefined
+                }
               />
             )}
           </Suspense>

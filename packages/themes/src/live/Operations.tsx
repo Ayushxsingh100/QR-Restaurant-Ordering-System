@@ -49,7 +49,7 @@ function TableSession({
             : 'Unavailable'}
       </p>
       <button type="button" onClick={history}>
-        View table order history
+        View orders
       </button>
       {session ? (
         <div>
@@ -76,7 +76,7 @@ function TableSession({
             </p>
           )}
           <Confirm
-            text="Close dining session"
+            text="Close table"
             disabled={task.busy || session.unfinished > 0}
             action={() =>
               void task.run(async () => {
@@ -149,17 +149,20 @@ function TableSession({
               }, 'Dining session opened.');
             }}
           >
-            <Field
-              label="Session duration (minutes)"
-              name="minutes"
-              type="number"
-              required
-              min={15}
-              max={480}
-              defaultValue={90}
-            />
-            <Check label="Require guest PIN (optional)" name="pin" />
-            <button disabled={task.busy}>Open dining session</button>
+            <details>
+              <summary>Optional access settings</summary>
+              <Field
+                label="Session duration (minutes)"
+                name="minutes"
+                type="number"
+                required
+                min={15}
+                max={480}
+                defaultValue={90}
+              />
+              <Check label="Require guest PIN (optional)" name="pin" />
+            </details>
+            <button disabled={task.busy}>Open table</button>
           </form>
         )
       )}
@@ -189,7 +192,7 @@ function Sessions({
   );
   return (
     <Panel
-      title="Active table sessions"
+      title="Live tables"
       intro="Ordered value is the restaurant’s operational order total. Payment and invoicing are handled separately."
     >
       <ReadStatus {...request} />
@@ -310,14 +313,20 @@ function Service({ token, scope }: Props) {
   );
 }
 
-export default function Operations({ token, scope }: Props) {
+export default function Operations({
+  token,
+  scope,
+  initialPage = 'orders',
+}: Props & { initialPage?: 'orders' | 'tables' }) {
   const summary = usePolling(
     (signal) => api('roomSummary', { token, params: scope, signal }),
     scope.branchId,
     18000,
     { token, scope },
   );
-  const [page, setPage] = useState<'orders' | 'tables' | 'service'>('orders');
+  const [page, setPage] = useState<'orders' | 'tables' | 'service'>(
+    initialPage,
+  );
   const [table, setTable] = useState<string>();
   const role = summary.data?.role;
   return (
@@ -327,7 +336,7 @@ export default function Operations({ token, scope }: Props) {
         (role === 'waiter' ? ' service-handheld' : '')
       }
     >
-      <h2>{role === 'waiter' ? 'Floor service' : 'Live operations'}</h2>
+      <h2>{role === 'waiter' ? 'Floor service' : 'Live service'}</h2>
       <ReadStatus {...summary} />
       {summary.data && role !== 'waiter' && (
         <dl className="live-operation-summary">
@@ -378,7 +387,7 @@ export default function Operations({ token, scope }: Props) {
                   aria-current={page === 'tables' ? 'page' : undefined}
                   onClick={() => setPage('tables')}
                 >
-                  Sessions
+                  Tables
                 </button>
                 <button
                   type="button"

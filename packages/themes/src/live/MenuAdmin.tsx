@@ -62,7 +62,7 @@ function ImageField({
           </button>
         )}
       </div>
-      {image && <p className="live-muted live-wrap">Media ID {image}</p>}
+      {image && <p className="live-muted live-wrap">Image attached</p>}
       <TaskStatus task={task} />
     </fieldset>
   );
@@ -98,13 +98,17 @@ function ChoiceEditor({
             onChange={(e) => update(index, { name: e.currentTarget.value })}
           />
           <Field
-            label="Price adjustment in minor units"
+            label="Price adjustment"
             type="number"
-            step={1}
+            step={0.01}
             required
-            value={choice.priceDeltaMinor}
+            value={choice.priceDeltaMinor / 100}
             onChange={(e) =>
-              update(index, { priceDeltaMinor: Number(e.currentTarget.value) })
+              update(index, {
+                priceDeltaMinor: Math.round(
+                  Number(e.currentTarget.value) * 100,
+                ),
+              })
             }
           />
           <button
@@ -175,7 +179,7 @@ function ItemEditor({
           name: value(data, 'name'),
           description: value(data, 'description'),
           categoryId: value(data, 'categoryId'),
-          priceMinor: Number(value(data, 'priceMinor')),
+          priceMinor: Math.round(Number(value(data, 'price')) * 100),
           sortOrder: Number(value(data, 'sortOrder')),
           diet: value(data, 'diet') as Write['diet'],
           allergens: value(data, 'allergens')
@@ -235,13 +239,13 @@ function ItemEditor({
           ))}
         </Select>
         <Field
-          label="Price in minor units"
-          name="priceMinor"
+          label="Price"
+          name="price"
           required
           type="number"
           min={0}
-          step={1}
-          defaultValue={item?.priceMinor}
+          step={0.01}
+          defaultValue={item ? item.priceMinor / 100 : undefined}
         />
         <Field
           label="Sort position"
@@ -289,15 +293,18 @@ function ItemEditor({
           defaultChecked={item?.available ?? true}
         />
       </div>
-      <Field
-        label="Unavailable until (UTC, e.g. 2027-01-20T15:00:00Z)"
-        name="unavailableUntil"
-        defaultValue={item?.unavailableUntil ?? ''}
-      />
-      <Hours
-        name="Weekly availability"
-        initial={item?.weeklyAvailability ?? []}
-      />
+      <details>
+        <summary>Availability schedule</summary>
+        <Field
+          label="Unavailable until (UTC, e.g. 2027-01-20T15:00:00Z)"
+          name="unavailableUntil"
+          defaultValue={item?.unavailableUntil ?? ''}
+        />
+        <Hours
+          name="Weekly availability"
+          initial={item?.weeklyAvailability ?? []}
+        />
+      </details>
       <ImageField token={token} scope={scope} image={image} change={setImage} />
       <ChoiceEditor label="Variant" choices={variants} change={setVariants} />
       <fieldset>

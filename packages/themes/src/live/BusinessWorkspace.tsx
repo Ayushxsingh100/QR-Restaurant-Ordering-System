@@ -142,35 +142,40 @@ export function ReportDetails({ report }: { report: Report }) {
               money(item.orderedMinor, report.currency),
           }))}
         />
-        <Chart
-          title="Category performance"
-          items={report.categories.map((item) => ({
-            label: item.label,
-            amount: item.orderedMinor,
-            detail: money(item.orderedMinor, report.currency),
-          }))}
-        />
-        <Chart
-          title="Table utilization"
-          items={report.tables.map((item) => ({
-            label: item.label,
-            amount: item.occupiedMinutes,
-            detail:
-              item.sessions +
-              ' sessions · ' +
-              item.occupiedMinutes +
-              ' min occupied',
-          }))}
-        />
-        <Chart
-          title="Kitchen station performance"
-          items={report.stations.map((item) => ({
-            label: item.label,
-            amount: item.items,
-            detail: item.items + ' items · ' + minute(item.averageSeconds),
-          }))}
-        />
       </div>
+      <details>
+        <summary>More operational insights</summary>
+        <div className="business-chart-grid">
+          <Chart
+            title="Category performance"
+            items={report.categories.map((item) => ({
+              label: item.label,
+              amount: item.orderedMinor,
+              detail: money(item.orderedMinor, report.currency),
+            }))}
+          />
+          <Chart
+            title="Table utilization"
+            items={report.tables.map((item) => ({
+              label: item.label,
+              amount: item.occupiedMinutes,
+              detail:
+                item.sessions +
+                ' sessions · ' +
+                item.occupiedMinutes +
+                ' min occupied',
+            }))}
+          />
+          <Chart
+            title="Kitchen station performance"
+            items={report.stations.map((item) => ({
+              label: item.label,
+              amount: item.items,
+              detail: item.items + ' items · ' + minute(item.averageSeconds),
+            }))}
+          />
+        </div>
+      </details>
       <p>
         Service requests {report.service.requests} · Average acknowledgement{' '}
         {minute(report.service.averageResponseSeconds)}
@@ -443,7 +448,7 @@ function BannerImage({
   );
 }
 
-function Branding({
+export function Branding({
   token,
   scope,
   appearanceChanged,
@@ -455,7 +460,10 @@ function Branding({
   const task = useTask();
   const data = request.data;
   return (
-    <Panel title="Branding and dashboard appearance">
+    <Panel
+      title="Appearance"
+      intro="Choose a built-in workspace design or customize the Classic theme."
+    >
       <ReadStatus {...request} />
       {data && (
         <>
@@ -712,12 +720,10 @@ export default function BusinessWorkspace({
   token,
   scope,
   owner,
-  appearanceChanged,
   openOperations,
   initialTab = 'overview',
 }: Access & {
   owner: boolean;
-  appearanceChanged: () => void;
   openOperations: () => void;
   initialTab?: 'overview' | 'support';
 }) {
@@ -726,7 +732,7 @@ export default function BusinessWorkspace({
     'overview',
     'analytics',
     'feedback',
-    ...(owner ? ['branding', 'support'] : []),
+    ...(owner ? ['support'] : []),
   ];
   const navigation = (
     <nav className="live-nav" aria-label="Business management">
@@ -756,13 +762,6 @@ export default function BusinessWorkspace({
         <Analytics token={token} scope={scope} owner={owner} />
       )}
       {tab === 'feedback' && <Feedback token={token} scope={scope} />}
-      {tab === 'branding' && (
-        <Branding
-          token={token}
-          scope={scope}
-          appearanceChanged={appearanceChanged}
-        />
-      )}
       {tab === 'support' && <Support token={token} scope={scope} />}
     </div>
   );

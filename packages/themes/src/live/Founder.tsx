@@ -81,10 +81,7 @@ function Onboard({
           const body = {
             profile: readProfile(data),
             branch: readBranch(data),
-            mode:
-              value(data, 'mode') === 'smartdukaan'
-                ? ('smartdukaan' as const)
-                : ('standalone' as const),
+            mode: 'standalone' as const,
             owner: {
               name: value(data, 'ownerName'),
               email: value(data, 'ownerEmail'),
@@ -138,10 +135,6 @@ function Onboard({
         </fieldset>
         <fieldset hidden={step !== 3} data-step="3">
           <legend>Initial configuration</legend>
-          <Select label="Operating mode" name="mode">
-            <option value="standalone">Standalone</option>
-            <option value="smartdukaan">Connected with SmartDukaan</option>
-          </Select>
           <p className="live-muted">
             The owner invitation is created with the restaurant. You can choose
             a published theme after creating the restaurant.
@@ -444,11 +437,9 @@ function Console({
     directory: 'Restaurants',
     onboard: 'Onboarding',
     policy: 'Configuration',
-    themes: 'Theme Studio',
-    ...(business
-      ? { visual: 'Visual Theme Studio' }
-      : { health: 'Service status' }),
-    ...(automation ? { automation: 'Integrations & automation' } : {}),
+    themes: business ? 'Theme releases' : 'Theme Studio',
+    ...(business ? { visual: 'Theme Studio' } : { health: 'Service status' }),
+    ...(automation ? { automation: 'System health' } : {}),
   } as const;
   function change(record: RecordView) {
     const existing = records.find(

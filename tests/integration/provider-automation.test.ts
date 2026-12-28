@@ -17,10 +17,6 @@ import {
 } from '../../apps/cloud-api/src/phase1/provider-queue.ts';
 import { setScope } from '../../apps/cloud-api/src/phase1/runtime.ts';
 import type { Transaction } from '../../apps/cloud-api/src/phase1/runtime.ts';
-import {
-  sendTelegram,
-  telegramSettings,
-} from '../../apps/cloud-api/src/phase1/technical-alerts.ts';
 import { permittedPushEndpoint } from '../../apps/cloud-api/src/phase1/browser-push.ts';
 
 it('uses a synthetic provider to exercise durable delivery, uncertainty, replay and tenant scope', async () => {
@@ -230,30 +226,6 @@ it('uses a synthetic provider to exercise durable delivery, uncertainty, replay 
     await database.close();
   }
 }, 30000);
-
-it('requires explicit Telegram setup and uses only the free request option', async () => {
-  expect(telegramSettings({})).toBeUndefined();
-  const config = telegramSettings({
-    DINEFLOW_TELEGRAM_ENABLED: 'yes',
-    DINEFLOW_TELEGRAM_BOT_TOKEN:
-      '000000:synthetic_fixture_never_sent_to_telegram',
-    DINEFLOW_TELEGRAM_CHAT_ID: '-100001',
-  });
-  if (!config) throw new Error('Expected synthetic configuration');
-  const transport: typeof fetch = async (input, init) => {
-    expect(new URL(input.toString()).origin).toBe('https://api.telegram.org');
-    expect(init?.redirect).toBe('error');
-    expect(JSON.parse(String(init?.body))).toMatchObject({
-      chat_id: '-100001',
-      allow_paid_broadcast: false,
-      text: 'DineFlow QR — Repeated server errors',
-    });
-    return Response.json({ ok: true });
-  };
-  expect(await sendTelegram(config, 'application_errors', transport)).toBe(
-    true,
-  );
-});
 
 it('limits browser push egress to supported HTTPS push services', () => {
   expect(

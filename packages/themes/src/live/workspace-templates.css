@@ -1,0 +1,643 @@
+/* Compiled, local-only workspace templates. The default template is untouched. */
+@font-face {
+  font-family: Street Bangers;
+  src: url('./workspace-fonts/bangers-latin-400-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: Street Inter;
+  src: url('./workspace-fonts/inter-latin-wght-normal.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+[data-workspace-template='street-market'],
+[data-preview-template='street-market'] {
+  --street-ink: #14213d;
+  --street-paper: #fbf6ec;
+  --street-white: #ffffff;
+  --street-foot: #fffdf8;
+  --street-line: #e6d8bf;
+  --street-line-soft: #f1e8d8;
+  --street-sand: #f4ecdd;
+  --street-muted: #6b5b45;
+  --street-orange: #f28c0f;
+  --street-yellow: #ffc93c;
+  --street-blue: #1f6fd1;
+  --street-info: #dceafb;
+  --street-danger: #a8261b;
+  --street-success: #1f5e2c;
+  --street-nav-text: #c9d3e6;
+  --street-kitchen: #0f1a30;
+  --street-kitchen-line: #24345a;
+  --street-radius: 14px;
+  --street-button-radius: 10px;
+  --street-shadow: 2px 3px 0 var(--street-ink);
+  --street-display: Street Bangers, Mukta, sans-serif;
+  --street-body: Street Inter, Mukta, system-ui, sans-serif;
+}
+
+/* Design picker: visual samples are abstract layouts, not synthetic sales data. */
+.df-live .workspace-template-picker {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.workspace-template-picker > legend {
+  font-weight: 750;
+  font-size: 1.15rem;
+}
+.workspace-template-picker > p {
+  margin: 4px 0 14px;
+}
+.workspace-template-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+  max-width: 740px;
+}
+.df-live .workspace-template-option {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 8px;
+  min-width: 0;
+  border: 2px solid var(--df-line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--df-paper);
+  color: var(--df-ink);
+  cursor: pointer;
+}
+.df-live .workspace-template-option:has(input:checked) {
+  border-color: var(--df-ink);
+  box-shadow:
+    0 0 0 2px var(--df-paper),
+    0 0 0 4px var(--df-accent);
+}
+.df-live .workspace-template-option:has(input:focus-visible) {
+  outline: 3px solid #1662c4;
+  outline-offset: 3px;
+}
+.df-live .workspace-template-option input[type='radio'] {
+  grid-area: 2 / 2;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  min-height: 0;
+  accent-color: var(--df-accent);
+}
+.workspace-template-option > strong {
+  grid-area: 2 / 1;
+}
+.workspace-template-option > small {
+  grid-column: 1 / -1;
+  color: var(--df-muted);
+}
+.workspace-template-preview {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 24% minmax(0, 1fr);
+  height: 132px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dfdfe2;
+  border-radius: 9px;
+  background: #e9e9ee;
+  color: #1d1d1f;
+}
+.template-preview-rail {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  padding: 12px 8px;
+  background: #d8d8de;
+}
+.template-preview-rail i {
+  height: 8px;
+  border-radius: 3px;
+  background: #b9b9c1;
+}
+.template-preview-rail i:first-child {
+  background: white;
+  height: 16px;
+}
+.template-preview-body {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  min-width: 0;
+}
+.template-preview-title {
+  font-size: 14px;
+  line-height: 1;
+  font-weight: 800;
+}
+.template-preview-stats,
+.template-preview-panel > span:not(.template-preview-action) {
+  display: flex;
+  gap: 4px;
+}
+.template-preview-stats i,
+.template-preview-panel i {
+  flex: 1;
+  background: white;
+  border-radius: 4px;
+  height: 18px;
+}
+.template-preview-panel {
+  display: grid;
+  gap: 4px;
+  border-radius: 7px;
+  padding: 6px;
+  background: white;
+  font-size: 9px;
+}
+.template-preview-panel i {
+  height: 9px;
+  background: #dfe3e3;
+}
+.template-preview-action {
+  width: max-content;
+  padding: 3px 7px;
+  background: #0f7a3a;
+  color: white;
+  border-radius: 4px;
+}
+.workspace-template-preview[data-preview-template='street-market'] {
+  background: var(--street-paper);
+  color: var(--street-ink);
+  border-color: var(--street-line);
+  font-family: var(--street-body);
+}
+[data-preview-template='street-market'] .template-preview-rail {
+  background: var(--street-ink);
+}
+[data-preview-template='street-market'] .template-preview-rail i {
+  background: #465675;
+}
+[data-preview-template='street-market'] .template-preview-rail i:first-child {
+  background: var(--street-orange);
+}
+[data-preview-template='street-market'] .template-preview-title {
+  font: 400 19px/1 var(--street-display);
+}
+[data-preview-template='street-market']
+  :is(.template-preview-stats i, .template-preview-panel) {
+  border: 1px solid var(--street-line);
+}
+[data-preview-template='street-market'] .template-preview-panel i {
+  background: var(--street-sand);
+}
+[data-preview-template='street-market'] .template-preview-action {
+  background: var(--street-orange);
+  color: var(--street-ink);
+  border: 1px solid var(--street-ink);
+  box-shadow: 1px 2px 0 var(--street-ink);
+}
+
+/* Restaurant and founder workspaces. Existing React components and intents stay intact. */
+.business-style[data-workspace-template='street-market'] {
+  color-scheme: light;
+  --df-ui: var(--street-paper);
+  --df-paper: var(--street-white);
+  --df-ink: var(--street-ink);
+  --df-muted: var(--street-muted);
+  --df-line: var(--street-line);
+  --df-selected: var(--street-sand);
+  --product-green: var(--street-ink);
+  --product-soft: var(--street-sand);
+  --control-height: 44px;
+  color: var(--street-ink);
+  background: var(--street-paper);
+  font-family: var(--street-body);
+}
+.df-live .business-style[data-workspace-template='street-market'] .design-v2 {
+  --v2-page: var(--street-paper);
+  --v2-desk: var(--street-paper);
+  --v2-panel: var(--street-sand);
+  --v2-rail: var(--street-paper);
+  --v2-card: var(--street-white);
+  --v2-ink: var(--street-ink);
+  --v2-soft: var(--street-muted);
+  --v2-line: var(--street-line);
+  --v2-field-line: var(--street-line);
+  --v2-action: var(--street-orange);
+  --v2-alert: var(--street-danger);
+  --v2-bar: var(--street-line);
+  --v2-focus: var(--street-blue);
+  --v2-card-radius: var(--street-radius);
+  --v2-field-radius: var(--street-button-radius);
+  --v2-action-radius: var(--street-button-radius);
+  font: 500 15px/1.45 var(--street-body);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .v2-workbench {
+  --workbench-width: 178px;
+  grid-template-rows: 70px minmax(0, 1fr);
+  background: var(--street-paper);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .v2-workbench[data-compact='true'] {
+  --workbench-width: 76px;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav {
+  background: var(--street-ink);
+  color: var(--street-nav-text);
+  padding: 14px 10px;
+  gap: 8px;
+  border: 0;
+}
+.business-style[data-workspace-template='street-market'] .workbench-avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--street-orange);
+  color: var(--street-ink);
+  font: 400 22px/1 var(--street-display);
+}
+.business-style[data-workspace-template='street-market']
+  .workbench-identity
+  > div {
+  min-width: 0;
+}
+.business-style[data-workspace-template='street-market']
+  .workbench-identity
+  strong {
+  font: 400 23px/1.1 var(--street-display);
+  color: white;
+}
+.business-style[data-workspace-template='street-market']
+  .workbench-identity
+  small,
+.business-style[data-workspace-template='street-market'] .workbench-group p {
+  font: 500 11px/1.25 var(--street-body);
+  color: var(--street-nav-text);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav
+  .workbench-group {
+  border-color: #465675;
+  padding: 5px 0;
+  gap: 4px;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav
+  :is(.workbench-group button, .workbench-find) {
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--street-nav-text);
+  border-radius: var(--street-button-radius);
+  background: transparent;
+  padding: 8px;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav
+  .workbench-group
+  button:hover,
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav
+  .workbench-find:hover {
+  background: #24345a;
+  color: white;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-nav
+  .workbench-group
+  button[aria-current] {
+  background: var(--street-orange);
+  color: var(--street-ink);
+  font-weight: 800;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-tools {
+  color: var(--street-nav-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-tools
+  :is(summary, label, .live-muted, a) {
+  color: var(--street-nav-text);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-tools
+  button {
+  color: var(--street-ink);
+  background: var(--street-paper);
+  max-width: 100%;
+  white-space: normal;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-heading {
+  color: var(--street-ink);
+  background: var(--street-white);
+  border-bottom: 1.5px solid var(--street-line);
+  min-height: 70px;
+}
+.business-style[data-workspace-template='street-market']
+  .workbench-heading
+  > div
+  > span {
+  font: 400 clamp(22px, 3vw, 30px)/1.1 var(--street-display);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content {
+  padding: clamp(12px, 2vw, 24px);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(.live-panel, .v2-card, .live-ticket, .queue-lane) {
+  background: var(--street-white);
+  border: 1.5px solid var(--street-line);
+  border-radius: var(--street-radius);
+  box-shadow: none;
+  color: var(--street-ink);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  .today-alert {
+  border-color: var(--street-danger);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(
+    h2,
+    h3,
+    .today-counters strong,
+    .today-summary dd,
+    .live-operation-summary dd
+  ) {
+  font-family: var(--street-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(.live-primary, .v2-button[data-tone='primary']) {
+  min-height: 44px;
+  background: var(--street-orange);
+  color: var(--street-ink);
+  border: 1.5px solid var(--street-ink);
+  border-radius: var(--street-button-radius);
+  box-shadow: var(--street-shadow);
+  font-weight: 750;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(.live-primary, .v2-button[data-tone='primary']):hover:not(:disabled) {
+  background: var(--street-yellow);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(.live-primary, .v2-button[data-tone='primary']):active:not(:disabled) {
+  transform: translate(1px, 2px);
+  box-shadow: none;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  border: 1.5px solid var(--street-line);
+  border-radius: var(--street-button-radius);
+  background: var(--street-foot);
+  color: var(--street-ink);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .live-nav:not(.workbench-nav)
+  button[aria-current],
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .live-nav:not(.workbench-nav)
+  button[aria-pressed='true'] {
+  background: var(--street-ink);
+  color: white;
+  border-radius: var(--street-button-radius);
+  padding-inline: 12px;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .today-counters
+  button[aria-pressed='true'] {
+  background: var(--street-sand);
+  border-color: var(--street-ink);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .today-icon[data-status='new'] {
+  background: var(--street-blue);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .today-tables
+  li {
+  border: 1.5px solid var(--street-line);
+  border-radius: var(--street-button-radius);
+  background: var(--street-foot);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  th {
+  background: var(--street-sand);
+  color: var(--street-ink);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  :is(th, td) {
+  border-color: var(--street-line-soft);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  tbody
+  tr:hover {
+  background: #fff7ea;
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  .business-chart
+  i {
+  background: var(--street-orange);
+}
+.df-live
+  .business-style[data-workspace-template='street-market']
+  .workbench-content
+  .v2-text {
+  color: #1a57a6;
+}
+
+/* Kitchen uses the same preset, with a dark navy board by default and the
+   existing light/dark control still available. */
+.df-live .k2-board[data-workspace-template='street-market'] {
+  --v2-page: var(--street-paper);
+  --v2-desk: var(--street-paper);
+  --v2-panel: var(--street-sand);
+  --v2-rail: var(--street-sand);
+  --v2-card: var(--street-white);
+  --v2-ink: var(--street-ink);
+  --v2-soft: var(--street-muted);
+  --v2-line: var(--street-line);
+  --v2-field-line: var(--street-line);
+  --v2-alert: var(--street-danger);
+  --v2-action: var(--street-orange);
+  --v2-focus: var(--street-blue);
+  --v2-card-radius: var(--street-radius);
+  --v2-field-radius: var(--street-button-radius);
+  --v2-desktop-gap: 12px;
+  font-family: var(--street-body);
+}
+.df-live .k2-board[data-workspace-template='street-market'][data-theme='dark'] {
+  --v2-page: var(--street-kitchen);
+  --v2-desk: var(--street-kitchen);
+  --v2-card: var(--street-ink);
+  --v2-rail: var(--street-ink);
+  --v2-panel: var(--street-kitchen-line);
+  --v2-ink: #fffdf8;
+  --v2-soft: var(--street-nav-text);
+  --v2-line: #465675;
+  --v2-field-line: #465675;
+  --v2-alert: #ffab9e;
+  --v2-focus: var(--street-yellow);
+}
+.k2-board[data-workspace-template='street-market']
+  :is(
+    .k2-toolbar h1,
+    .k2-ticket-header h2,
+    .k2-make h2,
+    .street-kitchen-lane h2
+  ) {
+  font-family: var(--street-display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+.df-live
+  .k2-board[data-workspace-template='street-market']
+  .k2-tabs
+  button[aria-pressed='true'] {
+  background: var(--street-orange);
+  color: var(--street-ink);
+}
+.df-live
+  .k2-board[data-workspace-template='street-market']
+  .k2-tabs
+  button[aria-pressed='true']
+  span {
+  background: var(--street-ink);
+  color: white;
+}
+.df-live
+  .k2-board[data-workspace-template='street-market']
+  .k2-ticket-actions
+  .v2-button {
+  font-family: var(--street-body);
+  font-size: clamp(15px, 1.5vw, 19px);
+  border-radius: var(--street-button-radius);
+  padding-inline: 10px;
+}
+.df-live
+  .k2-board[data-workspace-template='street-market']
+  .v2-button[data-tone='primary'] {
+  background: var(--street-orange);
+  color: var(--street-ink);
+  border-color: var(--street-ink);
+  box-shadow: var(--street-shadow);
+}
+.k2-board[data-workspace-template='street-market']
+  .k2-cards[data-lanes='true'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+.street-kitchen-lane {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 10px;
+  min-width: 0;
+  background: var(--v2-rail);
+  border: 1px solid var(--v2-line);
+  border-radius: var(--street-radius);
+}
+.street-kitchen-lane h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: clamp(22px, 2vw, 29px);
+  margin: 0 0 4px;
+}
+.street-kitchen-lane h2 span {
+  border-radius: 25px;
+  background: var(--street-orange);
+  color: var(--street-ink);
+  padding: 2px 8px;
+  font: 700 14px/1.4 var(--street-body);
+}
+.street-kitchen-lane > p {
+  padding: 10px;
+  border: 1px dashed var(--v2-line);
+  border-radius: 10px;
+  color: var(--v2-soft);
+  font-size: 13px;
+}
+.street-kitchen-lane .k2-ticket {
+  padding: 12px;
+}
+.df-live .street-kitchen-lane .k2-ticket-header h2 {
+  font-size: clamp(24px, 2.5vw, 35px);
+}
+.street-kitchen-lane .k2-ticket-header {
+  flex-wrap: wrap;
+}
+.street-kitchen-lane .k2-ticket-actions {
+  flex-wrap: wrap;
+}
+@media (max-width: 1200px) {
+  .k2-board[data-workspace-template='street-market'] .k2-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 850px) {
+  .df-live
+    .business-style[data-workspace-template='street-market']
+    .v2-workbench {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .df-live
+    .business-style[data-workspace-template='street-market']
+    .workbench-nav {
+    padding: 12px;
+  }
+  .k2-board[data-workspace-template='street-market']
+    .k2-cards[data-lanes='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -24,6 +24,7 @@ import {
   value,
 } from './ui.tsx';
 import { usePolling } from './poll.ts';
+import { resolveWorkspaceTemplate } from './BusinessDesign.tsx';
 import { DesignButton, StatusDot, kitchenLateMinutes } from './design-v2.tsx';
 import './kitchen-v2.css';
 
@@ -71,8 +72,6 @@ const copy = {
     recovery: 'Recovery options',
     switch: 'Switch location',
     volume: 'Alert volume',
-    voice: 'Voice announcements',
-    incoming: 'New kitchen order',
     retry: 'Retry',
     close: 'Close message',
     protected: 'No access to this kitchen.',
@@ -118,8 +117,6 @@ const copy = {
     recovery: 'रिकवरी विकल्प',
     switch: 'स्थान बदलें',
     volume: 'आवाज़ का स्तर',
-    voice: 'बोलकर सूचना',
-    incoming: 'रसोई का नया ऑर्डर',
     retry: 'फिर कोशिश करें',
     close: 'संदेश बंद करें',
     protected: 'इस रसोई का एक्सेस नहीं है।',
@@ -318,10 +315,13 @@ function KitchenBoard({
         : Promise.resolve(undefined),
     scope.branchId,
   );
+  const template = resolveWorkspaceTemplate(appearance.data?.appearance);
+  const streetMarket = template === 'street-market';
   const scheme = appearance.data?.appearance.scheme;
   const dark =
     themeOverride ??
-    (scheme === 'dark' ||
+    (streetMarket ||
+      scheme === 'dark' ||
       (scheme !== 'light' &&
         window.matchMedia('(prefers-color-scheme: dark)').matches));
   const [tab, setTab] = useState(0);
@@ -333,7 +333,6 @@ function KitchenBoard({
   );
   const [sound, setSound] = useState(false);
   const [volume, setVolume] = useState(0.4);
-  const [voice, setVoice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState<Notice>();
@@ -397,13 +396,7 @@ function KitchenBoard({
       oscillator.start();
       oscillator.stop(context.currentTime + 0.17);
     }
-    if (voice && 'speechSynthesis' in window) {
-      const announcement = new SpeechSynthesisUtterance(t.incoming);
-      announcement.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-      announcement.volume = volume;
-      window.speechSynthesis.speak(announcement);
-    }
-  }, [request.data, sound, voice, volume, lang, t.incoming]);
+  }, [request.data, sound, volume]);
 
   const orders = request.data ?? [];
   const patchedOrder =
@@ -571,10 +564,26 @@ function KitchenBoard({
     }
   }
 
+  function renderTicket(order: Order) {
+    return (
+      <Ticket
+        key={order.id}
+        order={order}
+        now={now}
+        translate={t}
+        station={selectedStation}
+        role={role}
+        busy={busy || !online}
+        change={change}
+      />
+    );
+  }
+
   return (
     <section
       className="design-v2 k2-board"
       data-theme={dark ? 'dark' : 'light'}
+      data-workspace-template={template}
       lang={lang}
       aria-label={t.kitchen}
     >
@@ -671,16 +680,6 @@ function KitchenBoard({
                   setVolume(Number(event.currentTarget.value))
                 }
               />
-              {'speechSynthesis' in window && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={voice}
-                    onChange={(event) => setVoice(event.currentTarget.checked)}
-                  />{' '}
-                  {t.voice}
-                </label>
-              )}
               {automation && (
                 <Suspense fallback={null}>
                   <Notifications token={token} scope={scope} />
@@ -727,24 +726,40 @@ function KitchenBoard({
         </div>
       ) : (
         <div className="k2-body">
-          <div className="k2-cards">
+          <div
+            className="k2-cards"
+            data-lanes={
+              streetMarket && tab === 0 && !request.pending && shown.length > 0
+            }
+          >
             {request.pending ? (
               <Loading label={t.loading} />
             ) : shown.length === 0 && request.error == null ? (
               <p className="k2-empty">{t.empty}</p>
+            ) : streetMarket && tab === 0 ? (
+              ([0, 1, 2] as const).map((lane) => {
+                const tickets = shown.filter(
+                  (order) => stage(order.status) === lane,
+                );
+                return (
+                  <section
+                    className="street-kitchen-lane"
+                    key={lane}
+                    aria-label={t.states[lane]}
+                  >
+                    <h2>
+                      {t.states[lane]} <span>{tickets.length}</span>
+                    </h2>
+                    {tickets.length ? (
+                      tickets.map(renderTicket)
+                    ) : (
+                      <p>{t.empty}</p>
+                    )}
+                  </section>
+                );
+              })
             ) : (
-              shown.map((order) => (
-                <Ticket
-                  key={order.id}
-                  order={order}
-                  now={now}
-                  translate={t}
-                  station={selectedStation}
-                  role={role}
-                  busy={busy || !online}
-                  change={change}
-                />
-              ))
+              shown.map(renderTicket)
             )}
           </div>
           <aside className="k2-make">

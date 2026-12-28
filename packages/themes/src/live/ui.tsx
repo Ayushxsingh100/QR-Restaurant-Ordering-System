@@ -43,6 +43,7 @@ const navigationIcons = {
   staff: UsersRound,
   branches: Building2,
   profile: Settings2,
+  appearance: Palette,
   automation: Workflow,
   directory: Building2,
   onboard: CirclePlus,

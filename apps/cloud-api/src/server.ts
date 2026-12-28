@@ -21,12 +21,7 @@ async function start() {
       config.DINEFLOW_DEPLOYMENT === 'production',
     );
     if (phase1) {
-      registerTechnicalAlerts(
-        api,
-        phase1.runtime,
-        process.env,
-        phase1.poolUnderPressure,
-      );
+      registerTechnicalAlerts(api, phase1.runtime, phase1.poolUnderPressure);
       registerBrowserPush(api, phase1.runtime, process.env);
       api.addHook('onClose', () => phase1.close());
     }
