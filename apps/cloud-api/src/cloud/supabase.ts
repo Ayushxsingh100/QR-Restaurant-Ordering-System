@@ -79,6 +79,16 @@ export function createSupabaseHandler(env: NodeJS.ProcessEnv) {
         ...(operationsRealtime ? { operationsRealtime } : {}),
       };
       const instance = await buildApp(false, runtime, true);
+      instance.addHook('onSend', async (request, reply, payload) => {
+        // The Edge Node HTTP shim omits the private flag used by Fastify's injection transport.
+        if ('isLightMyRequest' in reply.raw)
+          Object.assign(reply.raw, {
+            _hasBody:
+              request.method !== 'HEAD' &&
+              ![204, 205, 304].includes(reply.statusCode),
+          });
+        return payload;
+      });
       instance.addHook('onClose', () => connection.close());
       await instance.ready();
       return instance;
@@ -94,6 +104,15 @@ export function createSupabaseHandler(env: NodeJS.ProcessEnv) {
       app = initialize().catch((error: unknown) => {
         retryAt = Date.now() + 5_000;
         app = undefined;
+        const problem =
+          error instanceof Error ? error : new Error('Unknown startup failure');
+        const code =
+          'code' in problem &&
+          typeof problem.code === 'string' &&
+          /^[A-Z0-9_]{1,48}$/.test(problem.code)
+            ? problem.code
+            : problem.name;
+        console.error('DineFlow startup failed', code);
         throw error;
       });
     }

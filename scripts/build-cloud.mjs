@@ -23,8 +23,12 @@ await build({
     contents: [
       'import { Buffer } from "node:buffer";',
       'import process from "node:process";',
-      'import { createSupabaseHandler } from "./apps/cloud-api/src/cloud/supabase.ts";',
-      'Deno.serve(createSupabaseHandler(process.env));',
+      'let handler;',
+      'Deno.serve(async (request) => {',
+      'const { createSupabaseHandler } = await import("./apps/cloud-api/src/cloud/supabase.ts");',
+      'handler ??= createSupabaseHandler(Deno.env.toObject());',
+      'return handler(request);',
+      '});',
     ].join('\n'),
     resolveDir: root,
     sourcefile: 'index.ts',
@@ -35,7 +39,7 @@ await build({
   platform: 'node',
   format: 'esm',
   banner: {
-    js: 'import {createRequire as __createRequire} from "node:module"; import {Buffer} from "node:buffer"; import process from "node:process"; const require = __createRequire(import.meta.url);',
+    js: 'import {createRequire as __createRequire} from "node:module"; import {Buffer} from "node:buffer"; import process from "node:process"; import {setImmediate,clearImmediate} from "node:timers"; const global = globalThis; globalThis.Buffer ??= Buffer; const require = __createRequire(import.meta.url);',
   },
   // This branch is only reachable during self-hosted native image processing.
   plugins: [
@@ -62,6 +66,7 @@ await writeFile(
   join(output, 'supabase', 'config.toml'),
   '[functions.dineflow]\nverify_jwt = false\n',
 );
+if (process.argv.includes('--edge-only')) process.exit(0);
 
 const surfaces = [
   ['customer-web', '/'],

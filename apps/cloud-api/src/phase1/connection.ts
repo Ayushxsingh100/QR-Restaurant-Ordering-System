@@ -1,5 +1,6 @@
 import { constants } from 'node:fs';
-import { access, mkdir, readFile, statfs } from 'node:fs/promises';
+import { access, mkdir, readFile } from 'node:fs/promises';
+import * as fs from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import pg from 'pg';
 import { z } from 'zod';
@@ -147,10 +148,10 @@ export async function phase1Connection(
     const storageUsage =
       cloud?.storageUsage ??
       (async () => {
-        const fs = await statfs(config.DINEFLOW_MEDIA_DIR);
+        const disk = await fs.statfs(config.DINEFLOW_MEDIA_DIR);
         return {
-          bytes: (fs.blocks - fs.bavail) * fs.bsize,
-          budget: fs.blocks * fs.bsize,
+          bytes: (disk.blocks - disk.bavail) * disk.bsize,
+          budget: disk.blocks * disk.bsize,
         };
       });
     let capacitySample:

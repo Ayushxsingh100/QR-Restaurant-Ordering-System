@@ -111,7 +111,15 @@ export function edgeHandler(
       const noBody =
         request.method === 'HEAD' ||
         [204, 205, 304].includes(result.statusCode);
-      return new Response(noBody ? null : Uint8Array.from(result.rawPayload), {
+      const type = output.get('content-type') ?? '';
+      const body = noBody
+        ? null
+        : type.includes('json') ||
+            type.startsWith('text/') ||
+            type.includes('javascript')
+          ? result.payload
+          : Uint8Array.from(result.rawPayload).buffer;
+      return new Response(body, {
         status: result.statusCode,
         headers: output,
       });
