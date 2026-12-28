@@ -379,7 +379,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff
       .getByLabel('Category', { exact: true })
       .selectOption({ label: 'Small plates' });
-    await staff.getByLabel('Price in minor units').fill('32500');
+    await staff.getByLabel('Price', { exact: true }).fill('325');
     await staff.getByLabel('Dietary classification').selectOption('vegetarian');
     await staff.getByLabel('Allergens (comma separated)').fill('Milk');
     await staff
@@ -415,7 +415,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     ).toBeVisible();
     await staff.getByRole('button', { name: 'Add variant' }).click();
     await staff.getByLabel('Variant name 1').fill('Large');
-    await staff.getByLabel('Price adjustment in minor units').fill('7500');
+    await staff.getByLabel('Price adjustment').fill('75');
     await staff.getByRole('button', { name: 'Create item' }).click();
     await expect(
       staff
@@ -428,8 +428,6 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.getByText('Add table', { exact: true }).click();
     await staff.getByLabel('Table label').fill('Table 08');
     await staff.getByLabel('Seats').fill('4');
-    await staff.getByLabel('Floor position X (%)').fill('40');
-    await staff.getByLabel('Floor position Y (%)').fill('30');
     const tableResponse = staff.waitForResponse(
       (response) =>
         response.url().endsWith('/tables') &&
@@ -468,15 +466,15 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await guest.goto(link.url);
     await expect(guest.getByText('Dining session closed')).toBeVisible();
     await expect(guest).not.toHaveURL(/#qr=/);
-    const diningResponse = staff.waitForResponse(
-      (response) =>
-        response.url().endsWith('/sessions') &&
-        response.request().method() === 'POST',
-    );
-    await staff.getByLabel('Require guest PIN (optional)').check();
-    await staff.getByRole('button', { name: 'Open dining session' }).click();
     const dining = phase1Endpoints.openDining.response.parse(
-      await (await diningResponse).json(),
+      (
+        await backend.app.inject({
+          method: 'POST',
+          url: branchPath + '/tables/' + table.id + '/sessions',
+          headers: ownerHeaders,
+          payload: { durationMinutes: 90, requirePin: true },
+        })
+      ).json(),
     );
     await guest.goto(link.url);
     await guest.getByLabel('Temporary guest PIN').fill(dining.joinPin ?? '');
@@ -1507,12 +1505,13 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
       undefined,
       staff.accessToken,
     );
-    if (!automation.displayUrl)
-      throw new Error('Expected the read-only menu link');
-    const display = new URL(automation.displayUrl).searchParams.get('display');
-    expect(
-      (await call('digitalMenu', '/v1/public/displays/' + display)).restaurant,
-    ).toBe(profile.name);
+    expect(automation.displayUrl).toBeNull();
+    expect(automation.settings.displayEnabled).toBe(false);
+    expect(automation.settings.recommendations).toEqual([]);
+    const retiredDisplay = await backend.app.inject({
+      url: '/v1/public/displays/' + org.branch.id,
+    });
+    expect(retiredDisplay.statusCode).toBe(404);
     await call(
       'saveFounderDemo',
       undefined,
@@ -1687,7 +1686,7 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
     expect(audit.items).toHaveLength(1);
 
     await page
-      .getByRole('button', { name: 'Visual Theme Studio', exact: true })
+      .getByRole('button', { name: 'Theme Studio', exact: true })
       .click();
     await page.getByText('Theme settings', { exact: true }).click();
     await page.getByLabel('Design name').fill('Studio release');

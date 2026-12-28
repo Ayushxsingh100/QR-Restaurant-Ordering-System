@@ -17,10 +17,6 @@ const Customer = lazy(() => import('./Customer.tsx'));
 const Restaurant = lazy(() => import('./Restaurant.tsx'));
 const Kitchen = lazy(() => import('./Kitchen.tsx'));
 const Founder = lazy(() => import('./Founder.tsx'));
-const DigitalMenu = lazy(async () => ({
-  default: (await import('./AutomationWorkspace.tsx')).DigitalMenu,
-}));
-
 const params = new URLSearchParams(window.location.search);
 function takeQrFragment() {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
@@ -143,7 +139,10 @@ export function Application({
     >
       {surface === 'customer' && params.has('display') ? (
         <Workspace surface="customer">
-          <DigitalMenu id={params.get('display') ?? ''} />
+          <Panel
+            title="Scan your table QR"
+            intro="This menu display has been retired. Use the permanent QR at your table to browse and order."
+          />
         </Workspace>
       ) : surface === 'customer' && params.get('demo') === '1' ? (
         <Demo heading={heading} />

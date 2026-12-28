@@ -502,15 +502,6 @@ function DigitalMenu({
             {t('Contact on WhatsApp', 'WhatsApp पर संपर्क करें')}
           </a>
         )}
-        {extras.data?.displayUrl && (
-          <a
-            href={shareWhatsApp(extras.data.displayUrl)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('Share menu', 'मेनू साझा करें')}
-          </a>
-        )}
         {presentation.data.contactEmail && (
           <a href={'mailto:' + presentation.data.contactEmail}>
             {t('Email restaurant', 'ईमेल करें')}
@@ -752,25 +743,6 @@ function DigitalMenu({
                       {extras.data?.suggestions.featured.includes(item.id) && (
                         <span>{t('Featured', 'विशेष')}</span>
                       )}
-                      {!extras.data?.suggestions.featured.includes(item.id) &&
-                        extras.data?.popular.includes(item.id) && (
-                          <span>{t('Popular', 'लोकप्रिय')}</span>
-                        )}
-                      {extras.data?.suggestions.recommendations
-                        .filter((row) => row.item === item.id)
-                        .map((row) => {
-                          const suggested = filtered.find(
-                            (dish) => dish.id === row.addOn,
-                          );
-                          return suggested ? (
-                            <p key={row.addOn}>
-                              {t('Pairs with', 'इसके साथ आज़माएँ')}{' '}
-                              <a href={'#dish-' + suggested.id}>
-                                {suggested.name}
-                              </a>
-                            </p>
-                          ) : null;
-                        })}
                       <p>{item.description}</p>
                       <div className="dish-purchase">
                         <strong>{price(item.priceMinor)}</strong>

@@ -151,6 +151,7 @@ export async function registerPhase1(
               : 'planned',
           ]),
         ),
+        digitalMenu: 'unsupported',
         smartDukaanMenuWrites: 'unsupported',
         smartDukaanKitchenProcessing: 'unsupported',
         financialBilling: 'unsupported',

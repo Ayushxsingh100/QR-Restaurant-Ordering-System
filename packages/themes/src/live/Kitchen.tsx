@@ -71,8 +71,6 @@ const copy = {
     recovery: 'Recovery options',
     switch: 'Switch location',
     volume: 'Alert volume',
-    voice: 'Voice announcements',
-    incoming: 'New kitchen order',
     retry: 'Retry',
     close: 'Close message',
     protected: 'No access to this kitchen.',
@@ -118,8 +116,6 @@ const copy = {
     recovery: 'रिकवरी विकल्प',
     switch: 'स्थान बदलें',
     volume: 'आवाज़ का स्तर',
-    voice: 'बोलकर सूचना',
-    incoming: 'रसोई का नया ऑर्डर',
     retry: 'फिर कोशिश करें',
     close: 'संदेश बंद करें',
     protected: 'इस रसोई का एक्सेस नहीं है।',
@@ -333,7 +329,6 @@ function KitchenBoard({
   );
   const [sound, setSound] = useState(false);
   const [volume, setVolume] = useState(0.4);
-  const [voice, setVoice] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [notice, setNotice] = useState<Notice>();
@@ -397,13 +392,7 @@ function KitchenBoard({
       oscillator.start();
       oscillator.stop(context.currentTime + 0.17);
     }
-    if (voice && 'speechSynthesis' in window) {
-      const announcement = new SpeechSynthesisUtterance(t.incoming);
-      announcement.lang = lang === 'hi' ? 'hi-IN' : 'en-IN';
-      announcement.volume = volume;
-      window.speechSynthesis.speak(announcement);
-    }
-  }, [request.data, sound, voice, volume, lang, t.incoming]);
+  }, [request.data, sound, volume]);
 
   const orders = request.data ?? [];
   const patchedOrder =
@@ -671,16 +660,6 @@ function KitchenBoard({
                   setVolume(Number(event.currentTarget.value))
                 }
               />
-              {'speechSynthesis' in window && (
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={voice}
-                    onChange={(event) => setVoice(event.currentTarget.checked)}
-                  />{' '}
-                  {t.voice}
-                </label>
-              )}
               {automation && (
                 <Suspense fallback={null}>
                   <Notifications token={token} scope={scope} />

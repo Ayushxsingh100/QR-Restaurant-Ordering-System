@@ -76,12 +76,13 @@ export default function OwnerToday({
       return { tables, orders };
     },
     scope.branchId,
-    10000,
+    12000,
+    { token, scope },
   );
   const report = usePolling(
     (signal) => api('businessSummary', { token, params: scope, signal }),
     scope.branchId,
-    30000,
+    60000,
   );
   const action = useTask();
   const active = [...(live.data?.orders ?? [])].sort((a, b) =>
@@ -185,7 +186,7 @@ export default function OwnerToday({
                 className="v2-text"
                 onClick={openOperations}
               >
-                Open kitchen
+                Open live service
               </button>
             </header>
             <ReadStatus {...live} />

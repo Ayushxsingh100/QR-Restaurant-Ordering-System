@@ -142,35 +142,40 @@ export function ReportDetails({ report }: { report: Report }) {
               money(item.orderedMinor, report.currency),
           }))}
         />
-        <Chart
-          title="Category performance"
-          items={report.categories.map((item) => ({
-            label: item.label,
-            amount: item.orderedMinor,
-            detail: money(item.orderedMinor, report.currency),
-          }))}
-        />
-        <Chart
-          title="Table utilization"
-          items={report.tables.map((item) => ({
-            label: item.label,
-            amount: item.occupiedMinutes,
-            detail:
-              item.sessions +
-              ' sessions · ' +
-              item.occupiedMinutes +
-              ' min occupied',
-          }))}
-        />
-        <Chart
-          title="Kitchen station performance"
-          items={report.stations.map((item) => ({
-            label: item.label,
-            amount: item.items,
-            detail: item.items + ' items · ' + minute(item.averageSeconds),
-          }))}
-        />
       </div>
+      <details>
+        <summary>More operational insights</summary>
+        <div className="business-chart-grid">
+          <Chart
+            title="Category performance"
+            items={report.categories.map((item) => ({
+              label: item.label,
+              amount: item.orderedMinor,
+              detail: money(item.orderedMinor, report.currency),
+            }))}
+          />
+          <Chart
+            title="Table utilization"
+            items={report.tables.map((item) => ({
+              label: item.label,
+              amount: item.occupiedMinutes,
+              detail:
+                item.sessions +
+                ' sessions · ' +
+                item.occupiedMinutes +
+                ' min occupied',
+            }))}
+          />
+          <Chart
+            title="Kitchen station performance"
+            items={report.stations.map((item) => ({
+              label: item.label,
+              amount: item.items,
+              detail: item.items + ' items · ' + minute(item.averageSeconds),
+            }))}
+          />
+        </div>
+      </details>
       <p>
         Service requests {report.service.requests} · Average acknowledgement{' '}
         {minute(report.service.averageResponseSeconds)}

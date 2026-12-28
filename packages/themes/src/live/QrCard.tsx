@@ -144,7 +144,12 @@ export default function QrCard({
           Check QR status and preview
         </button>
         {owner && (
-          <>
+          <details>
+            <summary>QR security (only if compromised)</summary>
+            <p>
+              Keep the printed QR for every visit. Replacing or revoking it will
+              invalidate the old card.
+            </p>
             <Confirm
               text="Regenerate QR and invalidate previous cards"
               disabled={!table.active || task.busy}
@@ -167,7 +172,7 @@ export default function QrCard({
                 }, 'QR revoked.')
               }
             />
-          </>
+          </details>
         )}
       </div>
       <TaskStatus task={task} />
