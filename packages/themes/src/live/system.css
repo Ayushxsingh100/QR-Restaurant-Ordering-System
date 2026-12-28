@@ -619,6 +619,7 @@
 
 /* ---------- Dialog ---------- */
 .df-live .product-dialog {
+  margin: auto;
   width: min(92vw, 420px);
   max-height: 86vh;
   padding: 20px;

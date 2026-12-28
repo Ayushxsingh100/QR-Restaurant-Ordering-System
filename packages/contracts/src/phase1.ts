@@ -250,6 +250,8 @@ export const menuItem = z.strictObject({
   diet: z.enum(['vegetarian', 'vegan', 'non-vegetarian', 'unspecified']),
   allergens: z.array(z.string()).max(20),
   imageId: id.nullable(),
+  // Present only in menu listings when the client sends `X-DineFlow-Media: 1`.
+  imageUrl: z.url().nullable().optional(),
   visible: z.boolean(),
   available: z.boolean(),
   unavailableUntil: stamp.nullable(),

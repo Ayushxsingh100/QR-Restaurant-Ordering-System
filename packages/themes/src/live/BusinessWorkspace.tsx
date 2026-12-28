@@ -2,6 +2,7 @@ import OwnerToday from './OwnerToday.tsx';
 import { useState } from 'react';
 import { api, money } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
+import { DishThumb } from './thumb.tsx';
 import {
   AppearanceFields,
   downloadText,
@@ -48,24 +49,16 @@ export function ReportCards({ report }: { report: Report }) {
         <dd>{report.orders}</dd>
       </div>
       <div>
-        <dt>Active tables</dt>
-        <dd>{report.activeTables}</dd>
-      </div>
-      <div>
-        <dt>Pending orders</dt>
-        <dd>{report.pending}</dd>
-      </div>
-      <div>
-        <dt>Completed orders</dt>
-        <dd>{report.completed}</dd>
-      </div>
-      <div>
         <dt>Operational ordered value</dt>
         <dd>{money(report.orderedMinor, report.currency)}</dd>
       </div>
       <div>
         <dt>Average order value</dt>
         <dd>{money(report.averageOrderMinor, report.currency)}</dd>
+      </div>
+      <div>
+        <dt>Completed orders</dt>
+        <dd>{report.completed}</dd>
       </div>
       <div>
         <dt>Cancelled / rejected</dt>
@@ -83,28 +76,41 @@ export function ReportCards({ report }: { report: Report }) {
 function Chart({
   title,
   items,
+  columns = false,
 }: {
   title: string;
-  items: { label: string; amount: number; detail?: string }[];
+  items: {
+    label: string;
+    amount: number;
+    detail?: string;
+    photo?: string | null | undefined;
+  }[];
+  columns?: boolean;
 }) {
   const max = Math.max(1, ...items.map((item) => item.amount));
   return (
     <Panel title={title}>
-      {items.length ? (
-        <ul className="business-chart">
+      {!items.length ? (
+        <p className="live-muted">No recorded activity in this period.</p>
+      ) : (
+        <ul className={columns ? 'business-columns' : 'business-chart'}>
           {items.map((item) => (
             <li key={item.label}>
+              {item.photo !== undefined && (
+                <DishThumb url={item.photo} size={44} />
+              )}
               <span>{item.label}</span>
               <strong>{item.detail ?? item.amount}</strong>
               <i
                 aria-hidden="true"
-                style={{ width: (item.amount / max) * 100 + '%' }}
+                style={{
+                  [columns ? 'height' : 'width']:
+                    (item.amount / max) * 100 + '%',
+                }}
               />
             </li>
           ))}
         </ul>
-      ) : (
-        <p>No recorded activity in this period.</p>
       )}
     </Panel>
   );
@@ -114,18 +120,26 @@ export function ReportDetails({ report }: { report: Report }) {
     <>
       <ReportCards report={report} />
       <p className="live-muted">
-        Ordered value reflects operational orders. Pending orders and active
-        tables show the current branch state.
+        Ordered value reflects operational orders, not payments.
       </p>
       <div className="business-chart-grid">
         <Chart
           title="Daily orders"
-          items={report.days
-            .slice(-31)
-            .map((day) => ({ label: day.date, amount: day.orders }))}
+          columns
+          items={report.days.slice(-31).map((day) => ({
+            label: new Date(day.date + 'T12:00:00').toLocaleDateString(
+              'en-IN',
+              {
+                day: 'numeric',
+                month: 'short',
+              },
+            ),
+            amount: day.orders,
+          }))}
         />
         <Chart
           title="Peak ordering hours"
+          columns
           items={report.hours.map((hour) => ({
             label: String(hour.hour).padStart(2, '0') + ':00',
             amount: hour.orders,
@@ -136,12 +150,32 @@ export function ReportDetails({ report }: { report: Report }) {
           items={report.items.map((item) => ({
             label: item.label,
             amount: item.quantity,
+            photo: item.imageUrl ?? null,
             detail:
               item.quantity +
               ' ordered · ' +
               money(item.orderedMinor, report.currency),
           }))}
         />
+        <Panel title="Service and feedback">
+          <dl className="live-facts">
+            <div>
+              <dt>Service requests</dt>
+              <dd>{report.service.requests}</dd>
+            </div>
+            <div>
+              <dt>Average acknowledgement</dt>
+              <dd>{minute(report.service.averageResponseSeconds)}</dd>
+            </div>
+            <div>
+              <dt>Customer rating</dt>
+              <dd>
+                {report.feedback.average ?? '—'}/5 · {report.feedback.count}{' '}
+                responses
+              </dd>
+            </div>
+          </dl>
+        </Panel>
       </div>
       <details>
         <summary>More operational insights</summary>
@@ -176,14 +210,6 @@ export function ReportDetails({ report }: { report: Report }) {
           />
         </div>
       </details>
-      <p>
-        Service requests {report.service.requests} · Average acknowledgement{' '}
-        {minute(report.service.averageResponseSeconds)}
-      </p>
-      <p>
-        Customer feedback {report.feedback.average ?? '—'}/5 ·{' '}
-        {report.feedback.count} responses
-      </p>
     </>
   );
 }
@@ -220,6 +246,10 @@ function Analytics({ token, scope, owner }: Access & { owner: boolean }) {
           <button
             type="button"
             key={days}
+            aria-pressed={
+              period.from === preset(Number(days)).from &&
+              period.to === preset(Number(days)).to
+            }
             onClick={() => setPeriod(preset(Number(days)))}
           >
             {label}
@@ -326,8 +356,27 @@ function Feedback({ token, scope }: Access) {
     scope.branchId + review + cursor,
   );
   const task = useTask();
+  const recent = useRead(
+    (signal) =>
+      api('businessAnalytics', {
+        token,
+        params: scope,
+        query: preset(30),
+        signal,
+      }),
+    scope.branchId,
+  );
   return (
     <Panel title="Customer feedback">
+      {recent.data && (
+        <p className="feedback-overview">
+          <strong>{recent.data.feedback.average ?? '—'}</strong>
+          <span>
+            out of 5 · {recent.data.feedback.count} responses in the last 30
+            days
+          </span>
+        </p>
+      )}
       <Select
         label="Feedback filter"
         value={review}
@@ -342,47 +391,57 @@ function Feedback({ token, scope }: Access) {
       </Select>
       <ReadStatus {...request} />
       {request.data && !request.data.items.length && (
-        <p>No feedback matches this view.</p>
+        <p className="df-empty">No feedback matches this view.</p>
       )}
-      {request.data?.items.map((entry) => (
-        <details key={entry.id}>
-          <summary>
-            {entry.table} · {entry.rating}/5 ·{' '}
-            {entry.reviewed ? 'Reviewed' : 'New'}
-          </summary>
-          <p>{entry.comment || 'No comment provided.'}</p>
-          <form
-            className="live-form"
-            onSubmit={(e) => {
-              const data = form(e);
-              void task.run(async () => {
-                await api('reviewFeedback', {
-                  token,
-                  params: { ...scope, feedbackId: entry.id },
-                  body: {
-                    note: value(data, 'note'),
-                    reviewed: data.has('reviewed'),
-                  },
-                });
-                request.reload();
-              }, 'Feedback updated.');
-            }}
-          >
-            <Field
-              label="Internal review note"
-              name="note"
-              defaultValue={entry.note}
-              maxLength={240}
-            />
-            <Check
-              label="Reviewed"
-              name="reviewed"
-              defaultChecked={entry.reviewed}
-            />
-            <button disabled={task.busy}>Save review</button>
-          </form>
-        </details>
-      ))}
+      <ul className="feedback-list">
+        {request.data?.items.map((entry) => (
+          <li key={entry.id}>
+            <header>
+              <strong>{entry.table}</strong>
+              <span role="img" aria-label={entry.rating + ' out of 5'}>
+                {'★'.repeat(entry.rating) + '☆'.repeat(5 - entry.rating)}
+              </span>
+              <span
+                className="df-status"
+                data-state={entry.reviewed ? 'ready' : 'new'}
+              >
+                {entry.reviewed ? 'Reviewed' : 'New'}
+              </span>
+            </header>
+            <p>{entry.comment || 'No comment provided.'}</p>
+            <form
+              className="live-form"
+              onSubmit={(e) => {
+                const data = form(e);
+                void task.run(async () => {
+                  await api('reviewFeedback', {
+                    token,
+                    params: { ...scope, feedbackId: entry.id },
+                    body: {
+                      note: value(data, 'note'),
+                      reviewed: data.has('reviewed'),
+                    },
+                  });
+                  request.reload();
+                }, 'Feedback updated.');
+              }}
+            >
+              <Field
+                label="Internal review note"
+                name="note"
+                defaultValue={entry.note}
+                maxLength={240}
+              />
+              <Check
+                label="Reviewed"
+                name="reviewed"
+                defaultChecked={entry.reviewed}
+              />
+              <button disabled={task.busy}>Save review</button>
+            </form>
+          </li>
+        ))}
+      </ul>
       <div className="live-actions">
         {cursor && (
           <button onClick={() => setCursor(undefined)}>
@@ -686,6 +745,16 @@ function Support({ token, scope }: Access) {
       </form>
       <ReadStatus {...request} />
       <TaskStatus task={task} />
+      {request.data && (
+        <p className="live-notice">
+          {request.data.items.some(
+            (grant) =>
+              !grant.revokedAt && new Date(grant.expiresAt) > new Date(),
+          )
+            ? 'Founder support access is active.'
+            : 'No support access is active.'}
+        </p>
+      )}
       <ul className="live-list">
         {request.data?.items.map((grant) => (
           <li key={grant.id}>
@@ -750,6 +819,7 @@ export default function BusinessWorkspace({
   );
   return (
     <div className="business-stack">
+      {navigation}
       {tab === 'overview' && (
         <OwnerToday
           token={token}
@@ -757,7 +827,6 @@ export default function BusinessWorkspace({
           openOperations={openOperations}
         />
       )}
-      {navigation}
       {tab === 'analytics' && (
         <Analytics token={token} scope={scope} owner={owner} />
       )}

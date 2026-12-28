@@ -91,7 +91,7 @@ export async function makeReport(db: Sql, range?: Range): Promise<Report> {
     FROM dineflow.operational_orders WHERE created_at >= $1 AND created_at < $2 GROUP BY 1 ORDER BY 1`,
     [...args, timezone],
   );
-  const lineStats = `SELECT %s AS label,%extrasum(i.quantity)::float8 AS quantity,sum(i.quantity*i.unit_price_minor_snapshot)::float8 AS "orderedMinor"
+  const lineStats = `SELECT %s AS label,sum(i.quantity)::float8 AS quantity,sum(i.quantity*i.unit_price_minor_snapshot)::float8 AS "orderedMinor"%extra
     FROM dineflow.order_items i JOIN dineflow.operational_orders o USING (restaurant_id,branch_id,order_id) %joins
     WHERE o.created_at >= $1 AND o.created_at < $2 AND o.status NOT IN ('cancelled','rejected')
     GROUP BY 1 ORDER BY 2 DESC,1 LIMIT 20`;
@@ -102,7 +102,7 @@ export async function makeReport(db: Sql, range?: Range): Promise<Report> {
   >(
     lineStats
       .replace('%s', 'i.display_name_snapshot')
-      .replace('%extra', 'max(p.image_id::text) AS "imageId",')
+      .replace('%extra', ',max(p.image_id::text) AS "imageId"')
       .replace(
         '%joins',
         'LEFT JOIN dineflow.menu_items m ON m.restaurant_id=i.restaurant_id AND m.branch_id=i.branch_id AND m.menu_item_id=i.menu_item_id LEFT JOIN dineflow.standalone_items p ON p.restaurant_id=m.restaurant_id AND p.branch_id=m.branch_id AND p.standalone_item_id=m.standalone_item_id',

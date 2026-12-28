@@ -21,7 +21,7 @@ type Props = { token: string; scope: Scope };
 type Role = Output<'roomSummary'>['role'];
 type Table = Output<'roomTables'>['items'][number];
 
-function TableSession({
+export function TableSession({
   token,
   scope,
   table,
@@ -32,7 +32,7 @@ function TableSession({
   table: Table;
   role: Role;
   refresh: () => void;
-  history: () => void;
+  history?: (() => void) | undefined;
 }) {
   const task = useTask();
   const [pin, setPin] = useState<{ session: string; pin: string }>();
@@ -54,9 +54,11 @@ function TableSession({
             ? 'Available'
             : 'Unavailable'}
       </p>
-      <button type="button" onClick={history}>
-        View orders
-      </button>
+      {history && (
+        <button type="button" onClick={history}>
+          View orders
+        </button>
+      )}
       {session ? (
         <div>
           <p>
@@ -68,7 +70,8 @@ function TableSession({
             .
           </p>
           <p>
-            {session.orderCount} orders · {session.unfinished} unfinished
+            {session.orderCount} {session.orderCount === 1 ? 'order' : 'orders'}{' '}
+            · {session.unfinished} unfinished
           </p>
           <p>
             <strong>

@@ -11,7 +11,7 @@ export const workspaceTemplates = [
   {
     id: 'classic',
     name: 'Classic',
-    description: 'The existing clean and neutral workspace.',
+    description: 'The DineFlow default: calm, clear and food-first.',
   },
   {
     id: 'street-market',
@@ -114,7 +114,14 @@ export function AppearanceFields({ appearance }: { appearance: Appearance }) {
                 onChange={() => select(template.id)}
               />
               <TemplatePreview template={template.id} />
-              <strong>{template.name}</strong>
+              <strong>
+                {template.name}
+                {template.id === resolveWorkspaceTemplate(appearance) && (
+                  <span className="df-status" data-state="ready">
+                    Active
+                  </span>
+                )}
+              </strong>
               <small>{template.description}</small>
             </label>
           ))}
@@ -155,14 +162,12 @@ export function AppearanceFields({ appearance }: { appearance: Appearance }) {
             <option value="comfortable">Comfortable</option>
             <option value="compact">Compact</option>
           </Select>
-          <Select
-            label="Dashboard navigation"
+          {/* Navigation is one responsive layout; the stored value is kept. */}
+          <input
+            type="hidden"
             name="navigation"
-            defaultValue={appearance.navigation}
-          >
-            <option value="inline">Inline</option>
-            <option value="sidebar">Sidebar</option>
-          </Select>
+            value={appearance.navigation}
+          />
         </div>
       </details>
     </>
