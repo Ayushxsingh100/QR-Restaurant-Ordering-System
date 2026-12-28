@@ -2239,6 +2239,10 @@
                     "appearance": {
                       "type": "object",
                       "properties": {
+                        "template": {
+                          "type": "string",
+                          "enum": ["classic", "street-market"]
+                        },
                         "accent": {
                           "type": "string",
                           "pattern": "^#[a-f0-9]{6}$"
@@ -2361,6 +2365,10 @@
                     "appearance": {
                       "type": "object",
                       "properties": {
+                        "template": {
+                          "type": "string",
+                          "enum": ["classic", "street-market"]
+                        },
                         "accent": {
                           "type": "string",
                           "pattern": "^#[a-f0-9]{6}$"
@@ -2661,6 +2669,10 @@
                   "appearance": {
                     "type": "object",
                     "properties": {
+                      "template": {
+                        "type": "string",
+                        "enum": ["classic", "street-market"]
+                      },
                       "accent": {
                         "type": "string",
                         "pattern": "^#[a-f0-9]{6}$"
@@ -3736,6 +3748,10 @@
                         "appearance": {
                           "type": "object",
                           "properties": {
+                            "template": {
+                              "type": "string",
+                              "enum": ["classic", "street-market"]
+                            },
                             "accent": {
                               "type": "string",
                               "pattern": "^#[a-f0-9]{6}$"
@@ -5764,6 +5780,10 @@
                   "appearance": {
                     "type": "object",
                     "properties": {
+                      "template": {
+                        "type": "string",
+                        "enum": ["classic", "street-market"]
+                      },
                       "accent": {
                         "type": "string",
                         "pattern": "^#[a-f0-9]{6}$"
@@ -5853,6 +5873,10 @@
                     "appearance": {
                       "type": "object",
                       "properties": {
+                        "template": {
+                          "type": "string",
+                          "enum": ["classic", "street-market"]
+                        },
                         "accent": {
                           "type": "string",
                           "pattern": "^#[a-f0-9]{6}$"

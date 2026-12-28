@@ -24,6 +24,7 @@ import {
   value,
 } from './ui.tsx';
 import { usePolling } from './poll.ts';
+import { resolveWorkspaceTemplate } from './BusinessDesign.tsx';
 import { DesignButton, StatusDot, kitchenLateMinutes } from './design-v2.tsx';
 import './kitchen-v2.css';
 
@@ -314,10 +315,13 @@ function KitchenBoard({
         : Promise.resolve(undefined),
     scope.branchId,
   );
+  const template = resolveWorkspaceTemplate(appearance.data?.appearance);
+  const streetMarket = template === 'street-market';
   const scheme = appearance.data?.appearance.scheme;
   const dark =
     themeOverride ??
-    (scheme === 'dark' ||
+    (streetMarket ||
+      scheme === 'dark' ||
       (scheme !== 'light' &&
         window.matchMedia('(prefers-color-scheme: dark)').matches));
   const [tab, setTab] = useState(0);
@@ -560,10 +564,26 @@ function KitchenBoard({
     }
   }
 
+  function renderTicket(order: Order) {
+    return (
+      <Ticket
+        key={order.id}
+        order={order}
+        now={now}
+        translate={t}
+        station={selectedStation}
+        role={role}
+        busy={busy || !online}
+        change={change}
+      />
+    );
+  }
+
   return (
     <section
       className="design-v2 k2-board"
       data-theme={dark ? 'dark' : 'light'}
+      data-workspace-template={template}
       lang={lang}
       aria-label={t.kitchen}
     >
@@ -706,24 +726,40 @@ function KitchenBoard({
         </div>
       ) : (
         <div className="k2-body">
-          <div className="k2-cards">
+          <div
+            className="k2-cards"
+            data-lanes={
+              streetMarket && tab === 0 && !request.pending && shown.length > 0
+            }
+          >
             {request.pending ? (
               <Loading label={t.loading} />
             ) : shown.length === 0 && request.error == null ? (
               <p className="k2-empty">{t.empty}</p>
+            ) : streetMarket && tab === 0 ? (
+              ([0, 1, 2] as const).map((lane) => {
+                const tickets = shown.filter(
+                  (order) => stage(order.status) === lane,
+                );
+                return (
+                  <section
+                    className="street-kitchen-lane"
+                    key={lane}
+                    aria-label={t.states[lane]}
+                  >
+                    <h2>
+                      {t.states[lane]} <span>{tickets.length}</span>
+                    </h2>
+                    {tickets.length ? (
+                      tickets.map(renderTicket)
+                    ) : (
+                      <p>{t.empty}</p>
+                    )}
+                  </section>
+                );
+              })
             ) : (
-              shown.map((order) => (
-                <Ticket
-                  key={order.id}
-                  order={order}
-                  now={now}
-                  translate={t}
-                  station={selectedStation}
-                  role={role}
-                  busy={busy || !online}
-                  change={change}
-                />
-              ))
+              shown.map(renderTicket)
             )}
           </div>
           <aside className="k2-make">

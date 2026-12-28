@@ -560,6 +560,9 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       if (info.project.name === 'desktop') await accessibility(guest);
       await capture(guest, info, 'customer-' + item.id);
     }
+    await staff
+      .getByText('QR security (only if compromised)', { exact: true })
+      .click();
     await staff.getByRole('button', { name: 'Revoke QR', exact: true }).click();
     await staff.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(staff.getByText('QR revoked', { exact: true })).toBeVisible();
@@ -1628,6 +1631,83 @@ test('Phase 3 manages a restaurant on the verified operational and publishing AP
         exact: true,
       }),
     ).toBeVisible();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'classic',
+    );
+    await dashboard
+      .getByRole('button', { name: 'Appearance', exact: true })
+      .click();
+    await dashboard.getByRole('radio', { name: /Street Market/ }).check();
+    await dashboard.getByRole('button', { name: 'Save appearance' }).click();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'street-market',
+    );
+    const savedAppearance = await call(
+      'appearanceSettings',
+      scope + '/business/appearance',
+      undefined,
+      staff.accessToken,
+    );
+    expect(savedAppearance.appearance.template).toBe('street-market');
+    const deniedAppearance = await backend.app.inject({
+      method: 'PUT',
+      url:
+        '/v1/restaurants/' +
+        second.restaurant.id +
+        '/branches/' +
+        second.branch.id +
+        '/business/brand',
+      payload: { appearance: savedAppearance.appearance },
+      headers: ownerHeaders,
+    });
+    expect(deniedAppearance.statusCode).toBe(403);
+    await dashboard.getByRole('button', { name: 'Today', exact: true }).click();
+    await expect(
+      dashboard.getByRole('heading', { name: 'Tables right now' }),
+    ).toBeVisible();
+    await reflow(dashboard);
+    await capture(dashboard, info, 'street-market-owner');
+    await dashboard.setViewportSize({ width: 320, height: 720 });
+    await reflow(dashboard);
+    await capture(dashboard, info, 'street-market-owner-mobile');
+    await dashboard.setViewportSize({ width: 1280, height: 720 });
+
+    const kitchenTemplate = await context.newPage();
+    await kitchenTemplate.goto(
+      at('kitchen') +
+        '/?live=1&restaurant=' +
+        org.restaurant.id +
+        '&location=' +
+        org.branch.id,
+    );
+    await signIn(kitchenTemplate, owner);
+    await expect(kitchenTemplate.locator('.k2-board')).toHaveAttribute(
+      'data-workspace-template',
+      'street-market',
+    );
+    await expect(kitchenTemplate.locator('.k2-board')).toHaveAttribute(
+      'data-theme',
+      'dark',
+    );
+    await reflow(kitchenTemplate);
+    await capture(kitchenTemplate, info, 'street-market-kitchen');
+    await kitchenTemplate.close();
+
+    await dashboard
+      .getByRole('button', { name: 'Appearance', exact: true })
+      .click();
+    await expect(
+      dashboard.getByRole('radio', { name: /Street Market/ }),
+    ).toBeChecked();
+    await dashboard.getByRole('radio', { name: /Classic/ }).check();
+    await dashboard.getByRole('button', { name: 'Save appearance' }).click();
+    await expect(dashboard.locator('.business-style')).toHaveAttribute(
+      'data-workspace-template',
+      'classic',
+    );
+    await dashboard.getByRole('button', { name: 'Today', exact: true }).click();
     await dashboard
       .getByRole('button', { name: 'Analytics', exact: true })
       .click();

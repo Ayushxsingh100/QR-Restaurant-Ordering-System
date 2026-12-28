@@ -448,7 +448,7 @@ function BannerImage({
   );
 }
 
-function Branding({
+export function Branding({
   token,
   scope,
   appearanceChanged,
@@ -460,7 +460,10 @@ function Branding({
   const task = useTask();
   const data = request.data;
   return (
-    <Panel title="Branding and dashboard appearance">
+    <Panel
+      title="Appearance"
+      intro="Choose a built-in workspace design or customize the Classic theme."
+    >
       <ReadStatus {...request} />
       {data && (
         <>
@@ -717,12 +720,10 @@ export default function BusinessWorkspace({
   token,
   scope,
   owner,
-  appearanceChanged,
   openOperations,
   initialTab = 'overview',
 }: Access & {
   owner: boolean;
-  appearanceChanged: () => void;
   openOperations: () => void;
   initialTab?: 'overview' | 'support';
 }) {
@@ -731,7 +732,7 @@ export default function BusinessWorkspace({
     'overview',
     'analytics',
     'feedback',
-    ...(owner ? ['branding', 'support'] : []),
+    ...(owner ? ['support'] : []),
   ];
   const navigation = (
     <nav className="live-nav" aria-label="Business management">
@@ -761,13 +762,6 @@ export default function BusinessWorkspace({
         <Analytics token={token} scope={scope} owner={owner} />
       )}
       {tab === 'feedback' && <Feedback token={token} scope={scope} />}
-      {tab === 'branding' && (
-        <Branding
-          token={token}
-          scope={scope}
-          appearanceChanged={appearanceChanged}
-        />
-      )}
       {tab === 'support' && <Support token={token} scope={scope} />}
     </div>
   );

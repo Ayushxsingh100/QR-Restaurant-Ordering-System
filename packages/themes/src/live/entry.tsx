@@ -9,6 +9,7 @@ import './refinement.css';
 import './product.css';
 import './design-v2.css';
 import './management-v2.css';
+import './workspace-templates.css';
 
 const Preview = lazy(async () => ({
   default: (await import('../index.ts')).FoundationSurface,

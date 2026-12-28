@@ -55,7 +55,10 @@ export const policyDefaults = z
     hidePlatformAllowed: false,
   }))
   .parse({});
+// Optional so configurations saved by earlier releases remain valid.
+export const workspaceTemplate = z.enum(['classic', 'street-market']);
 export const workspaceAppearance = z.strictObject({
+  template: workspaceTemplate.optional(),
   accent: color,
   font: z.enum(['system', 'manrope', 'newsreader']),
   scheme: z.enum(['light', 'dark', 'system']),

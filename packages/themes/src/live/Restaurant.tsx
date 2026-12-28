@@ -32,6 +32,9 @@ const Menu = lazy(() => import('./MenuAdmin.tsx'));
 const Tables = lazy(() => import('./TableAdmin.tsx'));
 const Operations = lazy(() => import('./Operations.tsx'));
 const BusinessWorkspace = lazy(() => import('./BusinessWorkspace.tsx'));
+const Appearance = lazy(async () => ({
+  default: (await import('./BusinessWorkspace.tsx')).Branding,
+}));
 const AutomationWorkspace = lazy(async () => ({
   default: (await import('./AutomationWorkspace.tsx')).BranchAutomation,
 }));
@@ -46,7 +49,8 @@ type Page =
   | 'tables'
   | 'operations'
   | 'business'
-  | 'automation';
+  | 'automation'
+  | 'appearance';
 
 export function initialWorkspace() {
   const params = new URLSearchParams(window.location.search);
@@ -619,6 +623,11 @@ function BranchWorkspace({
       access: Boolean(profile.data),
     },
     { id: 'branches', label: 'Branches', access: Boolean(profile.data) },
+    {
+      id: 'appearance',
+      label: 'Appearance',
+      access: business && Boolean(profile.data),
+    },
     { id: 'staff', label: 'Staff', access: Boolean(profile.data) },
     { id: 'menu', label: 'Menu', access: Boolean(menu.data) },
     {
@@ -679,7 +688,7 @@ function BranchWorkspace({
           {
             label: 'Settings',
             entries: available.filter((item) =>
-              ['profile', 'automation'].includes(item.id),
+              ['profile', 'appearance', 'automation'].includes(item.id),
             ),
           },
         ]}
@@ -726,11 +735,17 @@ function BranchWorkspace({
                 token={token}
                 scope={scope}
                 owner={Boolean(profile.data)}
-                appearanceChanged={appearance.reload}
                 openOperations={() => {
                   setOperationsPage('orders');
                   setPage('operations');
                 }}
+              />
+            )}
+            {active === 'appearance' && (
+              <Appearance
+                token={token}
+                scope={scope}
+                appearanceChanged={appearance.reload}
               />
             )}
             {active === 'operations' && (
