@@ -1028,3 +1028,9 @@
     --df-served-soft: #2d3034;
   }
 }
+
+@media (max-width: 420px) {
+  .df-live .live-nav button {
+    padding: 0 9px;
+  }
+}

@@ -20,6 +20,15 @@ At the backend handoff, the four routes showed a heading and fallback renderer. 
 
 The Phase 0 frontend branch integrates the approved presentation through the existing SDK. Its visual fixtures, ownership boundaries and missing application contracts are documented in the [frontend integration handoff](theme-development/frontend-integration.md).
 
+## UI overhaul (branch `ui-overhaul/product`, awaiting founder review)
+
+The presentation changes span the theme package and a small, additive API extension. See the [delivery report](acceptance/ui-overhaul-report.md).
+
+- A client that sends `X-DineFlow-Media: 1` receives an optional `imageUrl` (signed, branch-scoped, or `null`) on order lines, popular report items and menu listing items. Without the header the response shape is unchanged, so strict older clients keep working. The Cloudflare worker and Edge adapter forward the header.
+- Public media now allows 600 requests per limiter window (previously 45, shared sizing with the menu call) and answers with `Cache-Control: private, max-age=300`, matching the ticket lifetime.
+- Compiled customer themes are layout presets over one shared ordering experience. The per-theme component files were removed. Theme SDK v1 manifests, resolution order and the emergency fallback are unchanged.
+- No migration, SQL or dependency change.
+
 ## Cost and release limits
 
 Phase 4 adds migration `0005` and the migration-gated integration, notification, and automation API. The [Phase 4 guide](phase-4/integration-and-automation.md) records which controls are available and which provider contracts are required before live activation.

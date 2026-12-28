@@ -28,6 +28,8 @@
   --df-muted: color-mix(in srgb, var(--df-ink) 74%, var(--df-paper));
   --df-line: color-mix(in srgb, var(--df-ink) 13%, var(--df-paper));
   --df-line-2: color-mix(in srgb, var(--df-ink) 24%, var(--df-paper));
+  /* Neutral fills follow the theme, so chips stay readable on dark surfaces. */
+  --df-served-soft: color-mix(in srgb, var(--df-ink) 8%, var(--df-paper));
 }
 .df-live
   .g-app

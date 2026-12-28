@@ -18,7 +18,22 @@
 }
 .df-live .studio-device {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
+}
+@media (max-width: 360px) {
+  .df-live .studio-device button {
+    padding: 0 10px;
+  }
+  .df-live .studio-layers li {
+    grid-template-columns: minmax(0, 1fr) 40px 40px 60px;
+  }
+  .df-live .v2-look-options [role='group'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .df-live .v2-look-options strong {
+    grid-column: 1 / -1;
+  }
 }
 .df-live .studio-device button[aria-pressed='true'],
 .df-live .v2-look-options button[aria-pressed='true'],
