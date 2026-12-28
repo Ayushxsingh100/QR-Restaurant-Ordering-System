@@ -58,6 +58,27 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
       },
     });
   }
+  if (
+    [
+      'guestOrders',
+      'orderSubmission',
+      'staffOrders',
+      'orderAction',
+      'kitchenTicketProcessing',
+      'kitchenUndo',
+      'businessSummary',
+      'businessAnalytics',
+    ].includes(operationId)
+  ) {
+    params.push({
+      name: 'X-DineFlow-Media',
+      in: 'header',
+      required: false,
+      description:
+        'Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.',
+      schema: { type: 'string', enum: ['1'] },
+    });
+  }
   if (endpoint.query) {
     const query = schema(endpoint.query);
     for (const [name, property] of Object.entries(query.properties ?? {})) {

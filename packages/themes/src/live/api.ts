@@ -57,7 +57,10 @@ export async function api<K extends Phase1Operation>(
   for (const [name, value] of Object.entries(options.query ?? {})) {
     if (value != null) url.searchParams.set(name, String(value));
   }
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({
+    Accept: 'application/json',
+    'X-DineFlow-Media': '1',
+  });
   if (options.token) headers.set('Authorization', 'Bearer ' + options.token);
   if (options.branchId) headers.set('X-DineFlow-Branch', options.branchId);
   if (options.idempotencyKey)

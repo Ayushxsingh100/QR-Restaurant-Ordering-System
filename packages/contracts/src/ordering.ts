@@ -76,6 +76,8 @@ export const orderView = z.strictObject({
       station: z.string(),
       status: itemStatus,
       updatedAt: stamp,
+      // Present only when the client sends `X-DineFlow-Media: 1`.
+      imageUrl: z.url().nullable().optional(),
     }),
   ),
 });

@@ -215,7 +215,15 @@ const operationalReport = z.strictObject({
     .max(366),
   hours: z.array(z.strictObject({ hour: quantity, orders: quantity })).max(24),
   items: z
-    .array(z.strictObject({ label: name, quantity, orderedMinor: money }))
+    .array(
+      z.strictObject({
+        label: name,
+        quantity,
+        orderedMinor: money,
+        // Present only when the client sends `X-DineFlow-Media: 1`.
+        imageUrl: z.url().nullable().optional(),
+      }),
+    )
     .max(20),
   categories: z
     .array(z.strictObject({ label: name, quantity, orderedMinor: money }))

@@ -17,6 +17,7 @@ const forwardedHeaders = [
   'idempotency-key',
   'sec-fetch-site',
   'x-dineflow-branch',
+  'x-dineflow-media',
 ];
 const responseHeaders = [
   'cache-control',
