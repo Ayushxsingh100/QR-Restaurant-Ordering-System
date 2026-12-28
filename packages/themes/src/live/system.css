@@ -837,7 +837,15 @@
   border-color: transparent;
   justify-content: flex-start;
 }
-.df-live .workbench[data-compact='true'] :is(.workbench-nav span, .workbench-identity div, .workbench-group > p, .workbench-find kbd, .workbench-tools) {
+.df-live
+  .workbench[data-compact='true']
+  :is(
+    .workbench-nav span,
+    .workbench-identity div,
+    .workbench-group > p,
+    .workbench-find kbd,
+    .workbench-tools
+  ) {
   display: none;
 }
 .df-live .workbench[data-compact='true'] .workbench-nav .workbench-avatar {
@@ -930,7 +938,9 @@
   .df-live .workbench-collapse {
     display: none;
   }
-  .df-live .workbench[data-compact='true'] :is(.workbench-nav span, .workbench-identity div, .workbench-group > p) {
+  .df-live
+    .workbench[data-compact='true']
+    :is(.workbench-nav span, .workbench-identity div, .workbench-group > p) {
     display: revert;
   }
   .df-live .workbench[data-compact='true'] .workbench-tools {

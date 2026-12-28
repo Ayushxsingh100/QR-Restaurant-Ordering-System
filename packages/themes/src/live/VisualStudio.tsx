@@ -15,6 +15,8 @@ import {
   useTask,
   value,
 } from './ui.tsx';
+import './guest.css';
+import './studio.css';
 import { downloadText } from './BusinessDesign.tsx';
 import VisualLayout from './menu/VisualLayout.tsx';
 import { Photo } from '../frontend/primitives.tsx';
@@ -794,10 +796,13 @@ export default function VisualStudio({ token }: { token: string }) {
                 {component && <strong>{componentNames[component]}</strong>}
                 <div className="live-grid">
                   {Object.entries(choices)
+                    // Stored values without a visible effect are kept, not shown.
                     .filter(
                       ([property]) =>
-                        !component ||
-                        sectionSettings[component].includes(property),
+                        property !== 'checkout' &&
+                        property !== 'scheme' &&
+                        (!component ||
+                          sectionSettings[component].includes(property)),
                     )
                     .map(([property, options]) => (
                       <Select
@@ -808,9 +813,16 @@ export default function VisualStudio({ token }: { token: string }) {
                           edit({ ...config, [property]: e.currentTarget.value })
                         }
                       >
-                        {options.map((option) => (
-                          <option key={option}>{option}</option>
-                        ))}
+                        {options
+                          .filter(
+                            (option) =>
+                              property !== 'navigation' ||
+                              option !== 'menu' ||
+                              config.navigation === 'menu',
+                          )
+                          .map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
                       </Select>
                     ))}
                 </div>
@@ -931,71 +943,97 @@ export default function VisualStudio({ token }: { token: string }) {
         <div className="live-form studio-canvas">
           <div className={'visual-preview ' + device}>
             <p className="live-muted">Sample menu preview</p>
-            <div
-              className="live-guest visual-preview-frame"
+            <article
+              className="g-app visual-preview-frame"
+              data-layout={config.cards}
               data-visual-header={config.header}
             >
-              <header className="guest-header">
-                <strong>Eleven &amp; Olive</strong>
-                {config.header !== 'centered' && <span>Table 4</span>}
+              <header className="g-header">
+                <span className="g-logo" aria-hidden="true">
+                  E
+                </span>
+                <div className="g-venue">
+                  <h1>Eleven &amp; Olive</h1>
+                  <p>Seasonal kitchen</p>
+                </div>
+                <span className="g-table">Table 4</span>
               </header>
-              {config.navigation !== 'none' && (
+              {config.navigation === 'full' && (
                 <div className="visual-nav">
                   <span>Menu</span>
-                  {config.navigation === 'full' && (
-                    <>
-                      <span>Cart</span>
-                      <span>Contact</span>
-                    </>
-                  )}
+                  <span>Contact</span>
                 </div>
               )}
-              <VisualLayout
-                config={config}
-                blocks={wrapBlocks({
-                  welcome: (
-                    <div className="visual-example-hero">
-                      <div>
+              <div className="g-content">
+                <VisualLayout
+                  config={config}
+                  blocks={wrapBlocks({
+                    welcome: (
+                      <div className="g-welcome">
+                        <h2>Eleven &amp; Olive</h2>
                         <p>Seasonal food, made to share.</p>
                       </div>
-                      <Photo index={0} className="studio-hero-photo" />
-                    </div>
-                  ),
-                  banner: <p className="live-notice">Weekend specials</p>,
-                  categories: (
-                    <div className="v2-preview-categories">
-                      <strong>Small plates</strong>
-                      <span>Mains</span>
-                      <span>Drinks</span>
-                    </div>
-                  ),
-                  filters: (
-                    <span className="v2-preview-search">Search menu</span>
-                  ),
-                  menu: (
-                    <ul className="customer-menu-entries">
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          <strong>Tandoori Paneer</strong>
-                          <span>₹325</span>
-                        </div>
-                      </li>
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          <strong>Aubergine Chaat</strong>
-                          <span>₹285</span>
-                        </div>
-                      </li>
-                    </ul>
-                  ),
-                  cart: (
-                    <strong className="v2-preview-cart">
-                      Review your order
-                    </strong>
-                  ),
-                })}
-              />
-            </div>
+                    ),
+                    banner: (
+                      <div className="g-banner">
+                        <p>Weekend specials</p>
+                      </div>
+                    ),
+                    categories: (
+                      <div className="g-categories">
+                        <button type="button" aria-current="true" tabIndex={-1}>
+                          Small plates
+                        </button>
+                        <button type="button" tabIndex={-1}>
+                          Mains
+                        </button>
+                      </div>
+                    ),
+                    filters: (
+                      <div className="g-filters">
+                        <span className="g-search">Search dishes</span>
+                      </div>
+                    ),
+                    menu: (
+                      <div className="g-menu">
+                        <section className="g-course">
+                          <h2>Small plates</h2>
+                          <ul>
+                            {(
+                              [
+                                ['Tandoori Paneer', '₹325'],
+                                ['Aubergine Chaat', '₹285'],
+                              ] as const
+                            ).map(([dish, cost], index) => (
+                              <li className="g-dish" key={dish}>
+                                <div className="g-dish-text">
+                                  <h3>{dish}</h3>
+                                  <b>{cost}</b>
+                                </div>
+                                <div className="g-dish-side">
+                                  <span className="g-photo">
+                                    <Photo index={index} />
+                                  </span>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      </div>
+                    ),
+                    cart: (
+                      <span
+                        className="live-primary g-cart-bar"
+                        data-style={config.cart}
+                      >
+                        <span>View cart · 2 items</span>
+                        <span>₹610</span>
+                      </span>
+                    ),
+                  })}
+                />
+              </div>
+            </article>
           </div>
           {selected && (
             <details className="studio-versions" ref={versions}>

@@ -908,3 +908,17 @@
     --df-gap: 12px;
   }
 }
+
+/* ---------- Founder onboarding ---------- */
+.df-live .live-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  list-style-position: inside;
+  padding: 0;
+  color: var(--df-muted);
+}
+.df-live .live-steps li[aria-current] {
+  color: var(--df-ink);
+  font-weight: 800;
+}

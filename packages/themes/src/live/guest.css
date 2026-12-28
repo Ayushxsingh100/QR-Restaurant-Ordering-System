@@ -29,7 +29,9 @@
   --df-line: color-mix(in srgb, var(--df-ink) 13%, var(--df-paper));
   --df-line-2: color-mix(in srgb, var(--df-ink) 24%, var(--df-paper));
 }
-.df-live .g-app > :where(.g-header, .g-content, .g-footer, .visual-nav, .live-notice),
+.df-live
+  .g-app
+  > :where(.g-header, .g-content, .g-footer, .visual-nav, .live-notice),
 .df-live .g-app > .g-content {
   width: min(100%, var(--g-width));
   margin-inline: auto;
