@@ -102,10 +102,10 @@ export async function makeReport(db: Sql, range?: Range): Promise<Report> {
   >(
     lineStats
       .replace('%s', 'i.display_name_snapshot')
-      .replace('%extra', 'max(m.image_id::text) AS "imageId",')
+      .replace('%extra', 'max(p.image_id::text) AS "imageId",')
       .replace(
         '%joins',
-        'LEFT JOIN dineflow.menu_items m ON m.restaurant_id=i.restaurant_id AND m.branch_id=i.branch_id AND m.menu_item_id=i.menu_item_id',
+        'LEFT JOIN dineflow.menu_items m ON m.restaurant_id=i.restaurant_id AND m.branch_id=i.branch_id AND m.menu_item_id=i.menu_item_id LEFT JOIN dineflow.standalone_items p ON p.restaurant_id=m.restaurant_id AND p.branch_id=m.branch_id AND p.standalone_item_id=m.standalone_item_id',
       ),
     args,
   );

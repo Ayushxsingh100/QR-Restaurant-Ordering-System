@@ -42,12 +42,14 @@ export async function readOrders(db: Sql, ids: string[]): Promise<Order[]> {
     `SELECT i.order_id AS "orderId",i.order_item_id AS id,i.display_name_snapshot AS name,i.quantity,
             i.unit_price_minor_snapshot::float8 AS "unitMinor",COALESCE(i.options_snapshot->'choices','[]') AS choices,
             i.instructions,COALESCE(k.status,'queued') AS status,COALESCE(k.updated_at,o.created_at) AS "updatedAt",
-            COALESCE(t.station,'Kitchen') AS station,m.image_id AS "imageId"
+            COALESCE(t.station,'Kitchen') AS station,p.image_id AS "imageId"
      FROM dineflow.order_items i JOIN dineflow.operational_orders o USING (restaurant_id,branch_id,order_id)
-     LEFT JOIN dineflow.menu_items m ON m.restaurant_id=i.restaurant_id AND m.branch_id=i.branch_id
-          AND m.menu_item_id=i.menu_item_id
      LEFT JOIN dineflow.kitchen_items k USING (restaurant_id,branch_id,order_id,order_item_id)
      LEFT JOIN dineflow.kitchen_tickets t USING (restaurant_id,branch_id,ticket_id,order_id)
+     LEFT JOIN dineflow.menu_items m ON m.restaurant_id=i.restaurant_id AND m.branch_id=i.branch_id
+          AND m.menu_item_id=i.menu_item_id
+     LEFT JOIN dineflow.standalone_items p ON p.restaurant_id=m.restaurant_id AND p.branch_id=m.branch_id
+          AND p.standalone_item_id=m.standalone_item_id
      WHERE i.order_id=ANY($1::uuid[]) ORDER BY i.order_id,i.line_number,i.order_item_id`,
     [ids],
   );
