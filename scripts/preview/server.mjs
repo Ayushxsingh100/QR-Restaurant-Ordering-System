@@ -5,6 +5,8 @@
  *   node scripts/preview/server.mjs            build the apps, seed and serve
  *   node scripts/preview/server.mjs --no-build reuse the last build
  */
+import { Buffer } from 'node:buffer';
+import { URL } from 'node:url';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile, stat } from 'node:fs/promises';
@@ -66,12 +68,12 @@ for (const name of [
     ),
   );
 
-const trace = process.env.DINEFLOW_PREVIEW_TRACE === "1";
+const trace = process.env.DINEFLOW_PREVIEW_TRACE === '1';
 const role = (name) => (operation) =>
   db.transaction(async (client) => {
     await client.query('SET LOCAL ROLE ' + name);
     return operation(client).catch((error) => {
-      if (trace) process.stderr.write(String(error.message) + "\n");
+      if (trace) process.stderr.write(String(error.message) + '\n');
       throw error;
     });
   });

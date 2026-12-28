@@ -2,6 +2,7 @@
  * Synthetic venue for local review. Everything is created through the public
  * API; only the founder identity and backdated timestamps touch SQL directly.
  */
+import { URL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -389,9 +390,7 @@ export async function seed({ app, db, root, origin }) {
               : [],
           imageId: pictured ? await photo(index) : null,
           variants: dish.includes('Biryani')
-            ? [
-                { name: 'Family pot', priceDeltaMinor: 24000 },
-              ]
+            ? [{ name: 'Family pot', priceDeltaMinor: 24000 }]
             : [],
           modifierGroups: dish.includes('Biryani')
             ? [
@@ -625,7 +624,11 @@ export async function seed({ app, db, root, origin }) {
       visibility: 'shared',
       exclusiveRestaurantId: null,
       config: {
-        tokens: { surface: '#ffffff', foreground: '#1c1c1e', accent: '#0d6b4b' },
+        tokens: {
+          surface: '#ffffff',
+          foreground: '#1c1c1e',
+          accent: '#0d6b4b',
+        },
         density: 'comfortable',
       },
     },

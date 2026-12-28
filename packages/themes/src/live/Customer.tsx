@@ -9,11 +9,7 @@ function MenuRequest({ qrToken }: { qrToken: string }) {
   );
   if (request.data)
     return (
-      <GuestApp
-        menu={request.data}
-        qrToken={qrToken}
-        reload={request.reload}
-      />
+      <GuestApp menu={request.data} qrToken={qrToken} reload={request.reload} />
     );
   const invalid =
     request.error instanceof ApiError && request.error.code === 'NOT_FOUND';

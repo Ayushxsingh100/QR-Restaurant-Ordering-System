@@ -534,10 +534,7 @@ export default function GuestOrdering({
         </section>
       )}
       {screen === 'orders' && (
-        <section
-          className="g-screen"
-          aria-label={t('Your orders', 'आपके ऑर्डर')}
-        >
+        <section className="g-screen" aria-label={t('Your orders', 'आपके ऑर्डर')}>
           <h2>{t('Your orders', 'आपके ऑर्डर')}</h2>
           <OrderError error={orderRead.error} t={t} />
           {current ? (
@@ -735,8 +732,7 @@ export default function GuestOrdering({
                 (item) => item.kind === kind,
               );
               const waiting =
-                latest &&
-                ['requested', 'acknowledged'].includes(latest.status);
+                latest && ['requested', 'acknowledged'].includes(latest.status);
               return (
                 <button
                   type="button"

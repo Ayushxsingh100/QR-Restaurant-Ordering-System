@@ -215,7 +215,9 @@ function DishSheet({
             <h2 id="g-dish-title">{item.name}</h2>
             <p className="g-sheet-price">
               <DietMark diet={item.diet} t={t} />
-              <span>{t(...(diets[item.diet] as readonly [string, string]))}</span>
+              <span>
+                {t(...(diets[item.diet] as readonly [string, string]))}
+              </span>
               <b>{price(item.priceMinor)}</b>
             </p>
             {item.description && <p>{item.description}</p>}
@@ -705,10 +707,7 @@ export default function GuestApp({
                     aria-label={t('Open ', 'देखें ') + item.name}
                     onClick={() => setSheet({ item })}
                   >
-                    <DishThumb
-                      url={item.imageUrl}
-                      className="menu-photo"
-                    />
+                    <DishThumb url={item.imageUrl} className="menu-photo" />
                   </button>
                   {control(item)}
                 </div>
@@ -834,6 +833,23 @@ export default function GuestApp({
           </button>
         </div>
       )}
+      {capability.pending && (
+        <p className="live-muted" role="status">
+          {t('Checking table access…', 'टेबल की पहुँच जाँची जा रही है…')}
+        </p>
+      )}
+      {!capability.pending &&
+        !closed &&
+        !guestToken &&
+        menu.guest.canJoin &&
+        menu.guest.pinRequired && (
+          <div className="live-notice g-pin">
+            <span>{t('This table uses a PIN.', 'इस टेबल पर पिन लगता है।')}</span>
+            <button type="button" onClick={join}>
+              {t('Enter table PIN', 'टेबल पिन डालें')}
+            </button>
+          </div>
+        )}
       <TaskStatus task={admission} />
     </>
   );
@@ -1029,6 +1045,7 @@ export default function GuestApp({
             onSession={(token) => {
               setGuestToken(token);
               setJoining(false);
+              setNotice(t('Joined ', 'जुड़ गए: ') + table.label);
             }}
           />
         )}

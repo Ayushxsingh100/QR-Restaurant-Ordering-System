@@ -966,3 +966,10 @@
 .df-live .g-cart-lines .g-line-end .g-stepper {
   width: 92px;
 }
+.df-live .g-pin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
