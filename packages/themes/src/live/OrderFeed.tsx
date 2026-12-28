@@ -3,6 +3,7 @@ import { api } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
 import { usePolling } from './poll.ts';
 import { kitchenLateMinutes } from './design-v2.tsx';
+import { DishThumb } from './thumb.tsx';
 import {
   Field,
   form,
@@ -120,9 +121,19 @@ function Card({
       }
     });
   }
+  const state = overdue
+    ? 'late'
+    : order.status === 'submitted'
+      ? 'new'
+      : order.status === 'ready'
+        ? 'ready'
+        : active
+          ? 'cooking'
+          : 'served';
   return (
     <article
       className={'live-ticket' + (overdue ? ' live-ticket-overdue' : '')}
+      data-state={state}
       aria-label={'Order ' + order.reference}
     >
       <header>
@@ -131,27 +142,30 @@ function Card({
           <span className="ticket-reference">{order.reference}</span>
         </div>
         <div>
-          <strong>{states[order.status]}</strong>
-          <p>
+          <p className="ticket-age">
             {active ? (
               <Age timestamp={order.createdAt} now={now} />
             ) : (
               new Date(order.createdAt).toLocaleString()
             )}
           </p>
+          <strong className="df-status" data-state={state}>
+            {states[order.status]}
+          </strong>
         </div>
       </header>
       {(order.priority || overdue) && (
         <p className="live-ticket-flag">
           {order.priority ? 'Priority ' : ''}
-          {overdue ? 'Overdue' : ''}
+          {overdue ? 'Overdue. Nobody has finished this order.' : ''}
         </p>
       )}
       <ul className="live-ticket-items">
         {order.lines
           .filter((line) => !station || line.station === station)
           .map((line) => (
-            <li key={line.id}>
+            <li key={line.id} data-status={line.status}>
+              <DishThumb url={line.imageUrl} size={56} eager />
               <div>
                 <strong>
                   {line.quantity} × {line.name}
@@ -436,6 +450,9 @@ export default function OrderFeed({
             )}
             {!kitchen && (
               <>
+                {initialTable && (
+                  <input type="hidden" name="tableId" value={initialTable} />
+                )}
                 <Select label="Status filter" name="status">
                   <option value="">All statuses</option>
                   {Object.entries(states).map(([value, label]) => (
@@ -444,11 +461,6 @@ export default function OrderFeed({
                     </option>
                   ))}
                 </Select>
-                <Field
-                  label="Table ID filter"
-                  name="tableId"
-                  defaultValue={initialTable}
-                />
                 <Field label="From date" name="from" type="date" />
                 <Field label="Before date" name="until" type="date" />
               </>
@@ -459,11 +471,7 @@ export default function OrderFeed({
       </details>
       <p
         role="status"
-        className={
-          request.error || notice || !kitchen
-            ? 'live-kitchen-status'
-            : 'sr-only'
-        }
+        className={request.error || notice ? 'live-notice' : 'sr-only'}
       >
         {request.pending
           ? 'Loading orders…'
@@ -480,7 +488,7 @@ export default function OrderFeed({
             : 'No matching order history.'}
         </p>
       )}
-      {kitchen && filters.view === 'active' ? (
+      {role !== 'waiter' && filters.view === 'active' ? (
         <div className="queue-lanes">
           {lanes.map(({ title, orders }) => (
             <section key={title} className="queue-lane" aria-label={title}>

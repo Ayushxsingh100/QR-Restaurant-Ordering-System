@@ -25,7 +25,28 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
-import { Mark } from '../frontend/primitives.tsx';
+/** DineFlow mark: a served plate with the flow of an order around it. */
+export function Mark() {
+  return (
+    <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#0d6b4b" />
+      <path
+        d="M9 21.5h14M11 21.5a5 5 0 0 1 10 0M16 16.5v-2"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M8.5 13.5A8.6 8.6 0 0 1 22 9.5"
+        fill="none"
+        stroke="#f5b942"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
 
 export const headings = {
   customer: 'DineFlow QR',
@@ -263,7 +284,7 @@ export function Workspace({
 }) {
   return (
     <div
-      className="df-preview df-live"
+      className="df-live"
       data-surface={surface}
       data-sign-in={signIn || undefined}
     >

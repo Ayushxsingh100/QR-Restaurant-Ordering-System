@@ -26,7 +26,8 @@ import {
 import { usePolling } from './poll.ts';
 import { resolveWorkspaceTemplate } from './BusinessDesign.tsx';
 import { DesignButton, StatusDot, kitchenLateMinutes } from './design-v2.tsx';
-import './kitchen-v2.css';
+import { DishThumb } from './thumb.tsx';
+import './kitchen.css';
 
 const Notifications = lazy(() => import('./Notifications.tsx'));
 const OrderFeed = lazy(() => import('./OrderFeed.tsx'));
@@ -200,31 +201,35 @@ function Ticket({
   return (
     <article
       className="k2-ticket"
+      data-state={late ? 'late' : ['new', 'cooking', 'ready'][actionStage]}
       aria-label={'Order ' + order.reference}
       data-order-version={order.version}
     >
       <header className="k2-ticket-header">
-        <h2>{order.tableLabel}</h2>
         <div>
-          <time dateTime={order.createdAt}>
-            {minutes} {translate.minutes}
-          </time>
-          <p className={late ? 'k2-late' : ''}>
-            <StatusDot state={late ? 'late' : actionStage} />
-            {late ? translate.late : translate.states[actionStage]}
-          </p>
+          <h2>{order.tableLabel}</h2>
+          <small>{order.reference}</small>
         </div>
+        <time dateTime={order.createdAt}>
+          <b>{minutes}</b> {translate.minutes}
+        </time>
+        <p className={late ? 'k2-late' : ''}>
+          <StatusDot state={late ? 'late' : actionStage} />
+          {late ? translate.late : translate.states[actionStage]}
+          {order.priority && <span aria-label="Priority"> ★</span>}
+        </p>
       </header>
       <ul className="k2-lines">
         {lines.map((line) => (
-          <li key={line.id}>
-            <strong>{line.quantity}</strong>
+          <li key={line.id} data-status={line.status}>
+            <DishThumb url={line.imageUrl} size={64} eager />
+            <strong>{line.quantity}×</strong>
             <div>
               <b>{line.name}</b>
               {line.choices.length > 0 && (
                 <small>{line.choices.join(' · ')}</small>
               )}
-              {line.instructions && <small>{line.instructions}</small>}
+              {line.instructions && <em>{line.instructions}</em>}
             </div>
           </li>
         ))}
@@ -429,6 +434,7 @@ function KitchenBoard({
         a.createdAt.localeCompare(b.createdAt),
     );
   const totals = new Map<string, number>();
+  const photos = new Map<string, string | null | undefined>();
   for (const order of filtered)
     if (stage(order.status) < 2)
       for (const line of order.lines)
@@ -436,8 +442,10 @@ function KitchenBoard({
           (!selectedStation || line.station === selectedStation) &&
           line.status !== 'voided' &&
           line.status !== 'served'
-        )
+        ) {
           totals.set(line.name, (totals.get(line.name) ?? 0) + line.quantity);
+          photos.set(line.name, line.imageUrl);
+        }
 
   async function withProgress(task: () => Promise<void>) {
     if (working.current) return false;
@@ -773,6 +781,7 @@ function KitchenBoard({
                   .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
                   .map(([name, count]) => (
                     <li key={name}>
+                      <DishThumb url={photos.get(name)} size={44} eager />
                       <span>{name}</span>
                       <strong>{count}</strong>
                     </li>

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { api, money } from './api.ts';
 import type { Output, Scope } from './api.ts';
 import { usePolling } from './poll.ts';
+import { BellRing, GlassWater, ReceiptText } from 'lucide-react';
 import {
   Check,
   Confirm,
@@ -38,7 +39,12 @@ function TableSession({
   const session = table.session;
   const management = role === 'owner' || role === 'manager';
   return (
-    <article className="live-panel">
+    <article
+      className="ops-table"
+      data-state={
+        session ? 'occupied' : table.active && table.available ? 'free' : 'off'
+      }
+    >
       <h3>{table.label}</h3>
       <p>
         {table.seats} seats ·{' '}
@@ -228,7 +234,13 @@ function Sessions({
   );
 }
 
-function Service({ token, scope }: Props) {
+const requestKinds = {
+  water: { label: 'Water', Icon: GlassWater },
+  waiter: { label: 'Waiter assistance', Icon: BellRing },
+  bill: { label: 'Bill request', Icon: ReceiptText },
+};
+
+function Service({ token, scope, urgent }: Props & { urgent?: boolean }) {
   const [cursor, setCursor] = useState<string>();
   const request = usePolling(
     (signal) =>
@@ -243,59 +255,76 @@ function Service({ token, scope }: Props) {
     { token, scope },
   );
   const task = useTask();
-  const kinds = {
-    water: 'Water',
-    waiter: 'Waiter assistance',
-    bill: 'Bill request',
-  };
+  const open = (request.data?.items ?? []).filter(
+    (row) => row.status === 'requested' || row.status === 'acknowledged',
+  );
+  // On the handheld the strip only takes space when a table is waiting.
+  if (urgent && !open.length && !task.error) return null;
   return (
-    <Panel title="Service requests">
-      <ReadStatus {...request} />
+    <section
+      className="ops-requests"
+      aria-label={urgent ? 'Tables waiting' : 'Service requests'}
+    >
+      <h3>{urgent ? 'Tables waiting' : 'Service requests'}</h3>
+      {!urgent && <ReadStatus {...request} />}
       <TaskStatus task={task} />
-      {request.data && !request.data.items.length && (
-        <p>No pending service requests on this page.</p>
+      {!urgent && request.data && !request.data.items.length && (
+        <p className="df-empty">No pending service requests on this page.</p>
       )}
-      <ul className="live-list">
-        {request.data?.items.map((row) => (
-          <li key={row.id}>
-            <strong>
-              {row.tableLabel} · {kinds[row.kind]}
-            </strong>
-            <span>{row.status}</span>
-            <span>
-              {new Date(row.createdAt).toLocaleTimeString([], {
-                hour: 'numeric',
-                minute: '2-digit',
-              })}
-            </span>
-            <button
-              type="button"
-              disabled={task.busy}
-              onClick={() =>
-                void task.run(
-                  async () => {
-                    await api('serviceAction', {
-                      token,
-                      params: { ...scope, requestId: row.id },
-                      body: {
-                        action:
-                          row.status === 'requested'
-                            ? 'acknowledge'
-                            : 'complete',
-                      },
-                    });
-                    request.reload();
-                  },
-                  row.status === 'requested'
-                    ? 'Request acknowledged.'
-                    : 'Request completed.',
-                )
-              }
-            >
-              {row.status === 'requested' ? 'Acknowledge' : 'Complete request'}
-            </button>
-          </li>
-        ))}
+      <ul>
+        {(urgent ? open : (request.data?.items ?? [])).map((row) => {
+          const { label, Icon } = requestKinds[row.kind];
+          return (
+            <li key={row.id} data-status={row.status}>
+              <Icon size={24} aria-hidden="true" />
+              <div>
+                <strong>
+                  {row.tableLabel} · {label}
+                </strong>
+                <span
+                  className="df-status"
+                  data-state={row.status === 'requested' ? 'new' : 'cooking'}
+                >
+                  {row.status === 'requested' ? 'Pending' : 'Acknowledged'}
+                </span>{' '}
+                <small>
+                  {new Date(row.createdAt).toLocaleTimeString([], {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </small>
+              </div>
+              <button
+                type="button"
+                disabled={task.busy}
+                onClick={() =>
+                  void task.run(
+                    async () => {
+                      await api('serviceAction', {
+                        token,
+                        params: { ...scope, requestId: row.id },
+                        body: {
+                          action:
+                            row.status === 'requested'
+                              ? 'acknowledge'
+                              : 'complete',
+                        },
+                      });
+                      request.reload();
+                    },
+                    row.status === 'requested'
+                      ? 'Request acknowledged.'
+                      : 'Request completed.',
+                  )
+                }
+              >
+                {row.status === 'requested'
+                  ? 'Acknowledge'
+                  : 'Complete request'}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <div className="live-actions">
         {cursor && (
@@ -309,7 +338,7 @@ function Service({ token, scope }: Props) {
           </button>
         )}
       </div>
-    </Panel>
+    </section>
   );
 }
 
@@ -341,10 +370,6 @@ export default function Operations({
       {summary.data && role !== 'waiter' && (
         <dl className="live-operation-summary">
           <div>
-            <dt>Orders today</dt>
-            <dd>{summary.data.ordersToday}</dd>
-          </div>
-          <div>
             <dt>Active tables</dt>
             <dd>{summary.data.activeTables}</dd>
           </div>
@@ -355,15 +380,6 @@ export default function Operations({
           <div>
             <dt>Ready to serve</dt>
             <dd>{summary.data.readyOrders}</dd>
-          </div>
-          <div>
-            <dt>Average time to ready</dt>
-            <dd>
-              {summary.data.averagePreparationSeconds === null
-                ? '—'
-                : Math.round(summary.data.averagePreparationSeconds / 60) +
-                  ' min'}
-            </dd>
           </div>
         </dl>
       )}
@@ -399,6 +415,9 @@ export default function Operations({
               </>
             )}
           </nav>
+          {page === 'orders' && role === 'waiter' && (
+            <Service token={token} scope={scope} urgent />
+          )}
           {page === 'orders' && (
             <Suspense fallback={<Loading />}>
               <OrderFeed

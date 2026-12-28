@@ -390,7 +390,6 @@ export async function seed({ app, db, root, origin }) {
           imageId: pictured ? await photo(index) : null,
           variants: dish.includes('Biryani')
             ? [
-                { name: 'Regular', priceDeltaMinor: 0 },
                 { name: 'Family pot', priceDeltaMinor: 24000 },
               ]
             : [],

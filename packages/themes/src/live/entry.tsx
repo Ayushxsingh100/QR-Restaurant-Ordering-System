@@ -3,12 +3,8 @@ import { api, StaticFrontend } from './api.ts';
 import { Loading, Panel, Workspace, useRead } from './ui.tsx';
 import type { AppSurface } from './ui.tsx';
 import '../frontend/base.css';
-import './live.css';
-import './business.css';
-import './refinement.css';
-import './product.css';
-import './design-v2.css';
-import './management-v2.css';
+import './system.css';
+import './admin.css';
 import './workspace-templates.css';
 
 const Preview = lazy(async () => ({
