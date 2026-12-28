@@ -116,7 +116,7 @@ function TableEditor({
         />
         <Check
           name="available"
-          label="Can open a dining session"
+          label="Allow ordering at this table"
           defaultChecked={table?.available ?? true}
         />
       </div>
@@ -201,7 +201,7 @@ function Dining({ token, scope, table }: Access & { table: Table }) {
                 max={480}
                 defaultValue={90}
               />
-              <Check name="pin" label="Require guest PIN" defaultChecked />
+              <Check name="pin" label="Require guest PIN (optional)" />
               <button disabled={task.busy}>Open dining session</button>
             </div>
           </form>
@@ -217,11 +217,13 @@ export default function TableAdmin({
   scope,
   initial,
   management,
+  owner,
   restaurant,
   business,
 }: Access & {
   initial: Output<'listTables'>;
   management: boolean;
+  owner: boolean;
   restaurant: Output<'getRestaurant'> | undefined;
   business: boolean;
 }) {
@@ -350,6 +352,7 @@ export default function TableAdmin({
                 token={token}
                 scope={scope}
                 table={table}
+                owner={owner}
                 brand={restaurant?.branding}
               />
             </Suspense>

@@ -46,6 +46,7 @@ export default function GuestV2({
   setCart,
   guestToken,
   setGuestToken,
+  joinWithoutPin,
   closed,
   setClosed,
   locked,
@@ -69,6 +70,7 @@ export default function GuestV2({
   setCart: (value: CartLine[] | ((old: CartLine[]) => CartLine[])) => void;
   guestToken: string | undefined;
   setGuestToken: (value: string | undefined) => void;
+  joinWithoutPin: () => Promise<string>;
   closed: boolean;
   setClosed: (value: boolean) => void;
   locked: boolean;
@@ -92,10 +94,12 @@ export default function GuestV2({
   const [category, setCategory] = useState('');
   const [joining, setJoining] = useState(false);
   const queued = useRef<{ line?: CartLine; next: Page } | undefined>(undefined);
+  const admitting = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLDivElement>(null);
   const task = useTask();
   const { restaurant, table } = menu;
+  const pinFree = !closed && menu.guest.canJoin && !menu.guest.pinRequired;
   const t: Translate = (en, hi) => (hindi ? hi : en);
   const language = hindi ? 'hi-IN' : 'en-IN';
   const price = (minor: number) =>
@@ -147,6 +151,18 @@ export default function GuestV2({
     if (guestToken && !closed) {
       if (line) update(line, line.quantity);
       go(next);
+    } else if (pinFree) {
+      if (admitting.current) return;
+      admitting.current = true;
+      void task.run(async () => {
+        try {
+          setGuestToken(await joinWithoutPin());
+          if (line) update(line, line.quantity);
+          go(next);
+        } finally {
+          admitting.current = false;
+        }
+      });
     } else {
       queued.current = line ? { line, next } : { next };
       setJoining(true);
@@ -415,8 +431,10 @@ export default function GuestV2({
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => place()}>
-                {t('Join table', 'टेबल से जुड़ें')}
+              <button type="button" onClick={() => place(undefined, 'service')}>
+                {pinFree
+                  ? t('Table service', 'टेबल सेवा')
+                  : t('Join table', 'टेबल से जुड़ें')}
               </button>
             )}
             {guestToken && (
@@ -458,6 +476,7 @@ export default function GuestV2({
             <p>{dish.description}</p>
           </div>
           {options(dish, (line) => place(line))}
+          <TaskStatus task={task} />
         </section>
       )}
       {guestToken && (
@@ -473,6 +492,7 @@ export default function GuestV2({
             onClosed={() => {
               setClosed(true);
               setGuestToken(undefined);
+              setCart([]);
               go('menu');
             }}
             design={{

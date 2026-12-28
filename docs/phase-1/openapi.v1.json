@@ -20371,8 +20371,8 @@
       },
       "post": {
         "operationId": "rotateQr",
-        "description": "Active owner or manager membership in the requested branch.",
-        "x-dineflow-access": "management",
+        "description": "Active restaurant owner membership in the verified branch.",
+        "x-dineflow-access": "owner",
         "x-implementation-status": "implemented",
         "security": [
           {
@@ -20475,8 +20475,8 @@
       },
       "delete": {
         "operationId": "revokeQr",
-        "description": "Active owner or manager membership in the requested branch.",
-        "x-dineflow-access": "management",
+        "description": "Active restaurant owner membership in the verified branch.",
+        "x-dineflow-access": "owner",
         "x-implementation-status": "implemented",
         "security": [
           {
@@ -20627,10 +20627,11 @@
                     "maximum": 480
                   },
                   "requirePin": {
+                    "default": false,
                     "type": "boolean"
                   }
                 },
-                "required": ["durationMinutes", "requirePin"],
+                "required": ["durationMinutes"],
                 "additionalProperties": false
               }
             }

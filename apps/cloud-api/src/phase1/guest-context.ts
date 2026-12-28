@@ -11,6 +11,7 @@ export type GuestContext = {
   guestId: string;
   tableId: string;
   currency: string;
+  orderingAvailable: boolean;
 };
 
 export async function withGuest<T>(
@@ -38,17 +39,19 @@ export async function withGuest<T>(
       tableId: string;
       currency: string;
       mode: 'standalone' | 'smartdukaan';
+      orderingAvailable: boolean;
     }>(
       db,
-      `SELECT g.guest_id AS "guestId", d.table_id AS "tableId", r.currency, r.mode
+      `SELECT g.guest_id AS "guestId", d.table_id AS "tableId", r.currency, r.mode, s.available AS "orderingAvailable"
        FROM dineflow.dining_guests g JOIN dineflow.dining_sessions d USING (restaurant_id,branch_id,session_id)
        JOIN dineflow.ordering_tables t USING (restaurant_id,branch_id,table_id)
+       JOIN dineflow.standalone_tables s USING (restaurant_id,branch_id,standalone_table_id)
        JOIN dineflow.branches b USING (restaurant_id,branch_id)
        JOIN dineflow.restaurants r USING (restaurant_id)
        WHERE g.credential_digest=$1 AND d.session_id=$2 AND g.revoked_at IS NULL
          AND g.expires_at>now() AND d.status='active' AND d.expires_at>now()
          AND t.disabled_at IS NULL AND b.active AND r.status='active'
-       ${write ? 'FOR UPDATE OF d FOR SHARE OF r' : ''}`,
+       ${write ? 'FOR UPDATE OF d FOR SHARE OF r,s' : ''}`,
       [hashed, link.sessionId],
     );
     if (!guest)
@@ -60,6 +63,7 @@ export async function withGuest<T>(
       guestId: guest.guestId,
       tableId: guest.tableId,
       currency: guest.currency,
+      orderingAvailable: guest.orderingAvailable,
     });
   });
 }

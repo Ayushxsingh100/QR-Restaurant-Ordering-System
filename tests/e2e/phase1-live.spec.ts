@@ -473,6 +473,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
         response.url().endsWith('/sessions') &&
         response.request().method() === 'POST',
     );
+    await staff.getByLabel('Require guest PIN (optional)').check();
     await staff.getByRole('button', { name: 'Open dining session' }).click();
     const dining = phase1Endpoints.openDining.response.parse(
       await (await diningResponse).json(),

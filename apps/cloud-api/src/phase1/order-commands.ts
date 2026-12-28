@@ -115,6 +115,8 @@ export const orderCommands: Handlers<
 > = {
   orderQuote(ctx) {
     return withGuest(ctx, false, async (guest) => {
+      if (!guest.orderingAvailable)
+        fail(409, 'CONFLICT', 'Ordering is paused for this table');
       await requireFeature(guest.db, 'orders', ctx.runtime.business);
       return priceCart(guest, ctx.body.lines, ctx.runtime.business);
     });
@@ -140,6 +142,8 @@ export const orderCommands: Handlers<
           );
         return readOrder(db, prior.id);
       }
+      if (!guest.orderingAvailable)
+        fail(409, 'CONFLICT', 'Ordering is paused for this table');
       await requireFeature(db, 'orders', ctx.runtime.business);
       const priced = await priceCart(
         guest,

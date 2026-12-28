@@ -158,7 +158,7 @@ function TableSession({
               max={480}
               defaultValue={90}
             />
-            <Check label="Require guest PIN" name="pin" defaultChecked />
+            <Check label="Require guest PIN (optional)" name="pin" />
             <button disabled={task.busy}>Open dining session</button>
           </form>
         )

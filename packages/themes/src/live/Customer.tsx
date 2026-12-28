@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Leaf, MapPin, ShoppingBag } from 'lucide-react';
 import { contrast } from '../frontend/contrast.ts';
@@ -242,6 +242,7 @@ function ItemOptions({
 function Guest({
   menu,
   qrToken,
+  guestToken,
   onSession,
   closed,
   reload,
@@ -249,6 +250,7 @@ function Guest({
 }: {
   menu: Menu;
   qrToken: string;
+  guestToken: string | undefined;
   onSession: (token: string | undefined) => void;
   closed: boolean;
   reload: () => void;
@@ -257,7 +259,8 @@ function Guest({
   const [guest, setGuest] = useState<Output<'joinDining'>>();
   const [expired, setExpired] = useState(false);
   const task = useTask();
-  const expiry = guest?.expiresAt;
+  const expiry =
+    guest?.guestToken === guestToken ? guest?.expiresAt : undefined;
   useEffect(() => {
     if (!expiry) return;
     const timeout = window.setTimeout(
@@ -271,17 +274,12 @@ function Guest({
     return () => clearTimeout(timeout);
   }, [expiry, onSession]);
 
-  if (guest && !closed)
+  if (guestToken && !closed)
     return (
       <div className="guest-admission">
         <p role="status">
           {t('Guest access granted for ', 'अतिथि प्रवेश मिला ')}
-          {menu.table.label} {t('until', 'तक')}{' '}
-          {new Date(guest.expiresAt).toLocaleTimeString([], {
-            hour: 'numeric',
-            minute: '2-digit',
-          })}
-          .
+          {menu.table.label}.
         </p>
         <button
           type="button"
@@ -332,7 +330,6 @@ function Guest({
             const joined = await api('joinDining', {
               body: { qrToken, ...(pin ? { pin } : {}) },
             });
-            await api('guestSession', { token: joined.guestToken });
             setGuest(joined);
             onSession(joined.guestToken);
           });
@@ -376,6 +373,8 @@ function DigitalMenu({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartNotice, setCartNotice] = useState('');
   const [guestToken, setGuestToken] = useState<string>();
+  const pendingJoin = useRef<Promise<string> | undefined>(undefined);
+  const admissionTask = useTask();
   const [closed, setClosed] = useState(false);
   const [locked, setLocked] = useState(false);
   const [hindi, setHindi] = useState(
@@ -444,6 +443,14 @@ function DigitalMenu({
   );
   const price = (amount: number) =>
     money(amount, restaurant.currency, restaurant.language);
+  function joinWithoutPin() {
+    pendingJoin.current ??= api('joinDining', { body: { qrToken } })
+      .then(({ guestToken }) => guestToken)
+      .finally(() => {
+        pendingJoin.current = undefined;
+      });
+    return pendingJoin.current;
+  }
   function addToCart(line: CartLine) {
     setCart((previous) => {
       const existing = previous.find((entry) => entry.key === line.key);
@@ -462,6 +469,15 @@ function DigitalMenu({
           ' कार्ट में जोड़ा गया।',
         ),
     );
+    if (
+      ordering &&
+      !guestToken &&
+      !closed &&
+      menu.guest.canJoin &&
+      !menu.guest.pinRequired &&
+      !pendingJoin.current
+    )
+      void admissionTask.run(async () => setGuestToken(await joinWithoutPin()));
   }
   const filtered = items.filter(
     (item) =>
@@ -541,6 +557,7 @@ function DigitalMenu({
         setCart={setCart}
         guestToken={guestToken}
         setGuestToken={setGuestToken}
+        joinWithoutPin={joinWithoutPin}
         closed={closed}
         setClosed={setClosed}
         locked={locked}
@@ -570,6 +587,7 @@ function DigitalMenu({
           <Guest
             menu={menu}
             qrToken={qrToken}
+            guestToken={guestToken}
             onSession={onSession}
             closed={closed}
             reload={reload}
@@ -857,11 +875,13 @@ function DigitalMenu({
       <Guest
         menu={menu}
         qrToken={qrToken}
+        guestToken={guestToken}
         onSession={setGuestToken}
         t={t}
         closed={closed}
         reload={reload}
       />
+      <TaskStatus task={admissionTask} />
       <p className="sr-only" role="status">
         {cartNotice}
       </p>
@@ -883,6 +903,7 @@ function DigitalMenu({
             onClosed={() => {
               setClosed(true);
               setGuestToken(undefined);
+              setCart([]);
             }}
           />
         </Suspense>
@@ -893,7 +914,12 @@ function DigitalMenu({
         >
           <h2>{t('Shopping cart', 'कार्ट')}</h2>
           <p>
-            {t('Join your table to order.', 'ऑर्डर करने के लिए अपनी टेबल से जुड़ें।')}
+            {menu.guest.canJoin && !menu.guest.pinRequired && !closed
+              ? t(
+                  'Add an item to start your order.',
+                  'ऑर्डर शुरू करने के लिए कोई व्यंजन जोड़ें।',
+                )
+              : t('Join your table to order.', 'ऑर्डर करने के लिए अपनी टेबल से जुड़ें।')}
           </p>
           <ul>
             {cart.map((line) => (
@@ -910,6 +936,7 @@ function DigitalMenu({
       <Guest
         menu={menu}
         qrToken={qrToken}
+        guestToken={guestToken}
         onSession={setGuestToken}
         t={t}
         closed={closed}
@@ -1116,7 +1143,7 @@ export default function Customer({ qrToken }: { qrToken: string | null }) {
   return (
     <Workspace surface="customer">
       {qrToken && /^[A-Za-z0-9_-]{43}$/.test(qrToken) ? (
-        <MenuRequest qrToken={qrToken} />
+        <MenuRequest key={qrToken} qrToken={qrToken} />
       ) : (
         <Panel
           title={qrToken === null ? 'Scan a table QR' : 'Invalid table QR'}

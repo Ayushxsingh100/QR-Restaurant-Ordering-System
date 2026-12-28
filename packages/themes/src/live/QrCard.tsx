@@ -77,11 +77,13 @@ export default function QrCard({
   scope,
   table,
   brand,
+  owner,
 }: {
   token: string;
   scope: Scope;
   table: Output<'createTable'>;
   brand: Output<'getRestaurant'>['branding'] | undefined;
+  owner: boolean;
 }) {
   const [card, setCard] = useState<Card>();
   const [status, setStatus] = useState('Status unchecked');
@@ -141,28 +143,32 @@ export default function QrCard({
         >
           Check QR status and preview
         </button>
-        <Confirm
-          text="Regenerate QR and invalidate previous cards"
-          disabled={!table.active || task.busy}
-          action={() =>
-            void task.run(async () => {
-              const qr = await api('rotateQr', { token, params });
-              setCard(undefined);
-              await receive(qr);
-            }, 'QR regenerated. Replace the previous printed cards.')
-          }
-        />
-        <Confirm
-          text="Revoke QR"
-          disabled={task.busy}
-          action={() =>
-            void task.run(async () => {
-              await api('revokeQr', { token, params });
-              setCard(undefined);
-              setStatus('QR revoked');
-            }, 'QR revoked.')
-          }
-        />
+        {owner && (
+          <>
+            <Confirm
+              text="Regenerate QR and invalidate previous cards"
+              disabled={!table.active || task.busy}
+              action={() =>
+                void task.run(async () => {
+                  const qr = await api('rotateQr', { token, params });
+                  setCard(undefined);
+                  await receive(qr);
+                }, 'QR regenerated. Replace the previous printed cards.')
+              }
+            />
+            <Confirm
+              text="Revoke QR"
+              disabled={task.busy}
+              action={() =>
+                void task.run(async () => {
+                  await api('revokeQr', { token, params });
+                  setCard(undefined);
+                  setStatus('QR revoked');
+                }, 'QR revoked.')
+              }
+            />
+          </>
+        )}
       </div>
       <TaskStatus task={task} />
       {card && table.active && (

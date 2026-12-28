@@ -615,14 +615,14 @@ export const phase1Endpoints = {
   rotateQr: {
     method: 'POST',
     path: `${branchPath}/tables/{tableId}/qr`,
-    access: 'management',
+    access: 'owner',
     response: qr,
     code: 201,
   },
   revokeQr: {
     method: 'DELETE',
     path: `${branchPath}/tables/{tableId}/qr`,
-    access: 'management',
+    access: 'owner',
     response: ok,
   },
   openDining: {
@@ -631,7 +631,7 @@ export const phase1Endpoints = {
     access: 'service',
     body: z.strictObject({
       durationMinutes: z.int().min(15).max(480),
-      requirePin: z.boolean(),
+      requirePin: z.boolean().default(false),
     }),
     response: diningSession.extend({ joinPin: qrPin.nullable() }),
     code: 201,

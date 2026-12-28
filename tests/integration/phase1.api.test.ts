@@ -684,12 +684,35 @@ it('preserves the table QR across sessions, rejects concurrent opens, and invali
   const reopened = await request('openDining', {
     path: `${url}/sessions`,
     token: owner,
-    body: { durationMinutes: 60, requirePin: false },
+    body: { durationMinutes: 60 },
   });
+  expect(reopened.joinPin).toBeNull();
+  expect(reopened.pinRequired).toBe(false);
   expect(
     (await request('getQr', { path: `${url}/qr`, token: owner })).token,
   ).toBe(before.token);
   const last = await request('joinDining', { body: { qrToken: before.token } });
+  await request('updateTable', {
+    path: url,
+    token: owner,
+    body: { ...tableBody, label: 'Table 09', available: false },
+  });
+  const paused = await request('publicMenu', {
+    body: { qrToken: before.token },
+  });
+  expect(paused.guest.canJoin).toBe(false);
+  await request('joinDining', {
+    body: { qrToken: before.token },
+    error: [409, 'CONFLICT'],
+  });
+  await request('updateTable', {
+    path: url,
+    token: owner,
+    body: { ...tableBody, label: 'Table 09' },
+  });
+  expect(
+    (await request('getQr', { path: `${url}/qr`, token: owner })).url,
+  ).toBe(before.url);
   await admin.query(
     "UPDATE dineflow.dining_sessions SET created_at=now()-interval '2 minutes',expires_at=now()-interval '1 minute' WHERE session_id=$1",
     [reopened.id],
@@ -702,6 +725,11 @@ it('preserves the table QR across sessions, rejects concurrent opens, and invali
     (await request('publicMenu', { body: { qrToken: before.token } })).guest
       .canJoin,
   ).toBe(false);
+  await request('rotateQr', {
+    path: `${url}/qr`,
+    token: manager,
+    error: [403, 'FORBIDDEN'],
+  });
   const replacement = await request('rotateQr', {
     path: `${url}/qr`,
     token: owner,

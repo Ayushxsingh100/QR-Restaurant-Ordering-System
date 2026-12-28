@@ -108,10 +108,15 @@ export async function publicTable(
   await setScope(db, link);
   if (lock) await lockTable(db, link.tableId);
   return required(
-    await one<{ table: string; branch: string; timezone: string }>(
+    await one<{
+      table: string;
+      branch: string;
+      timezone: string;
+      available: boolean;
+    }>(
       db,
       `
-    SELECT s.label AS "table", b.name AS branch,b.timezone FROM dineflow.qr_tokens q
+    SELECT s.label AS "table", b.name AS branch,b.timezone,s.available FROM dineflow.qr_tokens q
     JOIN dineflow.ordering_tables t USING (restaurant_id,branch_id,table_id)
     JOIN dineflow.standalone_tables s USING (restaurant_id,branch_id,standalone_table_id)
     JOIN dineflow.branches b USING (restaurant_id,branch_id)
@@ -506,6 +511,7 @@ export const diningHandlers: Handlers<
         theme,
         guest: {
           canJoin: Boolean(
+            resolved.available &&
             session &&
             (!session.pinMac ||
               (session.pinExpiresAt &&
@@ -552,7 +558,9 @@ export const diningHandlers: Handlers<
     const { link, hashed } = await lookupQr(runtime, body.qrToken);
     await throttle(runtime, 'guest-join', link.tableId, 20, 300);
     return runtime.run(async (db) => {
-      await publicTable(db, link, hashed, true);
+      const table = await publicTable(db, link, hashed, true);
+      if (!table.available)
+        fail(409, 'CONFLICT', 'Ordering is paused for this table');
       await requireFeature(db, 'guest', runtime.business);
       requireStandalone((await readRestaurant(db)).mode);
       const session = await openSession(db, link.tableId);
@@ -591,7 +599,7 @@ export const diningHandlers: Handlers<
           db,
           `INSERT INTO dineflow.dining_guests
         (restaurant_id,branch_id,session_id,credential_digest,expires_at)
-        VALUES (dineflow.current_restaurant(),dineflow.current_branch(),$1,$2,LEAST($3::timestamptz,now()+interval '30 minutes'))
+        VALUES (dineflow.current_restaurant(),dineflow.current_branch(),$1,$2,$3)
         RETURNING expires_at`,
           [session.id, digest(guestToken), session.expiresAt],
         ),

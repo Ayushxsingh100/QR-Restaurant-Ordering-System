@@ -754,6 +754,7 @@ function BranchWorkspace({
                 scope={scope}
                 initial={tables.data}
                 management={Boolean(menu.data)}
+                owner={Boolean(profile.data)}
                 restaurant={profile.data}
                 business={business}
               />
