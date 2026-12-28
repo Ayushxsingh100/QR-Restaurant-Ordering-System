@@ -45,6 +45,38 @@ jobs:
             echo 'Database or Realtime SQL changed. Qualify it separately before approving a new baseline.'
             exit 1
           fi
+      - name: Verify existing deployment targets and current health
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [[ -n "$SUPABASE_ACCESS_TOKEN" ]] || fail 'SUPABASE_ACCESS_TOKEN is missing from the deployment environment.'
+          [[ -n "$CLOUDFLARE_API_TOKEN" ]] || fail 'CLOUDFLARE_API_TOKEN is missing from the deployment environment.'
+          [[ "$(git ls-remote origin refs/heads/release/v1.0.0 | cut -f1)" == "$GITHUB_SHA" ]] || fail 'Release branch has moved; start a new run.'
+          # Read-only management calls; never create a project or function.
+          functions=$(curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$DINEFLOW_SUPABASE_PROJECT/functions") || fail 'Supabase function listing failed. Check token scope and project reference.'
+          jq -e 'type == "array" and any(.[]; .slug == "dineflow")' <<< "$functions" >/dev/null || fail 'The selected Supabase project does not list the existing dineflow function.'
+          jq -e 'any(.[]; .slug == "dineflow" and .status == "ACTIVE")' <<< "$functions" >/dev/null || fail 'The existing dineflow function is not ACTIVE.'
+          jq -e 'any(.[]; .slug == "dineflow" and .verify_jwt == false)' <<< "$functions" >/dev/null || fail 'The existing dineflow function does not report verify_jwt=false; review its gateway configuration.'
+          echo 'Supabase function target verified.'
+          project=$(curl --fail --silent --show-error --max-time 30 \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dineflow-qr-demo") || fail 'Cloudflare Pages project lookup failed. Check token scope and account ID.'
+          # Never print the full management response, which may contain configuration values.
+          jq -e '.success == true and .result.name == "dineflow-qr-demo"' <<< "$project" >/dev/null || fail 'Cloudflare did not return the existing dineflow-qr-demo project.'
+          jq -e '.result.subdomain == "dineflow-qr-demo.pages.dev"' <<< "$project" >/dev/null || fail 'Cloudflare reported a different Pages hostname.'
+          jq -e --arg ref "$DINEFLOW_SUPABASE_PROJECT" '.result.deployment_configs.production.env_vars.DINEFLOW_SUPABASE_PROJECT.value == $ref' <<< "$project" >/dev/null || fail 'Cloudflare production DINEFLOW_SUPABASE_PROJECT is missing, hidden from the management API, or different from the GitHub project reference. Review the production binding.'
+          branch=$(jq -er '.result.production_branch' <<< "$project") || fail 'The production Pages branch is unavailable.'
+          [[ "$branch" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}$ ]] || fail 'The production Pages branch has an unsupported name.'
+          echo "DINEFLOW_PAGES_PRODUCTION_BRANCH=$branch" >> "$GITHUB_ENV"
+          echo 'Cloudflare Pages target verified.'
+          (curl --fail --silent --show-error --max-time 30 "$DINEFLOW_DEMO_ORIGIN/health/ready" | jq -e '.status == "ready"' >/dev/null) || fail 'The existing public API is not ready.'
+          echo 'Confirmed existing production targets and healthy API.'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
@@ -60,36 +92,13 @@ jobs:
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/dineflow-cli" --no-package-lock --no-audit --no-fund supabase@3.8.0 wrangler@4.177.0
           echo "$RUNNER_TEMP/dineflow-cli/node_modules/.bin" >> "$GITHUB_PATH"
-      - name: Verify existing deployment targets and current health
-        shell: bash
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          [[ -n "$SUPABASE_ACCESS_TOKEN" && -n "$CLOUDFLARE_API_TOKEN" ]]
-          [[ "$(git ls-remote origin refs/heads/release/v1.0.0 | cut -f1)" == "$GITHUB_SHA" ]] || { echo 'Release branch has moved; start a new run.'; exit 1; }
-          # Read-only management calls; never create a project or function.
-          curl --fail --silent --show-error --max-time 30 \
-            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
-            "https://api.supabase.com/v1/projects/$DINEFLOW_SUPABASE_PROJECT/functions" \
-            | jq -e 'any(.[]; .slug == "dineflow" and .status == "ACTIVE" and .verify_jwt == false)' >/dev/null
-          project=$(curl --fail --silent --show-error --max-time 30 \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/dineflow-qr-demo")
-          # Verify the existing production project, stable hostname and backend reference.
-          jq -e --arg ref "$DINEFLOW_SUPABASE_PROJECT" '.success == true and .result.name == "dineflow-qr-demo" and .result.subdomain == "dineflow-qr-demo.pages.dev" and .result.deployment_configs.production.env_vars.DINEFLOW_SUPABASE_PROJECT.value == $ref' <<< "$project" >/dev/null
-          branch=$(jq -er '.result.production_branch' <<< "$project")
-          [[ "$branch" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}$ ]]
-          echo "DINEFLOW_PAGES_PRODUCTION_BRANCH=$branch" >> "$GITHUB_ENV"
-          curl --fail --silent --show-error --max-time 30 "$DINEFLOW_DEMO_ORIGIN/health/ready" | jq -e '.status == "ready"' >/dev/null
-          echo 'Confirmed existing production targets and healthy API.'
       - name: Deploy existing Supabase Edge Function
         shell: bash
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
+          [[ "$(git ls-remote origin refs/heads/release/v1.0.0 | cut -f1)" == "$GITHUB_SHA" ]] || { echo 'Release branch has moved; start a new run.'; exit 1; }
           supabase functions deploy dineflow --workdir dist/cloud --remote="$DINEFLOW_SUPABASE_PROJECT" --use-api --no-verify-jwt --yes
           # Never expose the gateway key to CI. Check the deployed API through Pages.
           curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 --max-time 30 "$DINEFLOW_DEMO_ORIGIN/health/ready" | jq -e '.status == "ready"' >/dev/null
