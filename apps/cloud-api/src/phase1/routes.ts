@@ -138,7 +138,8 @@ export async function registerPhase1(
             key,
             key === 'capabilities' ||
             (runtime &&
-              ((key === 'operationsRealtime' && runtime.operationsRealtime) ||
+              ((key === 'staffWorkspaces' && runtime.workspaceDiscovery) ||
+                (key === 'operationsRealtime' && runtime.operationsRealtime) ||
                 (runtime.founderPasskeys &&
                   founderPasskeyOperations.some(
                     (operation) => operation === key,

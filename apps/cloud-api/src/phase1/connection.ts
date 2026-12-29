@@ -128,8 +128,9 @@ export async function phase1Connection(
       automation: boolean;
       release: boolean;
       passkeys: boolean;
+      workspaces: boolean;
     }>(
-      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release, to_regclass('dineflow.founder_passkeys') IS NOT NULL AS passkeys",
+      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release, to_regclass('dineflow.founder_passkeys') IS NOT NULL AS passkeys, to_regprocedure('dineflow.workspace_actor()') IS NOT NULL AS workspaces",
     );
     if (
       production &&
@@ -188,6 +189,7 @@ export async function phase1Connection(
       business: schema?.business === true,
       automation: schema?.automation === true,
       releaseStorage: schema?.release === true,
+      workspaceDiscovery: schema?.workspaces === true,
       passkeyStorage: schema?.passkeys === true,
       founderPasskeys:
         schema?.passkeys === true &&

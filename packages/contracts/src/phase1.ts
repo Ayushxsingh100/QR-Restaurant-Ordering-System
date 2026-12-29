@@ -435,6 +435,23 @@ export const phase1Endpoints = {
     access: 'staff',
     response: sessionView,
   },
+  staffWorkspaces: {
+    method: 'GET',
+    path: '/v1/auth/workspaces',
+    access: 'staff',
+    response: z.strictObject({
+      items: z.array(
+        z.strictObject({
+          restaurantId: id,
+          branchId: id,
+          restaurantName: name,
+          branchName: name,
+          timezone,
+          roles: z.array(role).min(1),
+        }),
+      ),
+    }),
+  },
   logout: {
     method: 'POST',
     path: '/v1/auth/logout',

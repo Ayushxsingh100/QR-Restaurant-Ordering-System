@@ -96,6 +96,7 @@ export const authHandlers: Handlers<
   | 'acceptInvite'
   | 'issueRecovery'
   | 'recover'
+  | 'staffWorkspaces'
   | 'authSession'
   | 'logout'
 > = {
@@ -382,6 +383,30 @@ export const authHandlers: Handlers<
       kind: actor.kind,
       expiresAt: timestamp(actor.expiresAt),
     }));
+  },
+
+  staffWorkspaces(ctx) {
+    if (!ctx.runtime.workspaceDiscovery)
+      fail(409, 'CAPABILITY_UNAVAILABLE', 'Workspace discovery is not enabled');
+    return authorized(ctx, async ({ db, actor }) => {
+      if (actor.kind !== 'staff')
+        fail(403, 'FORBIDDEN', 'A restaurant staff account is required');
+      await setFlag(db, 'workspace_actor', actor.id);
+      const { rows } = await db.query<
+        Awaited<
+          ReturnType<Handlers<'staffWorkspaces'>['staffWorkspaces']>
+        >['items'][number]
+      >(
+        `SELECT m.restaurant_id AS "restaurantId", m.branch_id AS "branchId",
+          r.name AS "restaurantName", b.name AS "branchName", b.timezone, array_agg(m.role ORDER BY m.role) AS roles
+        FROM dineflow.staff_memberships m JOIN dineflow.staff_profiles p USING (restaurant_id, staff_id)
+        JOIN dineflow.branches b USING (restaurant_id, branch_id) JOIN dineflow.restaurants r ON r.restaurant_id = m.restaurant_id
+        WHERE p.identity_subject = $1 AND m.disabled_at IS NULL AND r.status = 'active' AND (b.active OR m.role = 'owner')
+        GROUP BY m.restaurant_id, m.branch_id, r.name, b.name, b.timezone ORDER BY r.name, b.name, m.branch_id`,
+        [actor.id],
+      );
+      return { items: rows };
+    });
   },
 
   logout(ctx) {

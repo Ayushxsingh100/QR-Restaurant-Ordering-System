@@ -51,6 +51,7 @@ export interface Runtime {
   readonly optimizeImage?: OptimizeImage;
   readonly founderPasskeys?: boolean;
   readonly standaloneOnly?: boolean;
+  readonly workspaceDiscovery?: boolean;
   readonly passkeyStorage?: boolean;
   readonly operationsRealtime?: (
     scope: Scope,

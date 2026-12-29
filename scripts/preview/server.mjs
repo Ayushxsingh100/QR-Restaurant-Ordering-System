@@ -60,6 +60,7 @@ for (const name of [
   '0004_phase3_business',
   '0005_phase4_automation',
   '0006_phase5_release',
+  '0008_workspace_discovery',
 ])
   await db.exec(
     await readFile(
@@ -83,6 +84,7 @@ const app = await buildApp(false, {
   business: true,
   automation: true,
   releaseStorage: true,
+  workspaceDiscovery: true,
   run: role('dineflow_runtime'),
   lookup: role('dineflow_lookup'),
   key: Buffer.alloc(32, 7),
