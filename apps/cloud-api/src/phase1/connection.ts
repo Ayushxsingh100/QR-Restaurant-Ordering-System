@@ -55,6 +55,7 @@ const settings = z.object({
 type CloudStorage = {
   media: Runtime['media'];
   optimizeImage: NonNullable<Runtime['optimizeImage']>;
+  checkStorage: () => Promise<void>;
   storageUsage: () => Promise<{ bytes: number; budget: number }>;
   ca: string;
 };
@@ -130,7 +131,28 @@ export async function phase1Connection(
       passkeys: boolean;
       workspaces: boolean;
     }>(
-      "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor') AS enabled, to_regclass('dineflow.business_settings') IS NOT NULL AS business, to_regclass('dineflow.branch_automation') IS NOT NULL AS automation, to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release, to_regclass('dineflow.founder_passkeys') IS NOT NULL AS passkeys, to_regprocedure('dineflow.workspace_actor()') IS NOT NULL AS workspaces",
+      `SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema='dineflow' AND table_name='operational_orders' AND column_name='ordered_minor'
+      ) AS enabled,
+      to_regclass('dineflow.business_settings') IS NOT NULL AS business,
+      to_regclass('dineflow.branch_automation') IS NOT NULL AS automation,
+      to_regclass('dineflow.kitchen_operation_receipts') IS NOT NULL AS release,
+      to_regclass('dineflow.founder_passkeys') IS NOT NULL AS passkeys,
+      to_regprocedure('dineflow.workspace_actor()') IS NOT NULL AND (
+        SELECT count(*) = 4
+        FROM pg_catalog.pg_policies p
+        JOIN pg_catalog.pg_namespace n ON n.nspname = p.schemaname
+        JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = p.tablename
+        WHERE p.schemaname='dineflow' AND p.cmd='SELECT'
+          AND p.roles = ARRAY['dineflow_runtime']::name[]
+          AND c.relrowsecurity AND c.relforcerowsecurity AND (p.tablename, p.policyname) IN (
+            ('staff_profiles','own_workspace_profile'),
+            ('staff_memberships','own_workspace_membership'),
+            ('branches','own_workspace_branch'),
+            ('restaurants','own_workspace_restaurant')
+          )
+      ) AS workspaces`,
     );
     if (
       production &&
@@ -199,7 +221,7 @@ export async function phase1Connection(
         await Promise.all([
           pool.query('SELECT 1'),
           lookup.query('SELECT 1'),
-          storageUsage(),
+          cloud ? cloud.checkStorage() : storageUsage(),
         ]);
       },
       capacity,

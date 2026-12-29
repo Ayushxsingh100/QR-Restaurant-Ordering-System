@@ -7,6 +7,11 @@ on:
         required: true
         type: boolean
         default: false
+      confirm_workspace_migration:
+        description: I verified the encrypted restore and applied migration 0008 to the existing production database.
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -19,7 +24,7 @@ jobs:
       github.ref == 'refs/heads/release/v1.0.0' &&
       github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner &&
-      !github.event.repository.private && inputs.confirm_free
+      !github.event.repository.private && inputs.confirm_free && inputs.confirm_workspace_migration
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: dineflow-demo
@@ -27,6 +32,8 @@ jobs:
       DINEFLOW_SUPABASE_PROJECT: ${{ vars.DINEFLOW_SUPABASE_PROJECT }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       DINEFLOW_DEMO_ORIGIN: https://dineflow-qr-demo.pages.dev
+      DINEFLOW_RELEASE_SHA: ${{ github.sha }}
+      VITE_DINEFLOW_ENQUIRY_EMAIL: ${{ vars.VITE_DINEFLOW_ENQUIRY_EMAIL }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -41,10 +48,12 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
           # The hosted demo was last qualified with these migration files.
           git merge-base --is-ancestor 7ccd275cec80587c6cf2761b61d1f9afbb691db6 HEAD
-          if ! git diff --quiet 7ccd275cec80587c6cf2761b61d1f9afbb691db6 HEAD -- infrastructure/migrations infrastructure/postgresql infrastructure/cloudflare/realtime.sql; then
-            echo 'Database or Realtime SQL changed. Qualify it separately before approving a new baseline.'
+          workspace=infrastructure/migrations/0008_workspace_discovery.sql
+          if ! git diff --quiet 7ccd275cec80587c6cf2761b61d1f9afbb691db6 HEAD -- infrastructure/migrations infrastructure/postgresql infrastructure/cloudflare/realtime.sql ":(exclude)$workspace"; then
+            echo 'Database or Realtime SQL outside migration 0008 changed. Qualify it separately.'
             exit 1
           fi
+          [[ "$(git rev-parse "HEAD:$workspace")" == "$(git rev-parse "43f866b5afd5b6394e377dab56d760a1920ea3b6:$workspace")" ]] || { echo 'Migration 0008 differs from the reviewed migration.'; exit 1; }
       - name: Verify existing deployment targets and current health
         shell: bash
         env:
@@ -70,6 +79,8 @@ jobs:
           # Never print the full management response, which may contain configuration values.
           jq -e '.success == true and .result.name == "dineflow-qr-demo"' <<< "$project" >/dev/null || fail 'Cloudflare did not return the existing dineflow-qr-demo project.'
           jq -e '.result.subdomain == "dineflow-qr-demo.pages.dev"' <<< "$project" >/dev/null || fail 'Cloudflare reported a different Pages hostname.'
+          jq -e '.result.source == null or (.result.source.config |
+            .deployments_enabled == false or (.production_deployments_enabled == false and .preview_deployment_setting == "none"))' <<< "$project" >/dev/null || fail 'Disable automatic Pages builds before running this workflow.'
           jq -e --arg ref "$DINEFLOW_SUPABASE_PROJECT" '.result.deployment_configs.production.env_vars.DINEFLOW_SUPABASE_PROJECT.value == $ref' <<< "$project" >/dev/null || fail 'Cloudflare production DINEFLOW_SUPABASE_PROJECT is missing, hidden from the management API, or different from the GitHub project reference. Review the production binding.'
           branch=$(jq -er '.result.production_branch' <<< "$project") || fail 'The production Pages branch is unavailable.'
           [[ "$branch" =~ ^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}$ ]] || fail 'The production Pages branch has an unsupported name.'
@@ -100,23 +111,24 @@ jobs:
           set -euo pipefail
           [[ "$(git ls-remote origin refs/heads/release/v1.0.0 | cut -f1)" == "$GITHUB_SHA" ]] || { echo 'Release branch has moved; start a new run.'; exit 1; }
           supabase functions deploy dineflow --workdir dist/cloud --remote="$DINEFLOW_SUPABASE_PROJECT" --use-api --no-verify-jwt --yes
-          # Never expose the gateway key to CI. Check the deployed API through Pages.
-          curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 3 --max-time 30 "$DINEFLOW_DEMO_ORIGIN/health/ready" | jq -e '.status == "ready"' >/dev/null
+      - name: Require the current Edge revision and migrated workspace capability
+        run: node scripts/verify-cloud-release.mjs "$DINEFLOW_DEMO_ORIGIN" "$GITHUB_SHA"
       - name: Deploy existing Cloudflare Pages production branch
         shell: bash
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
+          [[ "$(git ls-remote origin refs/heads/release/v1.0.0 | cut -f1)" == "$GITHUB_SHA" ]] || { echo 'Release branch has moved; start a new run.'; exit 1; }
           wrangler pages deploy dist/cloud/pages --project-name=dineflow-qr-demo --branch="$DINEFLOW_PAGES_PRODUCTION_BRANCH" --commit-hash="$GITHUB_SHA" --commit-dirty=false
       - name: Verify public surfaces and API gateway
         shell: bash
         run: |
           set -euo pipefail
-          for route in / /restaurant/ /kitchen/ /founder/; do
+          for route in / /product /features /try-demo /contact /sign-in /restaurant/ /kitchen/ /founder/; do
             curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 --max-time 30 "$DINEFLOW_DEMO_ORIGIN$route" >/dev/null
           done
-          curl --fail --silent --show-error --max-time 30 "$DINEFLOW_DEMO_ORIGIN/health/ready" | jq -e '.status == "ready"' >/dev/null
+          node scripts/verify-cloud-release.mjs "$DINEFLOW_DEMO_ORIGIN" "$GITHUB_SHA"
           status=$(curl --silent --show-error --max-time 30 -o /dev/null -w '%{http_code}' "https://$DINEFLOW_SUPABASE_PROJECT.supabase.co/functions/v1/dineflow/health/live")
           [[ "$status" == 404 ]]
           echo "Deployment verified: $GITHUB_SHA at $DINEFLOW_DEMO_ORIGIN" >> "$GITHUB_STEP_SUMMARY"

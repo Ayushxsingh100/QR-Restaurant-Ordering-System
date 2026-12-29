@@ -80,20 +80,27 @@ export function privateStorage(
       if (!response.ok) throw new Error('Private media deletion failed');
     },
   };
+  async function checkStorage() {
+    const details = await send('/bucket/' + bucket);
+    if (!details.ok) {
+      await details.body?.cancel();
+      throw new Error('Media bucket is unavailable');
+    }
+    if (
+      !z
+        .object({
+          public: z.literal(false),
+          file_size_limit: z.int().positive().max(maxBytes),
+        })
+        .safeParse(await details.json()).success
+    )
+      throw new Error('Media bucket security settings failed validation');
+  }
   return {
     media,
+    checkStorage,
     async storageUsage() {
-      const details = await send('/bucket/' + bucket);
-      if (
-        !details.ok ||
-        !z
-          .object({
-            public: z.literal(false),
-            file_size_limit: z.int().positive().max(maxBytes),
-          })
-          .safeParse(await details.json()).success
-      )
-        throw new Error('Media bucket security settings failed validation');
+      await checkStorage();
       const response = await send('/object/list/' + bucket, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
