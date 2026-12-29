@@ -586,7 +586,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await capture(kitchen, info, 'kitchen-display');
     await kitchen.getByRole('button', { name: 'Sign out' }).click();
     await expect(
-      kitchen.getByRole('heading', { name: 'Staff sign in' }),
+      kitchen.getByRole('heading', { name: 'Kitchen sign in' }),
     ).toBeVisible();
   } finally {
     await backend.close();
