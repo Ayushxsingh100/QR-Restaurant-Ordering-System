@@ -333,7 +333,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.goto(at('restaurant') + '/?live=1');
     await staff.getByRole('button', { name: 'Accept invitation' }).click();
     await staff
-      .getByLabel('Invitation token')
+      .getByLabel('Invitation code')
       .fill(receipt.ownerInvitation.invitationToken);
     await staff.getByLabel('Password', { exact: true }).fill(password);
     const acceptance = staff.waitForResponse((response) =>

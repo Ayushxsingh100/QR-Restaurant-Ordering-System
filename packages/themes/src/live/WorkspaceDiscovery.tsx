@@ -20,6 +20,7 @@ export function workspaceMatches(a: Scope | undefined, b: Scope) {
 export function useWorkspaces(
   token: string,
   role: WorkspaceRole,
+  enabled: boolean,
   legacyLink?: Scope,
 ) {
   const storageKey = 'dineflow-workspace:' + role;
@@ -31,16 +32,21 @@ export function useWorkspaces(
       return null;
     }
   });
-  const request = useRead(async (signal) => {
-    const { items } = await api('staffWorkspaces', { token, signal });
-    return items.filter((item) =>
-      item.roles.some((level) => eligibleRoles[role].includes(level)),
-    );
-  }, role);
+  const request = useRead(
+    async (signal) => {
+      if (!enabled) return undefined;
+      const { items } = await api('staffWorkspaces', { token, signal });
+      return items.filter((item) =>
+        item.roles.some((level) => eligibleRoles[role].includes(level)),
+      );
+    },
+    role + ':' + enabled,
+  );
   const locations = request.data ?? [];
   const legacy =
-    request.error instanceof ApiError &&
-    ['NOT_FOUND', 'CAPABILITY_UNAVAILABLE'].includes(request.error.code);
+    !enabled ||
+    (request.error instanceof ApiError &&
+      ['NOT_FOUND', 'CAPABILITY_UNAVAILABLE'].includes(request.error.code));
   const scope =
     selection === null
       ? undefined
@@ -54,7 +60,8 @@ export function useWorkspaces(
               (locations.length === 1 ? locations[0] : undefined));
   function select(next: Scope) {
     choose(next);
-    request.reload();
+    if (enabled && !locations.some((item) => workspaceMatches(next, item)))
+      request.reload();
     try {
       localStorage.setItem(storageKey, next.branchId);
     } catch {

@@ -59,16 +59,18 @@ export default class Home extends React.Component {
     return (
       <div className="df">
         <section className="hero">
-          <img
-            className="bg only-l"
-            src={asset('photos/table-wide.webp')}
-            alt="A restaurant table with a DineFlow code stand for Table 12, a phone showing the menu, chai, samosas and paneer curry"
-          />
-          <img
-            className="bg only-s"
-            src={asset('photos/table-phone.webp')}
-            alt="A DineFlow code stand for Table 12 beside a phone showing the menu"
-          />
+          <picture>
+            <source
+              media="(max-width: 860px)"
+              srcSet={asset('photos/table-phone.webp')}
+            />
+            <img
+              className="bg"
+              src={asset('photos/table-wide.webp')}
+              fetchPriority="high"
+              alt="A restaurant table with a DineFlow code stand beside a phone showing the menu"
+            />
+          </picture>
           <div className="in2">
             <SiteHeader over={true} />
             <div className="wrap">
@@ -117,6 +119,8 @@ export default class Home extends React.Component {
         <section className="photo kit">
           <img
             src={asset('photos/kitchen.webp')}
+            loading="lazy"
+            decoding="async"
             alt="A kitchen counter with the DineFlow kitchen screen showing five orders, beside chai, curry and samosas"
           />
           <div className="wrap">
@@ -151,6 +155,8 @@ export default class Home extends React.Component {
           </div>
           <img
             src={asset('photos/table-codes.webp')}
+            loading="lazy"
+            decoding="async"
             alt="Rows of oak table stands, each with a DineFlow code"
           />
         </section>

@@ -59,6 +59,12 @@ if (alias && !isProductLink()) {
   }
   target.hash = current.hash;
   const invite = current.searchParams.get('token');
+  if (target.searchParams.get('auth') === 'invite') {
+    const role = current.searchParams.get('role');
+    if (role === 'kitchen') target.pathname = '/kitchen/';
+    if (role === 'owner' || role === 'manager' || role === 'waiter')
+      target.searchParams.set('role', role === 'manager' ? 'owner' : role);
+  }
   if (target.searchParams.get('auth') === 'invite' && invite) {
     target.hash = new URLSearchParams({ invite }).toString();
   }

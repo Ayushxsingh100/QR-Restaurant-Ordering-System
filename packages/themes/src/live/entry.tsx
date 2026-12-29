@@ -46,7 +46,7 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
       <Workspace surface={surface}>
         <Panel
           title="Service unavailable"
-          intro="We couldn�t connect to this workspace. Check your connection and try again."
+          intro="We could not connect to this workspace. Check your connection and try again."
         >
           <button type="button" onClick={discovery.reload}>
             Retry connection
@@ -62,12 +62,15 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
     discovery.data.capabilities.founderDirectory === 'implemented';
   const automation =
     discovery.data.capabilities.branchAutomation === 'implemented';
+  const workspaceDiscovery =
+    discovery.data.capabilities.staffWorkspaces === 'implemented';
   if (surface === 'restaurant-admin')
     return (
       <Restaurant
         ordering={ordering}
         business={business}
         automation={automation}
+        workspaceDiscovery={workspaceDiscovery}
       />
     );
   if (surface === 'kitchen')
@@ -76,6 +79,7 @@ function Gate({ surface, heading }: { surface: AppSurface; heading: string }) {
         ordering={ordering}
         business={business}
         automation={automation}
+        workspaceDiscovery={workspaceDiscovery}
         undoAvailable={
           discovery.data.capabilities.kitchenUndo === 'implemented'
         }
@@ -95,7 +99,9 @@ function Demo({ heading }: { heading: string }) {
   if (!request.data?.enabled)
     return (
       <Workspace surface="customer">
-        <Panel title="Demonstration mode is unavailable" />
+        <Panel title="Demonstration mode is unavailable">
+          <a href="/try-demo">Try the interactive demo</a>
+        </Panel>
       </Workspace>
     );
   return (
@@ -134,7 +140,9 @@ export function Application({
         </Workspace>
       }
     >
-      {surface === 'customer' && params.has('display') ? (
+      {surface === 'customer' && scan.token !== null ? (
+        <Customer key={scan.revision} qrToken={scan.token} />
+      ) : surface === 'customer' && params.has('display') ? (
         <Workspace surface="customer">
           <Panel
             title="Scan your table QR"
@@ -145,8 +153,6 @@ export function Application({
         (params.get('demo') === '1' ||
           /^\/demo\/?$/.test(window.location.pathname)) ? (
         <Demo heading={heading} />
-      ) : surface === 'customer' && scan.token !== null ? (
-        <Customer key={scan.revision} qrToken={scan.token} />
       ) : params.get('preview') === '1' ? (
         <Preview surface={surface} heading={heading} />
       ) : (

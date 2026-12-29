@@ -4,7 +4,8 @@ import { asset, routes } from '../../lib/site.js';
 import SiteFooter from '../../components/SiteFooter.js';
 import SiteHeader from '../../components/SiteHeader.js';
 
-const configuredAddress: unknown = import.meta.env.VITE_DINEFLOW_ENQUIRY_EMAIL;
+const configuredAddress: unknown =
+  import.meta.env.VITE_DINEFLOW_ENQUIRY_EMAIL?.trim();
 const enquiryAddress =
   typeof configuredAddress === 'string' &&
   /^[a-z0-9.!_+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(configuredAddress)
@@ -103,6 +104,13 @@ export default function Contact() {
               <p className="small">
                 Your email app opens with these details. Send the enquiry from
                 there.
+              </p>
+              <p className="small">
+                You can also email{' '}
+                <a className="lnk" href={'mailto:' + enquiryAddress}>
+                  {enquiryAddress}
+                </a>
+                .
               </p>
               {draftOpened && (
                 <p className="small" role="status">

@@ -9,6 +9,7 @@ import { SetupNavigation, SetupReadiness } from './RestaurantSetup.tsx';
 import type { SetupStep } from './RestaurantSetup.tsx';
 import { useWorkspaces, WorkspaceChoices } from './WorkspaceDiscovery.tsx';
 import { BusinessStyle } from './BusinessDesign.tsx';
+import { invitationLink } from './sharing.ts';
 import {
   BranchFields,
   BrandingFields,
@@ -134,7 +135,7 @@ function Profile({
   scope: Scope;
   restaurant: Restaurant;
   setupSection: 'profile' | 'branding' | undefined;
-  onSaved: () => void;
+  onSaved: (updated: Restaurant) => void;
 }) {
   const task = useTask();
   const [current, setCurrent] = useState(restaurant);
@@ -161,16 +162,15 @@ function Profile({
         onSubmit={(e) => {
           const body = readProfile(form(e));
           void task.run(async () => {
-            setCurrent(
-              await api('updateRestaurant', {
-                token,
-                params: scope,
-                branchId: scope.branchId,
-                body,
-              }),
-            );
+            const updated = await api('updateRestaurant', {
+              token,
+              params: scope,
+              branchId: scope.branchId,
+              body,
+            });
+            setCurrent(updated);
             setRevision((value) => value + 1);
-            onSaved();
+            onSaved(updated);
           }, 'Restaurant profile saved.');
         }}
       >
@@ -365,7 +365,11 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
     scope.branchId + ':' + cursor,
   );
   const task = useTask();
-  const [invitation, setInvitation] = useState<Output<'inviteStaff'>>();
+  const [invitation, setInvitation] = useState<
+    Output<'inviteStaff'> & {
+      role: 'manager' | 'kitchen' | 'waiter';
+    }
+  >();
   const roles = ['manager', 'kitchen', 'waiter'] as const;
   return (
     <Panel
@@ -475,19 +479,19 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
               onSubmit={(e) => {
                 const target = e.currentTarget;
                 const values = form(e);
+                const role = value(values, 'role') as (typeof roles)[number];
                 setInvitation(undefined);
                 void task.run(async () => {
-                  setInvitation(
-                    await api('inviteStaff', {
-                      token,
-                      params: scope,
-                      body: {
-                        name: value(values, 'name'),
-                        email: value(values, 'email'),
-                        role: value(values, 'role') as (typeof roles)[number],
-                      },
-                    }),
-                  );
+                  const receipt = await api('inviteStaff', {
+                    token,
+                    params: scope,
+                    body: {
+                      name: value(values, 'name'),
+                      email: value(values, 'email'),
+                      role,
+                    },
+                  });
+                  setInvitation({ ...receipt, role });
                   target.reset();
                 }, 'Invitation created.');
               }}
@@ -518,11 +522,9 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
             type="button"
             onClick={() =>
               void task.run(async () => {
-                const link = new URL('/invite', window.location.origin);
-                link.hash = new URLSearchParams({
-                  invite: invitation.invitationToken,
-                }).toString();
-                await navigator.clipboard.writeText(link.href);
+                await navigator.clipboard.writeText(
+                  invitationLink(invitation.invitationToken, invitation.role),
+                );
               }, 'Invitation link copied.')
             }
           >
@@ -541,6 +543,7 @@ function BranchWorkspace({
   change,
   selectLocation,
   waiter,
+  locationName,
   ordering,
   business,
   automation,
@@ -551,27 +554,39 @@ function BranchWorkspace({
   change: () => void;
   selectLocation: (scope: Scope) => void;
   waiter: boolean;
+  locationName: string | undefined;
   ordering: boolean;
   business: boolean;
   automation: boolean;
 }) {
   const profile = useRead(
     (signal) =>
-      api('getRestaurant', {
-        token,
-        params: scope,
-        branchId: scope.branchId,
-        signal,
-      }),
-    scope.branchId,
+      waiter
+        ? Promise.resolve(undefined)
+        : api('getRestaurant', {
+            token,
+            params: scope,
+            branchId: scope.branchId,
+            signal,
+          }),
+    scope.branchId + ':' + waiter,
   );
   const menu = useRead(
-    (signal) => api('listMenu', { token, params: scope, signal }),
-    scope.branchId,
+    (signal) =>
+      waiter
+        ? Promise.resolve(undefined)
+        : api('listMenu', { token, params: scope, signal }),
+    scope.branchId + ':' + waiter,
   );
   const tables = useRead(
-    (signal) => api('listTables', { token, params: scope, signal }),
-    scope.branchId,
+    (signal) =>
+      api('listTables', {
+        token,
+        params: scope,
+        signal,
+        ...(waiter && ordering ? { query: { limit: 1 } } : {}),
+      }),
+    scope.branchId + ':' + waiter + ':' + ordering,
   );
   const appearance = useRead(
     (signal) =>
@@ -581,6 +596,8 @@ function BranchWorkspace({
     scope.branchId + business,
   );
   const [page, setPage] = useState<Page>();
+  const [savedProfile, setSavedProfile] = useState<Restaurant>();
+  const restaurant = savedProfile ?? profile.data;
   const [setup, setSetup] = useState<SetupStep | undefined>(() =>
     new URLSearchParams(window.location.search).get('setup') === '1'
       ? 'profile'
@@ -590,7 +607,7 @@ function BranchWorkspace({
     'orders',
   );
   const serviceOnly =
-    waiter || Boolean(tables.data && !menu.data && !profile.data);
+    waiter || Boolean(ordering && tables.data && !menu.data && !profile.data);
   const nav: { id: Page; label: string; access: boolean }[] = [
     {
       id: 'business',
@@ -632,7 +649,11 @@ function BranchWorkspace({
     access: Boolean(profile.data) && !waiter,
   });
   const available = nav.filter(
-    (item) => item.access && (!waiter || item.id === 'operations'),
+    (item) =>
+      item.access &&
+      (!waiter ||
+        item.id === 'operations' ||
+        (!ordering && item.id === 'tables')),
   );
   const setupActive = Boolean(setup && profile.data && !waiter);
   const setupPage = setup === 'branding' ? 'profile' : setup;
@@ -642,9 +663,9 @@ function BranchWorkspace({
       : (available.find((item) => item.id === (setupActive ? setupPage : page))
           ?.id ?? available[0]?.id);
   const pending = profile.pending || menu.pending || tables.pending;
-  const denied = [profile.error, menu.error, tables.error].every(
-    (error) => error instanceof ApiError && error.code === 'FORBIDDEN',
-  );
+  const denied = (
+    waiter ? [tables.error] : [profile.error, menu.error, tables.error]
+  ).every((error) => error instanceof ApiError && error.code === 'FORBIDDEN');
   const retry = () => {
     profile.reload();
     menu.reload();
@@ -655,7 +676,9 @@ function BranchWorkspace({
       <Workbench
         label="Restaurant workspace"
         account={<AccountActions tools={account} />}
-        context={profile.data?.branding.displayName}
+        context={
+          restaurant?.branding.displayName || restaurant?.name || locationName
+        }
         actions={
           automation &&
           active && (
@@ -770,17 +793,17 @@ function BranchWorkspace({
                 initialPage={operationsPage}
               />
             )}
-            {active === 'profile' && profile.data && (
+            {active === 'profile' && restaurant && (
               <Profile
                 token={token}
                 scope={scope}
-                restaurant={profile.data}
+                restaurant={restaurant}
                 setupSection={
                   setupActive && (setup === 'profile' || setup === 'branding')
                     ? setup
                     : undefined
                 }
-                onSaved={profile.reload}
+                onSaved={setSavedProfile}
               />
             )}
             {active === 'branches' && (
@@ -830,19 +853,31 @@ function Owner({
   ordering,
   business,
   automation,
+  workspaceDiscovery,
 }: {
   token: string;
   account: AccountTools;
   ordering: boolean;
   business: boolean;
   automation: boolean;
+  workspaceDiscovery: boolean;
 }) {
   const legacyLink = initialWorkspace();
   const role = new URLSearchParams(window.location.search).get('role');
   const workRole =
     role === 'waiter' ? 'waiter' : role === 'owner' ? 'owner' : 'restaurant';
-  const workspaces = useWorkspaces(token, workRole, legacyLink);
+  const workspaces = useWorkspaces(
+    token,
+    workRole,
+    workspaceDiscovery,
+    legacyLink,
+  );
   const { scope } = workspaces;
+  const selected = workspaces.locations.find(
+    (location) =>
+      location.restaurantId === scope?.restaurantId &&
+      location.branchId === scope.branchId,
+  );
   return scope ? (
     <BranchWorkspace
       key={scope.restaurantId + scope.branchId}
@@ -851,7 +886,11 @@ function Owner({
       scope={scope}
       change={workspaces.switchWorkspace}
       selectLocation={workspaces.select}
-      waiter={role === 'waiter'}
+      waiter={
+        role === 'waiter' ||
+        Boolean(selected?.roles.every((level) => level === 'waiter'))
+      }
+      locationName={selected?.branchName}
       ordering={ordering}
       business={business}
       automation={automation}
@@ -876,10 +915,12 @@ export default function RestaurantApp({
   ordering,
   business,
   automation,
+  workspaceDiscovery,
 }: {
   ordering: boolean;
   business: boolean;
   automation: boolean;
+  workspaceDiscovery: boolean;
 }) {
   return (
     <Auth surface="restaurant-admin" inlineTools>
@@ -890,6 +931,7 @@ export default function RestaurantApp({
           ordering={ordering}
           business={business}
           automation={automation}
+          workspaceDiscovery={workspaceDiscovery}
         />
       )}
     </Auth>

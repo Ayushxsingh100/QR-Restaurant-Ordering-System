@@ -892,6 +892,7 @@ function KitchenWorkspace({
   automation,
   business,
   undoAvailable,
+  workspaceDiscovery,
 }: {
   token: string;
   tools: AccountTools;
@@ -899,9 +900,15 @@ function KitchenWorkspace({
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
+  workspaceDiscovery: boolean;
 }) {
   const legacyLink = initialWorkspace();
-  const workspaces = useWorkspaces(token, 'kitchen', legacyLink);
+  const workspaces = useWorkspaces(
+    token,
+    'kitchen',
+    workspaceDiscovery,
+    legacyLink,
+  );
   const { scope } = workspaces;
   return scope && ordering ? (
     <AuthorizedBoard
@@ -941,11 +948,13 @@ export default function KitchenApp({
   automation,
   business,
   undoAvailable,
+  workspaceDiscovery,
 }: {
   ordering: boolean;
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
+  workspaceDiscovery: boolean;
 }) {
   return (
     <Auth surface="kitchen" inlineTools>
@@ -957,6 +966,7 @@ export default function KitchenApp({
           automation={automation}
           business={business}
           undoAvailable={undoAvailable}
+          workspaceDiscovery={workspaceDiscovery}
         />
       )}
     </Auth>

@@ -14,6 +14,7 @@ import {
   readProfile,
 } from './profile.tsx';
 import { eligible, keyOf, themeName } from './themeMetadata.ts';
+import { invitationLink } from './sharing.ts';
 import {
   Field,
   form,
@@ -213,16 +214,35 @@ function OnboardReceipt({
       intro="The restaurant and first branch are saved."
     >
       <dl className="live-facts">
-        <dt>Restaurant ID</dt>
-        <dd>{receipt.restaurant.id}</dd>
+        <dt>Restaurant</dt>
+        <dd>{receipt.restaurant.name}</dd>
         <dt>First branch</dt>
-        <dd>
-          {receipt.branch.name} · {receipt.branch.id}
-        </dd>
+        <dd>{receipt.branch.name}</dd>
         <dt>Invitation expiry</dt>
         <dd>{new Date(receipt.ownerInvitation.expiresAt).toLocaleString()}</dd>
       </dl>
-      <p>Deliver the owner invitation securely outside DineFlow.</p>
+      <p>
+        Send the private invitation link to the owner. It lets them set a
+        password and sign in.
+      </p>
+      <button
+        type="button"
+        disabled={task.busy}
+        onClick={() =>
+          void task.run(
+            () =>
+              navigator.clipboard.writeText(
+                invitationLink(
+                  receipt.ownerInvitation.invitationToken,
+                  'owner',
+                ),
+              ),
+            'Owner invitation link copied.',
+          )
+        }
+      >
+        Copy owner invitation link
+      </button>
       <button
         type="button"
         aria-pressed={visible}
