@@ -40,3 +40,7 @@ The cloud adapter adds the optional `operationsRealtime` v1 endpoint for branch-
 Table codes survive ordinary dining turnover. Opening a session defaults to PIN-free admission, and an owner can opt into a PIN when opening a session. The existing table availability flag pauses admission and new orders while leaving the printed menu link usable. QR rotation and emergency revocation require owner access.
 
 Mandatory expenditure is INR 0. Use commercially suitable open-source dependencies and assets with notices. External infrastructure, provider access, paid services and production deployment are outside the foundation. Phase 0 previews use synthetic operational data. Phase 1 has separate local acceptance for its implemented scope. Hosted database roles and pooling, founder authentication and recovery qualification, hardware and assistive technology checks, localized font coverage and commercial asset budgets remain release considerations.
+
+## Public experience
+
+The public experience adds the migration-gated GET /v1/auth/workspaces endpoint. It returns the authenticated staff identity's restaurant and branch labels, time zones and eligible membership roles. The v1 session response and existing scoped operations keep their original contracts. See the [public experience review](acceptance/public-experience.md) and [OpenAPI](phase-1/openapi.v1.json).

@@ -141,7 +141,9 @@ export function Application({
             intro="This menu display has been retired. Use the permanent QR at your table to browse and order."
           />
         </Workspace>
-      ) : surface === 'customer' && params.get('demo') === '1' ? (
+      ) : surface === 'customer' &&
+        (params.get('demo') === '1' ||
+          /^\/demo\/?$/.test(window.location.pathname)) ? (
         <Demo heading={heading} />
       ) : surface === 'customer' && scan.token !== null ? (
         <Customer key={scan.revision} qrToken={scan.token} />

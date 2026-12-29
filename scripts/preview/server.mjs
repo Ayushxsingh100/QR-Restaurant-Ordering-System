@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { run } from '../../infrastructure/deployment/process.mjs';
 import { seed } from './seed.mjs';
@@ -48,7 +48,7 @@ if (!process.argv.includes('--no-build')) {
 
 const require = createRequire(join(root, 'package.json'));
 const { PGlite } = await import(
-  new URL('file:///' + require.resolve('@electric-sql/pglite')).href
+  pathToFileURL(require.resolve('@electric-sql/pglite')).href
 );
 const { buildApp } = await import('../../apps/cloud-api/src/app.ts');
 

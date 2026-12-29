@@ -1,0 +1,196 @@
+'use client';
+import React from 'react';
+import { asset, routes } from '../../lib/site.js';
+import SiteFooter from '../../components/SiteFooter.js';
+import SiteHeader from '../../components/SiteHeader.js';
+
+/**
+ * Home.
+ */
+export default class Home extends React.Component {
+  override state = { i: 0 };
+  renderVals() {
+    const l = routes;
+    const S = [
+      [
+        'The guest orders',
+        'Table 12 scans the code, picks two plates of samosas and sends the order.',
+        asset('screens/guest-menu.webp'),
+        'Menu on a guest’s phone at Table 12',
+      ],
+      [
+        'The kitchen starts',
+        'A ticket appears with the table, the dishes and how long it has waited.',
+        asset('screens/kitchen.webp'),
+        'Kitchen screen with five open orders',
+      ],
+      [
+        'The waiter serves',
+        'When the kitchen marks it ready, the table shows up on the waiter’s phone.',
+        asset('screens/waiter.webp'),
+        'Waiter’s phone listing tables ready to serve',
+      ],
+      [
+        'You see the day',
+        'Order totals, open tables, popular dishes and busy hours update during service.',
+        asset('screens/owner-today.webp'),
+        'Owner’s Today page',
+      ],
+    ];
+    const i = this.state.i;
+    return {
+      l,
+      img: (S[i] ?? S[0]!)[2],
+      alt: (S[i] ?? S[0]!)[3],
+      phone: i === 0 || i === 2,
+      wide: i === 1 || i === 3,
+      steps: S.map((s, k) => ({
+        n: k + 1,
+        title: s[0],
+        text: s[1],
+        on: k === i,
+        pick: () => this.setState({ i: k }),
+      })),
+    };
+  }
+
+  override render() {
+    const v = this.renderVals();
+    return (
+      <div className="df">
+        <section className="hero">
+          <img
+            className="bg only-l"
+            src={asset('photos/table-wide.webp')}
+            alt="A restaurant table with a DineFlow code stand for Table 12, a phone showing the menu, chai, samosas and paneer curry"
+          />
+          <img
+            className="bg only-s"
+            src={asset('photos/table-phone.webp')}
+            alt="A DineFlow code stand for Table 12 beside a phone showing the menu"
+          />
+          <div className="in2">
+            <SiteHeader over={true} />
+            <div className="wrap">
+              <div className="copy">
+                <h1 className="h1">From the table straight to the kitchen</h1>
+                <p className="lede">
+                  Guests scan the code and order from their phone. Your kitchen
+                  sees it at once, and your waiters know the moment it is ready.
+                </p>
+                <div className="acts">
+                  <a className="btn white" href={v.l.contact}>
+                    Talk to us
+                  </a>
+                  <a className="btn line" href={v.l.demo}>
+                    Try the demo
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mist sec">
+          <div className="wrap roles">
+            <div>
+              <h2 className="h2">Follow one order</h2>
+              <div className="list" role="group" aria-label="Follow the order">
+                {v.steps.map((s, index) => (
+                  <button key={index} onClick={s.pick} aria-pressed={s.on}>
+                    <span className="n">{s.n}</span>
+                    <span>
+                      <strong>{s.title}</strong>
+                      <span className="d">{s.text}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="stage">
+              {v.phone && <img className="ph" src={v.img} alt={v.alt} />}
+              {v.wide && <img className="wide" src={v.img} alt={v.alt} />}
+            </div>
+          </div>
+        </section>
+
+        <section className="photo kit">
+          <img
+            src={asset('photos/kitchen.webp')}
+            alt="A kitchen counter with the DineFlow kitchen screen showing five orders, beside chai, curry and samosas"
+          />
+          <div className="wrap">
+            <div className="t">
+              <h2 className="h2">
+                No paper slips. No shouting across the pass.
+              </h2>
+              <p className="lede">
+                The longest wait is always first. Anything running late turns
+                red before a guest has to ask.
+              </p>
+              <a className="btn white" href={v.l.product}>
+                See every screen
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <section className="split steel">
+          <div>
+            <h2 className="h2">Every table has its own code</h2>
+            <p className="lede">
+              The order arrives with the table number already on it, so nobody
+              asks “which table was this?” Print the codes yourself, with your
+              restaurant’s name on each one.
+            </p>
+            <div className="acts">
+              <a className="btn ink" href={v.l.how}>
+                How it works
+              </a>
+            </div>
+          </div>
+          <img
+            src={asset('photos/table-codes.webp')}
+            alt="Rows of oak table stands, each with a DineFlow code"
+          />
+        </section>
+
+        <section className="paper sec">
+          <div className="wrap qa">
+            <h2 className="h2">What owners ask us first</h2>
+            <dl>
+              <div>
+                <dt>Do my guests need to download an app?</dt>
+                <dd>
+                  No. The phone camera opens your menu in the browser, already
+                  set to the right table.
+                </dd>
+              </div>
+              <div>
+                <dt>Will my kitchen staff manage it?</dt>
+                <dd>
+                  Each order has one large button for its next step. The screen
+                  works in Hindi or English, and a wrong tap can be undone.
+                </dd>
+              </div>
+              <div>
+                <dt>What if a family orders from four phones?</dt>
+                <dd>
+                  Guests can order from their own phones. Each order arrives
+                  with the same table number.
+                </dd>
+              </div>
+              <div>
+                <dt>
+                  I have more than one branch. Do I need separate accounts?
+                </dt>
+                <dd>No. You sign in once and choose the branch by name.</dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+        <SiteFooter />
+      </div>
+    );
+  }
+}

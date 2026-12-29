@@ -209,7 +209,7 @@ export async function seed({ app, db, root, origin }) {
   let address = 0;
   async function call(
     key,
-    { params = {}, query = {}, body, token, idempotency } = {},
+    { params = {}, query = {}, body, token, idempotency, branchId } = {},
   ) {
     const endpoint = phase1Endpoints[key];
     const url = new URL(
@@ -226,6 +226,7 @@ export async function seed({ app, db, root, origin }) {
       headers: {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(token ? { authorization: 'Bearer ' + token } : {}),
+        ...(branchId ? { 'x-dineflow-branch': branchId } : {}),
         ...(idempotency ? { 'idempotency-key': idempotency } : {}),
       },
       ...(body === undefined ? {} : { payload: JSON.stringify(body) }),
@@ -287,6 +288,12 @@ export async function seed({ app, db, root, origin }) {
   const signIn = async (email) =>
     (await call('login', { body: { email, password } })).accessToken;
   const owner = await signIn(accounts.owner);
+  await call('createBranch', {
+    params: scope,
+    token: owner,
+    branchId: scope.branchId,
+    body: { name: 'Amritsar', timezone: 'Asia/Kolkata', active: true },
+  });
   await call('restaurantPolicy', {
     params: scope,
     body: { status: 'active', customization: 'branding' },

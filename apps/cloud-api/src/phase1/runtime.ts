@@ -134,6 +134,7 @@ export function setFlag(
     | 'notification_recipient'
     | 'technical_worker'
     | 'push_worker'
+    | 'workspace_actor'
     | 'passkey_identity'
     | 'passkey_credential',
   value: string,

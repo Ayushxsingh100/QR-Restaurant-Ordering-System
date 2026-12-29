@@ -114,7 +114,10 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
   paths[endpoint.path] ??= {};
   paths[endpoint.path][endpoint.method.toLowerCase()] = {
     operationId,
-    description: authorization[endpoint.access],
+    description:
+      operationId === 'staffWorkspaces'
+        ? 'Active restaurant staff session. Returns locations for the authenticated identity.'
+        : authorization[endpoint.access],
     'x-dineflow-access': endpoint.access,
     'x-implementation-status':
       operationId === 'staffWorkspaces'

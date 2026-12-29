@@ -13,6 +13,7 @@ import type { Output, Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
 import type { AccountTools } from './Auth.tsx';
 import { ContextPicker, initialWorkspace } from './Restaurant.tsx';
+import { useWorkspaces, WorkspaceChoices } from './WorkspaceDiscovery.tsx';
 import {
   ErrorNotice,
   Field,
@@ -309,7 +310,7 @@ function KitchenBoard({
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
-  changeLocation: (scope: Scope) => void;
+  changeLocation: () => void;
 }) {
   const [lang, setLanguage] = useState<Language>('en');
   const [themeOverride, setDark] = useState<boolean>();
@@ -674,7 +675,9 @@ function KitchenBoard({
               </DesignButton>
               <details>
                 <summary>{t.switch}</summary>
-                <ContextPicker onSelect={changeLocation} initial={scope} />
+                <DesignButton onClick={changeLocation}>
+                  Choose a location
+                </DesignButton>
               </details>
               <DesignButton onClick={tools.recovery}>{t.recovery}</DesignButton>
               <Field
@@ -840,7 +843,9 @@ function AuthorizedBoard({
     <Panel title="Open a kitchen location">
       <ReadStatus {...request} />
       {request.error != null && (
-        <ContextPicker onSelect={props.changeLocation} initial={scope} />
+        <button type="button" onClick={props.changeLocation}>
+          Choose another location
+        </button>
       )}
       <div className="live-actions">
         <button type="button" onClick={props.tools.recovery}>
@@ -895,7 +900,9 @@ function KitchenWorkspace({
   business: boolean;
   undoAvailable: boolean;
 }) {
-  const [scope, select] = useState<Scope | undefined>(initialWorkspace);
+  const legacyLink = initialWorkspace();
+  const workspaces = useWorkspaces(token, 'kitchen', legacyLink);
+  const { scope } = workspaces;
   return scope && ordering ? (
     <AuthorizedBoard
       key={scope.restaurantId + scope.branchId}
@@ -905,12 +912,16 @@ function KitchenWorkspace({
       automation={automation}
       business={business}
       undoAvailable={undoAvailable}
-      changeLocation={select}
+      changeLocation={workspaces.switchWorkspace}
     />
   ) : (
     <div className="live-form">
       <Panel title="Open a kitchen location">
-        <ContextPicker onSelect={select} />
+        <WorkspaceChoices
+          workspaces={workspaces}
+          requestedLocation={legacyLink}
+        />
+        {workspaces.legacy && <ContextPicker onSelect={workspaces.select} />}
         <div className="live-actions">
           <button type="button" onClick={tools.recovery}>
             Recovery options
