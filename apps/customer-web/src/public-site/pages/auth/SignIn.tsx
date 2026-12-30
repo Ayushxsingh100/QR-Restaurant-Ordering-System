@@ -1,5 +1,6 @@
 'use client';
 import React from 'react';
+import { brandPhoto } from '@dineflow/themes/brand-photography';
 import { asset, routes } from '../../lib/site.js';
 
 /**
@@ -73,8 +74,8 @@ export default class SignIn extends React.Component {
           </div>
           <img
             className="im"
-            src={asset('photos/table-tall.webp')}
-            alt="A table with a DineFlow code stand, phone, chai and samosas"
+            {...brandPhoto('cafe-booth', '(max-width: 860px) 100vw, 50vw')}
+            alt="A corner café table beneath woven pendant lamps"
           />
         </div>
       </div>

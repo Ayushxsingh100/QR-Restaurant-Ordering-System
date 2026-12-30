@@ -1,6 +1,7 @@
 'use client';
 import React from 'react';
-import { asset, routes } from '../../lib/site.js';
+import { brandPhoto } from '@dineflow/themes/brand-photography';
+import { routes } from '../../lib/site.js';
 import SiteFooter from '../../components/SiteFooter.js';
 import SiteHeader from '../../components/SiteHeader.js';
 
@@ -78,8 +79,10 @@ export default class HowItWorks extends React.Component {
         </section>
         <section className="photo wideimg">
           <img
-            src={asset('photos/table-codes.webp')}
-            alt="Rows of oak table stands, each with a DineFlow code"
+            {...brandPhoto('dining-room', '100vw')}
+            loading="lazy"
+            decoding="async"
+            alt="Indian dishes on a table overlooking a sunlit restaurant dining room"
           />
         </section>
         <section className="dark sec">

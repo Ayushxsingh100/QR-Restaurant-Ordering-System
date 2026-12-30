@@ -24,15 +24,18 @@
 .df-live[data-sign-in][data-surface='founder'] .brand-auth {
   grid-template-columns: minmax(0, 1fr);
 }
-.df-live[data-sign-in][data-surface='founder'] .brand-auth-image {
-  display: none;
-}
 .brand-auth .brand-auth-image {
   width: 100%;
-  height: 100%;
-  min-height: 34rem;
-  max-height: 90svh;
+  height: 0;
+  min-height: 100%;
   object-fit: cover;
+  object-position: 50% 100%;
+}
+.brand-auth-image[data-photo='dining-room'] {
+  object-position: 94% 40%;
+}
+.brand-auth-image[data-photo='table-code'] {
+  object-position: 86% 50%;
 }
 .brand-auth .brand-auth-form {
   align-self: center;
@@ -108,11 +111,58 @@
   color: #fff;
   background: var(--brand-leaf);
 }
-@media (max-width: 760px) {
+.brand-setup[data-result] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 38%);
+  max-width: 70rem;
+  padding: 0;
+  overflow: hidden;
+}
+.brand-setup-details {
+  padding: clamp(1rem, 4vw, 2.5rem);
+}
+.brand-setup:not([data-result]) .brand-setup-details {
+  padding: 0;
+}
+.brand-setup-image {
+  width: 100%;
+  height: 0;
+  min-height: 100%;
+  object-fit: cover;
+  object-position: 88% 50%;
+}
+@media (max-width: 860px) {
   .df-live[data-sign-in] .brand-auth {
     grid-template-columns: minmax(0, 1fr);
   }
+  .df-live[data-sign-in]
+    .brand-auth:has(.brand-auth-image:not([data-photo='kitchen'])) {
+    grid-template-rows: auto 1fr;
+  }
   .brand-auth .brand-auth-image {
+    order: -1;
+    height: clamp(200px, 32vw, 270px);
+    min-height: 0;
+  }
+  .brand-auth-image[data-photo='kitchen'] {
     display: none;
+  }
+  .brand-auth-image[data-photo='table-plate'] {
+    object-position: 50% 24%;
+  }
+  .brand-auth-image[data-photo='dining-room'] {
+    object-position: 90% 36%;
+  }
+  .brand-auth-image[data-photo='table-code'] {
+    object-position: 80% 58%;
+  }
+  .brand-setup[data-result] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .brand-setup-image {
+    order: -1;
+    height: clamp(180px, 34vw, 240px);
+    min-height: 0;
+    object-position: 80% 62%;
   }
 }

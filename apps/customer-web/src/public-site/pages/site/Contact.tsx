@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { asset, routes } from '../../lib/site.js';
+import { brandPhoto } from '@dineflow/themes/brand-photography';
+import { routes } from '../../lib/site.js';
 import SiteFooter from '../../components/SiteFooter.js';
 import SiteHeader from '../../components/SiteHeader.js';
 
@@ -45,8 +46,10 @@ export default function Contact() {
             </p>
             <img
               className="ctp only-l"
-              src={asset('photos/table-tall.webp')}
-              alt="A table with a DineFlow code stand and phone menu"
+              {...brandPhoto('guest-phone', '(max-width: 860px) 88vw, 40vw')}
+              loading="lazy"
+              decoding="async"
+              alt="Papad and chutney on a restaurant table while a guest uses a phone"
             />
             <p className="small">
               Already use DineFlow?{' '}

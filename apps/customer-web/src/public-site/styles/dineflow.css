@@ -342,7 +342,7 @@
 .df .hero {
   position: relative;
   color: #fff;
-  background: #5c5d62;
+  background: #111013;
   overflow: hidden;
 }
 .df .hero > picture img,
@@ -509,6 +509,7 @@
   height: 100%;
   min-height: 520px;
   object-fit: cover;
+  object-position: 70% 50%;
 }
 .df .split > div {
   padding: var(--sec) var(--gut);
@@ -655,6 +656,9 @@
 }
 
 /* home: kitchen photo */
+.df .kit {
+  background: #171717;
+}
 .df .kit .wrap {
   position: relative;
   min-height: clamp(620px, 56.25cqw, 900px);
@@ -663,7 +667,7 @@
 }
 .df .kit .t {
   width: 43%;
-  padding-top: clamp(56px, 7cqw, 112px);
+  padding-top: clamp(200px, 18.5cqw, 310px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -674,6 +678,9 @@
 }
 .df .wideimg {
   height: clamp(320px, 44cqw, 640px);
+}
+.df .wideimg > img {
+  object-position: 50% 78%;
 }
 
 /* inside page titles */
@@ -1468,7 +1475,7 @@
   width: 100%;
   aspect-ratio: 16/10;
   object-fit: cover;
-  object-position: 50% 92%;
+  object-position: 50% 40%;
   border-radius: 22px;
   margin-top: 8px;
 }
@@ -1593,8 +1600,8 @@
   .df .kit > img {
     position: static;
     height: auto;
-    aspect-ratio: 4/3;
-    object-position: 30% 50%;
+    aspect-ratio: 3/2;
+    object-position: 0% 100%;
   }
   .df .kit {
     display: flex;
@@ -1605,7 +1612,7 @@
   }
   .df .kit .t {
     width: 100%;
-    padding-block: 56px;
+    padding-block: 40px 56px;
   }
   .df .bleed > img {
     width: auto;

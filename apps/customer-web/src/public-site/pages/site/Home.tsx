@@ -1,5 +1,9 @@
 'use client';
 import React from 'react';
+import {
+  brandPhoto,
+  sampleTablePhotoAlt,
+} from '@dineflow/themes/brand-photography';
 import { asset, routes } from '../../lib/site.js';
 import SiteFooter from '../../components/SiteFooter.js';
 import SiteHeader from '../../components/SiteHeader.js';
@@ -56,19 +60,21 @@ export default class Home extends React.Component {
 
   override render() {
     const v = this.renderVals();
+    const phone = brandPhoto('pass-phone', '100vw');
     return (
       <div className="df">
         <section className="hero">
           <picture>
             <source
               media="(max-width: 860px)"
-              srcSet={asset('photos/table-phone.webp')}
+              srcSet={phone.srcSet}
+              sizes={phone.sizes}
             />
             <img
               className="bg"
-              src={asset('photos/table-wide.webp')}
+              {...brandPhoto('pass-wide', '100vw')}
               fetchPriority="high"
-              alt="A restaurant table with a DineFlow code stand beside a phone showing the menu"
+              alt="Dosa, curry and salad arranged on a restaurant kitchen counter"
             />
           </picture>
           <div className="in2">
@@ -118,10 +124,10 @@ export default class Home extends React.Component {
 
         <section className="photo kit">
           <img
-            src={asset('photos/kitchen.webp')}
+            {...brandPhoto('kitchen', '100vw')}
             loading="lazy"
             decoding="async"
-            alt="A kitchen counter with the DineFlow kitchen screen showing five orders, beside chai, curry and samosas"
+            alt="A cook spooning sauce from a pan over plates at the kitchen pass"
           />
           <div className="wrap">
             <div className="t">
@@ -154,10 +160,10 @@ export default class Home extends React.Component {
             </div>
           </div>
           <img
-            src={asset('photos/table-codes.webp')}
+            {...brandPhoto('table-code', '(max-width: 860px) 100vw, 50vw')}
             loading="lazy"
             decoding="async"
-            alt="Rows of oak table stands, each with a DineFlow code"
+            alt={sampleTablePhotoAlt}
           />
         </section>
 

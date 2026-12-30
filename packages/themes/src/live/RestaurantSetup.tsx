@@ -1,5 +1,6 @@
 ﻿import { api } from './api.ts';
 import type { Output, Scope } from './api.ts';
+import { brandPhoto, sampleTablePhotoAlt } from '../brand-photography.ts';
 import { ReadStatus, useRead } from './ui.tsx';
 import './public-auth.css';
 
@@ -126,38 +127,52 @@ export function SetupReadiness({
     };
   }, scope.branchId);
   return (
-    <section className="brand-setup">
-      <h2>Saved setup</h2>
-      <ReadStatus {...request} />
+    <section
+      className="brand-setup"
+      data-result={request.data ? '' : undefined}
+    >
+      <div className="brand-setup-details">
+        <h2>Saved setup</h2>
+        <ReadStatus {...request} />
+        {request.data && (
+          <ul>
+            <li>Restaurant profile: {request.data.restaurant.name}</li>
+            <li>
+              Display name:{' '}
+              {request.data.restaurant.branding.displayName ||
+                'Uses the restaurant name'}
+            </li>
+            <li>
+              Menu: {request.data.menuSaved ? 'Dishes saved' : 'Add a dish'}
+            </li>
+            <li>
+              Tables:{' '}
+              {request.data.hasTable
+                ? 'An available table exists. Check its printable QR in Tables & QR.'
+                : 'Add and enable a table'}
+            </li>
+            <li>
+              Staff:{' '}
+              {request.data.teamJoined
+                ? 'A staff member has joined'
+                : 'No additional staff have joined'}
+            </li>
+          </ul>
+        )}
+        <p>
+          Before opening service, scan a printed QR at the table and place a
+          test order.
+        </p>
+      </div>
       {request.data && (
-        <ul>
-          <li>Restaurant profile: {request.data.restaurant.name}</li>
-          <li>
-            Display name:{' '}
-            {request.data.restaurant.branding.displayName ||
-              'Uses the restaurant name'}
-          </li>
-          <li>
-            Menu: {request.data.menuSaved ? 'Dishes saved' : 'Add a dish'}
-          </li>
-          <li>
-            Tables:{' '}
-            {request.data.hasTable
-              ? 'An available table exists. Check its printable QR in Tables & QR.'
-              : 'Add and enable a table'}
-          </li>
-          <li>
-            Staff:{' '}
-            {request.data.teamJoined
-              ? 'A staff member has joined'
-              : 'No additional staff have joined'}
-          </li>
-        </ul>
+        <img
+          className="brand-setup-image"
+          {...brandPhoto('table-code', '(max-width: 860px) 92vw, 420px')}
+          loading="lazy"
+          decoding="async"
+          alt={sampleTablePhotoAlt}
+        />
       )}
-      <p>
-        Before opening service, scan a printed QR at the table and place a test
-        order.
-      </p>
     </section>
   );
 }

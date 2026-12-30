@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { brandPhoto, sampleTablePhotoAlt } from '../brand-photography.ts';
 import { api, ApiError, staffSessionEnded } from './api.ts';
 import type { Output } from './api.ts';
 import {
@@ -346,6 +347,20 @@ export function Auth({
 
   const waiter =
     surface === 'restaurant-admin' && params.get('role') === 'waiter';
+  const [photo, photoAlt]: [Parameters<typeof brandPhoto>[0], string] =
+    screen === 'invite'
+      ? ['table-code', sampleTablePhotoAlt]
+      : surface === 'kitchen'
+        ? ['kitchen', 'A cook spooning sauce from a pan at the kitchen pass']
+        : waiter
+          ? [
+              'dining-room',
+              'A restaurant dining room with pendant lights and set tables',
+            ]
+          : [
+              'table-plate',
+              'Grilled skewers on rice beside a sample DineFlow table card',
+            ];
   const loginTitle = needsFounder
     ? 'Founder sign in'
     : surface === 'kitchen'
@@ -586,15 +601,15 @@ export function Auth({
             Other sign-in options
           </a>
         </div>
-        <img
-          className="brand-auth-image"
-          src={
-            surface === 'kitchen'
-              ? '/dineflow/photos/kitchen.webp'
-              : '/dineflow/photos/table-tall.webp'
-          }
-          alt=""
-        />
+        {!needsFounder && (
+          <img
+            className="brand-auth-image"
+            data-photo={photo}
+            {...brandPhoto(photo, '(max-width: 860px) 100vw, 50vw')}
+            loading={photo === 'kitchen' ? 'lazy' : undefined}
+            alt={photoAlt}
+          />
+        )}
       </div>
     </Workspace>
   );
