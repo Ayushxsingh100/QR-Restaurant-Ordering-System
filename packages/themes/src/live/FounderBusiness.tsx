@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { businessFeature } from '@dineflow/contracts';
 import { api } from './api.ts';
@@ -371,9 +371,13 @@ function TenantDetail({
   tenant,
   thresholds,
   changed,
+  close,
+  openLook,
 }: {
   token: string;
   tenant: Tenant;
+  close: () => void;
+  openLook: (tenant: Tenant) => void;
   thresholds: Settings['warningThresholds'];
   changed: () => void;
 }) {
@@ -404,7 +408,17 @@ function TenantDetail({
     changed();
   }
   return (
-    <Panel title={tenant.name} intro={tenant.id}>
+    <Panel title={tenant.name}>
+      <div className="live-actions">
+        <button type="button" onClick={close}>
+          Back to restaurants
+        </button>
+        {!tenant.archived && (
+          <button type="button" onClick={() => openLook(tenant)}>
+            Change menu look
+          </button>
+        )}
+      </div>
       <ReadStatus {...request} />
       <ReadStatus {...branches} />
       {request.data && (
@@ -429,7 +443,6 @@ function TenantDetail({
                 <li key={branch.id}>
                   <strong>{branch.name}</strong>
                   <span>{branch.active ? 'Active' : 'Inactive'}</span>
-                  <code>{branch.id}</code>
                 </li>
               ))}
             </ul>
@@ -580,12 +593,14 @@ function Directory({
   navigation: ReactNode;
   thresholds: Settings['warningThresholds'];
   onboard: () => void;
-  openLook: () => void;
+  openLook: (tenant: Tenant) => void;
 }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<'active' | 'suspended' | 'archived'>();
   const [cursor, setCursor] = useState<string>();
   const [tenant, setTenant] = useState<Tenant>();
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const detail = useRef<HTMLDivElement>(null);
   const request = useRead(
     (signal) =>
       api('founderDirectory', {
@@ -599,6 +614,9 @@ function Directory({
       }),
     search + ':' + status + ':' + cursor,
   );
+  useEffect(() => {
+    if (tenant) detail.current?.focus();
+  }, [tenant]);
   return (
     <>
       <section
@@ -706,18 +724,23 @@ function Directory({
                   type="button"
                   className="v2-button"
                   data-tone="primary"
-                  onClick={() => setTenant(row)}
+                  onClick={(event) => {
+                    manageButton.current = event.currentTarget;
+                    setTenant(row);
+                  }}
                 >
                   Manage<span className="sr-only"> {row.name}</span>
                 </button>
-                <button
-                  type="button"
-                  className="v2-button"
-                  data-tone="panel"
-                  onClick={openLook}
-                >
-                  Change look
-                </button>
+                {!row.archived && (
+                  <button
+                    type="button"
+                    className="v2-button"
+                    data-tone="panel"
+                    onClick={() => openLook(row)}
+                  >
+                    Change look<span className="sr-only"> for {row.name}</span>
+                  </button>
+                )}
               </div>
             </article>
           ))}
@@ -750,13 +773,20 @@ function Directory({
         </div>
       </section>
       {tenant && (
-        <TenantDetail
-          key={tenant.id}
-          token={token}
-          tenant={tenant}
-          thresholds={thresholds}
-          changed={request.reload}
-        />
+        <div ref={detail} tabIndex={-1} aria-label={'Manage ' + tenant.name}>
+          <TenantDetail
+            key={tenant.id}
+            token={token}
+            tenant={tenant}
+            thresholds={thresholds}
+            changed={request.reload}
+            openLook={openLook}
+            close={() => {
+              setTenant(undefined);
+              requestAnimationFrame(() => manageButton.current?.focus());
+            }}
+          />
+        </div>
       )}
     </>
   );
@@ -856,7 +886,7 @@ export default function FounderBusiness({
 }: {
   token: string;
   onboard: () => void;
-  openLook: () => void;
+  openLook: (tenant: Tenant) => void;
 }) {
   const [page, setPage] = useState('Tenant directory');
   const request = useRead(

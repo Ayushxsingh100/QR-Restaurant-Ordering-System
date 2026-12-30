@@ -70,6 +70,7 @@ function Card({
   scope,
   refresh,
   now,
+  stale,
 }: {
   order: Order;
   role: StaffRole;
@@ -79,6 +80,7 @@ function Card({
   scope: Scope;
   refresh: () => void;
   now: number;
+  stale: boolean;
 }) {
   const task = useTask();
   const [reasonFor, setReasonFor] = useState<'reject' | 'cancel'>();
@@ -91,6 +93,7 @@ function Card({
     order.status !== 'ready' &&
     now - Date.parse(order.createdAt) >= kitchenLateMinutes * 60 * 1000;
   function action(next: Action, reason?: string) {
+    if (stale || task.busy) return;
     void task.run(async () => {
       try {
         await api('orderAction', {
@@ -109,6 +112,7 @@ function Card({
     });
   }
   function item(id: string, next: ItemAction) {
+    if (stale || task.busy) return;
     void task.run(async () => {
       try {
         await api('kitchenTicketProcessing', {
@@ -189,7 +193,7 @@ function Card({
                 <div className="live-actions">
                   {prepares && line.status === 'queued' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'prepare')}
                     >
                       Start preparation
@@ -197,7 +201,7 @@ function Card({
                   )}
                   {prepares && line.status === 'preparing' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'ready')}
                     >
                       Mark ready
@@ -205,7 +209,7 @@ function Card({
                   )}
                   {!kitchen && serves && line.status === 'ready' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'serve')}
                     >
                       Mark item served
@@ -221,12 +225,15 @@ function Card({
           <>
             <button
               className="live-primary"
-              disabled={task.busy}
+              disabled={task.busy || stale}
               onClick={() => action('accept')}
             >
               Accept order
             </button>
-            <button disabled={task.busy} onClick={() => setReasonFor('reject')}>
+            <button
+              disabled={task.busy || stale}
+              onClick={() => setReasonFor('reject')}
+            >
               Reject order
             </button>
           </>
@@ -234,13 +241,16 @@ function Card({
         {!kitchen &&
           management &&
           ['submitted', 'accepted', 'in_progress'].includes(order.status) && (
-            <button disabled={task.busy} onClick={() => setReasonFor('cancel')}>
+            <button
+              disabled={task.busy || stale}
+              onClick={() => setReasonFor('cancel')}
+            >
               Cancel order
             </button>
           )}
         {!kitchen && management && active && (
           <button
-            disabled={task.busy}
+            disabled={task.busy || stale}
             aria-pressed={order.priority}
             onClick={() => action('priority')}
           >
@@ -250,7 +260,7 @@ function Card({
         {!kitchen && serves && order.status === 'ready' && (
           <button
             className="live-primary"
-            disabled={task.busy}
+            disabled={task.busy || stale}
             onClick={() => action('serve')}
           >
             Serve entire order
@@ -267,7 +277,7 @@ function Card({
         >
           <Field label="Reason" name="reason" required maxLength={240} />
           <div className="live-actions">
-            <button className="live-danger" disabled={task.busy}>
+            <button className="live-danger" disabled={task.busy || stale}>
               {labels[reasonFor]}
             </button>
             <button type="button" onClick={() => setReasonFor(undefined)}>
@@ -390,6 +400,7 @@ export default function OrderFeed({
         scope={scope}
         refresh={request.reload}
         now={now}
+        stale={request.disconnected}
       />
     );
   }
@@ -471,13 +482,19 @@ export default function OrderFeed({
       </details>
       <p
         role="status"
-        className={request.error || notice ? 'live-notice' : 'sr-only'}
+        className={
+          request.disconnected || request.reconnected || notice
+            ? 'live-notice'
+            : 'sr-only'
+        }
       >
         {request.pending
           ? 'Loading orders…'
-          : request.error
-            ? 'Connection interrupted. Retrying automatically.'
-            : 'Order connection verified'}
+          : request.disconnected
+            ? 'Order updates are paused. The visible orders may be out of date. Retrying automatically.'
+            : request.reconnected
+              ? 'Connection restored. Orders are up to date.'
+              : 'Order connection verified'}
         {notice ? ' · ' + notice : ''}
       </p>
       <ReadStatus {...request} />

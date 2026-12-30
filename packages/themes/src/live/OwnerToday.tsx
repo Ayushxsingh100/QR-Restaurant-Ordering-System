@@ -43,7 +43,7 @@ export default function OwnerToday({
 }: {
   token: string;
   scope: Scope;
-  openOperations: () => void;
+  openOperations: (page?: 'orders' | 'service', table?: string) => void;
 }) {
   const [filter, setFilter] = useState<State>();
   const [selected, setSelected] = useState('');
@@ -73,6 +73,16 @@ export default function OwnerToday({
     12000,
     { token, scope },
   );
+  const service = usePolling(
+    (signal) => api('staffService', { token, params: scope, signal }),
+    scope.branchId,
+    12000,
+    { token, scope },
+  );
+  const waiting =
+    service.data?.items.filter(
+      ({ status }) => status === 'requested' || status === 'acknowledged',
+    ).length ?? 0;
   const report = usePolling(
     (signal) => api('businessSummary', { token, params: scope, signal }),
     scope.branchId,
@@ -104,6 +114,7 @@ export default function OwnerToday({
     active.filter((order) => orderState(order, now) === state).length;
   const late = active.filter((order) => orderState(order, now) === 'late');
   const oldest = late[0];
+  const priority = active.find((order) => order.priority);
   const summary = report.data;
   const busiest = summary?.hours.reduce<
     (typeof summary.hours)[number] | undefined
@@ -126,20 +137,25 @@ export default function OwnerToday({
   const detail = tables.find((entry) => entry.table.id === selected);
 
   function advance(order: Order) {
-    void action.run(async () => {
-      try {
-        await api('orderAction', {
-          token,
-          params: { ...scope, orderId: order.id },
-          body: {
-            action: order.status === 'ready' ? 'serve' : 'accept',
-            version: order.version,
-          },
-        });
-      } finally {
-        live.reload();
-      }
-    });
+    void action.run(
+      async () => {
+        try {
+          await api('orderAction', {
+            token,
+            params: { ...scope, orderId: order.id },
+            body: {
+              action: order.status === 'ready' ? 'serve' : 'accept',
+              version: order.version,
+            },
+          });
+        } finally {
+          live.reload();
+        }
+      },
+      order.status === 'ready'
+        ? 'Order marked served.'
+        : 'Order sent to preparation.',
+    );
   }
 
   return (
@@ -152,7 +168,7 @@ export default function OwnerToday({
           )}
         </p>
       </header>
-      {oldest && !live.error && (
+      {oldest && !live.disconnected && (
         <section className="today-alert" aria-labelledby="late-title">
           <TriangleAlert size={22} aria-hidden="true" />
           <div>
@@ -165,12 +181,30 @@ export default function OwnerToday({
           <button
             type="button"
             className="live-primary"
-            disabled={action.busy}
+            disabled={action.busy || live.disconnected}
             onClick={() => advance(oldest)}
           >
             Start cooking
           </button>
         </section>
+      )}
+      <div className="live-actions">
+        {priority && !live.disconnected && (
+          <button type="button" onClick={() => setSelected(priority.tableId)}>
+            Review priority order · {priority.tableLabel}
+          </button>
+        )}
+        {waiting > 0 && !service.disconnected && (
+          <button type="button" onClick={() => openOperations('service')}>
+            View service requests
+          </button>
+        )}
+      </div>
+      {live.disconnected && (
+        <p role="status">
+          Live table updates are paused. The visible table status may be out of
+          date.
+        </p>
       )}
       <TaskStatus task={action} />
       <ReadStatus {...report} />
@@ -225,7 +259,7 @@ export default function OwnerToday({
         <section className="live-panel">
           <header className="product-page-title">
             <h3>Tables right now</h3>
-            <button type="button" onClick={openOperations}>
+            <button type="button" onClick={() => openOperations()}>
               Open live service
             </button>
           </header>
@@ -361,6 +395,7 @@ export default function OwnerToday({
                 <header>
                   <strong>{order.reference}</strong>
                   <span className="df-status" data-state={state}>
+                    {order.priority && 'Priority · '}
                     {states[state]} · {minutes(order, now)} min
                   </span>
                 </header>
@@ -379,7 +414,7 @@ export default function OwnerToday({
                   <button
                     type="button"
                     className="live-primary"
-                    disabled={action.busy}
+                    disabled={action.busy || live.disconnected}
                     onClick={() => advance(order)}
                   >
                     {order.status === 'ready' ? 'Mark served' : 'Start cooking'}
@@ -397,7 +432,7 @@ export default function OwnerToday({
             table={detail.table}
             role="manager"
             refresh={live.reload}
-            history={openOperations}
+            history={() => openOperations('orders', detail.table.id)}
           />
         </Dialog>
       )}

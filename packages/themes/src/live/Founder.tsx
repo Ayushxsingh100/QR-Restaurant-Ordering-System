@@ -55,6 +55,12 @@ function Onboard({
   complete: (record: RecordView) => void;
 }) {
   const [step, setStep] = useState(0);
+  const [review, setReview] = useState<{
+    restaurant: string;
+    location: string;
+    owner: string;
+    email: string;
+  }>();
   const [receipt, setReceipt] = useState<Created>();
   const draft = useRef<{ signature: string; key: string }>(undefined);
   const task = useTask();
@@ -135,7 +141,25 @@ function Onboard({
           </p>
         </fieldset>
         <fieldset hidden={step !== 3} data-step="3">
-          <legend>Initial configuration</legend>
+          <legend>Review restaurant and owner</legend>
+          {review && (
+            <dl className="live-facts">
+              <div>
+                <dt>Restaurant</dt>
+                <dd>{review.restaurant}</dd>
+              </div>
+              <div>
+                <dt>First location</dt>
+                <dd>{review.location}</dd>
+              </div>
+              <div>
+                <dt>Owner invitation</dt>
+                <dd>
+                  {review.owner} · {review.email}
+                </dd>
+              </div>
+            </dl>
+          )}
           <p className="live-muted">
             The owner invitation is created with the restaurant. You can choose
             a published theme after creating the restaurant.
@@ -171,6 +195,15 @@ function Onboard({
                   Array.from(inputs).some((input) => !input.reportValidity())
                 )
                   return;
+                if (step === steps.length - 2 && fields.current) {
+                  const data = new FormData(fields.current);
+                  setReview({
+                    restaurant: value(data, 'name'),
+                    location: value(data, 'branchName'),
+                    owner: value(data, 'ownerName'),
+                    email: value(data, 'ownerEmail'),
+                  });
+                }
                 setStep(step + 1);
               }}
             >
@@ -450,6 +483,12 @@ function Console({
     | 'visual'
     | 'automation'
   >('directory');
+  const [studioOpened, setStudioOpened] = useState(false);
+  const [unsavedTheme, setUnsavedTheme] = useState(false);
+  const [designTarget, setDesignTarget] = useState<{
+    id: string;
+    name: string;
+  }>();
   const [records, setRecords] = useState<RecordView[]>([]);
   const [selected, setSelected] = useState<RecordView>();
   const [onboardCycle, setOnboardCycle] = useState(0);
@@ -476,6 +515,13 @@ function Console({
     ]);
     setSelected(updated);
   }
+  function leaveForAccount(action: () => void) {
+    if (
+      !unsavedTheme ||
+      window.confirm('Leave Theme Studio and discard unsaved edits?')
+    )
+      action();
+  }
   const entries = Object.entries(tabs).map(([id, label]) => ({
     id: id as NonNullable<typeof page>,
     label,
@@ -483,9 +529,20 @@ function Console({
   return (
     <Workbench
       label="Founder workspace"
-      account={<AccountActions tools={account} />}
+      account={
+        <AccountActions
+          tools={{
+            ...account,
+            recovery: () => leaveForAccount(account.recovery),
+            signOut: () => leaveForAccount(account.signOut),
+          }}
+        />
+      }
       active={page}
-      select={setPage}
+      select={(next) => {
+        if (next === 'visual') setStudioOpened(true);
+        setPage(next);
+      }}
       groups={[
         {
           label: 'Portfolio',
@@ -512,22 +569,34 @@ function Console({
           <FounderAutomation token={token} />
         </Suspense>
       )}
-      {page === 'directory' && business && (
-        <Suspense fallback={<Loading />}>
-          <FounderBusiness
-            token={token}
-            onboard={() => {
-              setOnboardCycle((value) => value + 1);
-              setPage('onboard');
-            }}
-            openLook={() => setPage('visual')}
-          />
-        </Suspense>
+      {business && (
+        <div hidden={page !== 'directory'}>
+          <Suspense fallback={<Loading />}>
+            <FounderBusiness
+              token={token}
+              onboard={() => {
+                setOnboardCycle((value) => value + 1);
+                setPage('onboard');
+              }}
+              openLook={(tenant) => {
+                setDesignTarget({ id: tenant.id, name: tenant.name });
+                setStudioOpened(true);
+                setPage('visual');
+              }}
+            />
+          </Suspense>
+        </div>
       )}
-      {page === 'visual' && business && (
-        <Suspense fallback={<Loading />}>
-          <VisualStudio token={token} />
-        </Suspense>
+      {studioOpened && business && (
+        <div hidden={page !== 'visual'}>
+          <Suspense fallback={<Loading />}>
+            <VisualStudio
+              token={token}
+              target={designTarget}
+              onDirtyChange={setUnsavedTheme}
+            />
+          </Suspense>
+        </div>
       )}
       {page === 'directory' && !business && (
         <Panel

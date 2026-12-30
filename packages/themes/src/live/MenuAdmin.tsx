@@ -7,6 +7,7 @@ import {
   Check,
   Confirm,
   Dialog,
+  ErrorNotice,
   Field,
   form,
   Panel,
@@ -33,13 +34,14 @@ function ImageField({
   image,
   current,
   change,
+  task,
 }: Access & {
+  task: ReturnType<typeof useTask>;
   image: string;
   current: string | null | undefined;
   change: (id: string) => void;
 }) {
   const [preview, setPreview] = useState<string>();
-  const task = useTask();
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview);
@@ -49,15 +51,23 @@ function ImageField({
   return (
     <fieldset className="menu-photo-field">
       <legend>Photo</legend>
-      <DishThumb url={image ? (preview ?? current) : null} size={96} eager />
+      <DishThumb
+        url={image ? current : null}
+        localPreview={image ? preview : undefined}
+        size={96}
+        eager
+      />
       <div>
         <Field
-          label="Choose image (up to 2 MiB)"
+          label={
+            image ? 'Replace photo (up to 2 MB)' : 'Choose photo (up to 2 MB)'
+          }
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={task.busy}
           onChange={(e) => {
             const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
             if (file)
               void task.run(async () => {
                 change((await uploadImage(file, token, scope)).id);
@@ -65,12 +75,29 @@ function ImageField({
               }, 'Image uploaded. Save the item to attach it.');
           }}
         />
+        {!image && (
+          <p className="live-muted">
+            No photo attached. A placeholder is shown to guests.
+          </p>
+        )}
         {image && (
-          <button type="button" onClick={() => change('')}>
+          <button
+            type="button"
+            disabled={task.busy}
+            onClick={() => {
+              setPreview(undefined);
+              change('');
+            }}
+          >
             Remove image from item
           </button>
         )}
-        <TaskStatus task={task} />
+        {task.busy ? (
+          <p role="status">Uploading photo…</p>
+        ) : (
+          image && <TaskStatus task={task} />
+        )}
+        {!image && <ErrorNotice error={task.error} />}
       </div>
     </fieldset>
   );
@@ -149,6 +176,7 @@ function ItemEditor({
   refresh,
 }: Access & { item?: Item; categories: Category[]; refresh: () => void }) {
   const task = useTask();
+  const upload = useTask();
   const [image, setImage] = useState(item?.imageId ?? '');
   const [variants, setVariants] = useState<Choice[]>(
     () =>
@@ -182,6 +210,7 @@ function ItemEditor({
       onSubmit={(e) => {
         const target = e.currentTarget;
         const data = form(e);
+        if (upload.busy || task.busy) return;
         const unavailable = value(data, 'unavailableUntil');
         const body: Write = {
           name: value(data, 'name'),
@@ -272,6 +301,7 @@ function ItemEditor({
         image={image}
         current={item?.imageUrl}
         change={setImage}
+        task={upload}
       />
       <label className="live-field">
         Description
@@ -284,7 +314,7 @@ function ItemEditor({
       </label>
       <Check
         name="available"
-        label="Available to guests"
+        label="Guests can order this item"
         defaultChecked={item?.available ?? true}
       />
       <details
@@ -403,7 +433,7 @@ function ItemEditor({
       <div className="live-actions">
         <button
           className="live-primary"
-          disabled={!categories.length || task.busy}
+          disabled={!categories.length || task.busy || upload.busy}
         >
           {item ? 'Save item' : 'Create item'}
         </button>
@@ -925,6 +955,7 @@ export default function MenuAdmin({
                     <input
                       type="checkbox"
                       role="switch"
+                      aria-label={'Accept orders for ' + item.name}
                       checked={item.available}
                       disabled={availability.busy}
                       onChange={() => toggle(item)}

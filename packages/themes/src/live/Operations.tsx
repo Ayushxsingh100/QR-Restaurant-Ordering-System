@@ -75,7 +75,7 @@ export function TableSession({
           </p>
           <p>
             <strong>
-              Operational ordered value{' '}
+              Value of orders placed{' '}
               {money(session.orderedMinor, session.currency)}
             </strong>
           </p>
@@ -103,7 +103,7 @@ export function TableSession({
           )}
           {management && session.unfinished > 0 && (
             <details>
-              <summary>Authorized closure exception</summary>
+              <summary>Close with unfinished orders</summary>
               <p>
                 Guest access ends. Existing kitchen and service work stays in
                 the queue until resolved.
@@ -262,72 +262,96 @@ function Service({ token, scope, urgent }: Props & { urgent?: boolean }) {
     (row) => row.status === 'requested' || row.status === 'acknowledged',
   );
   // On the handheld the strip only takes space when a table is waiting.
-  if (urgent && !open.length && !task.error) return null;
+  if (
+    urgent &&
+    !open.length &&
+    !task.error &&
+    !task.notice &&
+    !request.disconnected
+  )
+    return null;
   return (
     <section
       className="ops-requests"
       aria-label={urgent ? 'Tables waiting' : 'Service requests'}
     >
       <h3>{urgent ? 'Tables waiting' : 'Service requests'}</h3>
-      {!urgent && <ReadStatus {...request} />}
+      {request.disconnected && (
+        <p role="status">
+          Service updates are paused. Visible requests may be out of date.
+        </p>
+      )}
+      {request.reconnected && (
+        <p role="status">
+          Connection restored. Service requests are up to date.
+        </p>
+      )}
+      {(!urgent || request.disconnected) && <ReadStatus {...request} />}
       <TaskStatus task={task} />
-      {!urgent && request.data && !request.data.items.length && (
+      {!urgent && request.data && !open.length && (
         <p className="df-empty">No pending service requests on this page.</p>
       )}
       <ul>
-        {(urgent ? open : (request.data?.items ?? [])).map((row) => {
-          const { label, Icon } = requestKinds[row.kind];
-          return (
-            <li key={row.id} data-status={row.status}>
-              <Icon size={24} aria-hidden="true" />
-              <div>
-                <strong>
-                  {row.tableLabel} · {label}
-                </strong>
-                <span
-                  className="df-status"
-                  data-state={row.status === 'requested' ? 'new' : 'cooking'}
+        {[...open]
+          .sort(
+            (a, b) =>
+              Number(b.status === 'requested') -
+                Number(a.status === 'requested') ||
+              a.createdAt.localeCompare(b.createdAt),
+          )
+          .map((row) => {
+            const { label, Icon } = requestKinds[row.kind];
+            return (
+              <li key={row.id} data-status={row.status}>
+                <Icon size={24} aria-hidden="true" />
+                <div>
+                  <strong>
+                    {row.tableLabel} · {label}
+                  </strong>
+                  <span
+                    className="df-status"
+                    data-state={row.status === 'requested' ? 'new' : 'cooking'}
+                  >
+                    {row.status === 'requested' ? 'Pending' : 'Acknowledged'}
+                  </span>{' '}
+                  <small>
+                    {new Date(row.createdAt).toLocaleTimeString([], {
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  disabled={task.busy || request.disconnected}
+                  onClick={() =>
+                    void task.run(
+                      async () => {
+                        await api('serviceAction', {
+                          token,
+                          params: { ...scope, requestId: row.id },
+                          body: {
+                            action:
+                              row.status === 'requested'
+                                ? 'acknowledge'
+                                : 'complete',
+                          },
+                        });
+                        request.reload();
+                      },
+                      row.status === 'requested'
+                        ? 'Request acknowledged.'
+                        : 'Request completed.',
+                    )
+                  }
                 >
-                  {row.status === 'requested' ? 'Pending' : 'Acknowledged'}
-                </span>{' '}
-                <small>
-                  {new Date(row.createdAt).toLocaleTimeString([], {
-                    hour: 'numeric',
-                    minute: '2-digit',
-                  })}
-                </small>
-              </div>
-              <button
-                type="button"
-                disabled={task.busy}
-                onClick={() =>
-                  void task.run(
-                    async () => {
-                      await api('serviceAction', {
-                        token,
-                        params: { ...scope, requestId: row.id },
-                        body: {
-                          action:
-                            row.status === 'requested'
-                              ? 'acknowledge'
-                              : 'complete',
-                        },
-                      });
-                      request.reload();
-                    },
-                    row.status === 'requested'
-                      ? 'Request acknowledged.'
-                      : 'Request completed.',
-                  )
-                }
-              >
-                {row.status === 'requested'
-                  ? 'Acknowledge'
-                  : 'Complete request'}
-              </button>
-            </li>
-          );
-        })}
+                  {row.status === 'requested'
+                    ? 'Acknowledge'
+                    : 'Complete request'}
+                </button>
+              </li>
+            );
+          })}
       </ul>
       <div className="live-actions">
         {cursor && (
@@ -349,7 +373,11 @@ export default function Operations({
   token,
   scope,
   initialPage = 'orders',
-}: Props & { initialPage?: 'orders' | 'tables' }) {
+  initialTable,
+}: Props & {
+  initialPage?: 'orders' | 'tables' | 'service';
+  initialTable?: string | undefined;
+}) {
   const summary = usePolling(
     (signal) => api('roomSummary', { token, params: scope, signal }),
     scope.branchId,
@@ -359,7 +387,7 @@ export default function Operations({
   const [page, setPage] = useState<'orders' | 'tables' | 'service'>(
     initialPage,
   );
-  const [table, setTable] = useState<string>();
+  const [table, setTable] = useState(initialTable);
   const role = summary.data?.role;
   return (
     <section

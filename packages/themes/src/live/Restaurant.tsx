@@ -603,9 +603,17 @@ function BranchWorkspace({
       ? 'profile'
       : undefined,
   );
-  const [operationsPage, setOperationsPage] = useState<'orders' | 'tables'>(
-    'orders',
-  );
+  const [operations, setOperations] = useState<{
+    page: 'orders' | 'tables' | 'service';
+    table?: string | undefined;
+  }>({ page: 'orders' });
+  function openOperations(
+    page: typeof operations.page = 'orders',
+    table?: string,
+  ) {
+    setOperations({ page, table });
+    setPage('operations');
+  }
   const serviceOnly =
     waiter || Boolean(ordering && tables.data && !menu.data && !profile.data);
   const nav: { id: Page; label: string; access: boolean }[] = [
@@ -693,7 +701,7 @@ function BranchWorkspace({
             setSetup('profile');
             return;
           }
-          if (next === 'operations') setOperationsPage('orders');
+          if (next === 'operations') setOperations({ page: 'orders' });
           setSetup(undefined);
           setPage(next);
         }}
@@ -773,10 +781,7 @@ function BranchWorkspace({
                 token={token}
                 scope={scope}
                 owner={Boolean(profile.data)}
-                openOperations={() => {
-                  setOperationsPage('orders');
-                  setPage('operations');
-                }}
+                openOperations={openOperations}
               />
             )}
             {active === 'appearance' && (
@@ -790,7 +795,8 @@ function BranchWorkspace({
               <Operations
                 token={token}
                 scope={scope}
-                initialPage={operationsPage}
+                initialPage={operations.page}
+                initialTable={operations.table}
               />
             )}
             {active === 'profile' && restaurant && (
@@ -831,11 +837,11 @@ function BranchWorkspace({
                 restaurant={profile.data}
                 business={business}
                 openSessions={
+                  ordering ? () => openOperations('tables') : undefined
+                }
+                openTableOrders={
                   ordering
-                    ? () => {
-                        setOperationsPage('tables');
-                        setPage('operations');
-                      }
+                    ? (table) => openOperations('orders', table)
                     : undefined
                 }
               />

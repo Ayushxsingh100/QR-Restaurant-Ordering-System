@@ -124,14 +124,14 @@ function TableCards({
   management,
   owner,
   restaurant,
-  openSessions,
+  openTableOrders,
   refresh,
 }: Access & {
   tables: Table[];
   management: boolean;
   owner: boolean;
   restaurant: Output<'getRestaurant'> | undefined;
-  openSessions?: (() => void) | undefined;
+  openTableOrders?: ((table: string) => void) | undefined;
   refresh: () => void;
 }) {
   const [selected, setSelected] = useState('');
@@ -180,6 +180,10 @@ function TableCards({
       </ul>
       {open && (
         <Dialog title={open.label} close={() => setSelected('')}>
+          {live.pending && <Loading label="Checking dining session" />}
+          {live.disconnected && (
+            <p role="status">Dining session updates are paused.</p>
+          )}
           {room && (
             <section aria-label={'Dining session for ' + open.label}>
               <h3>Dining session</h3>
@@ -189,7 +193,9 @@ function TableCards({
                 table={room}
                 role={management ? 'manager' : 'waiter'}
                 refresh={live.reload}
-                history={openSessions}
+                history={
+                  openTableOrders ? () => openTableOrders(open.id) : undefined
+                }
               />
             </section>
           )}
@@ -230,6 +236,7 @@ export default function TableAdmin({
   restaurant,
   business,
   openSessions,
+  openTableOrders,
 }: Access & {
   initial: Output<'listTables'>;
   management: boolean;
@@ -237,6 +244,7 @@ export default function TableAdmin({
   restaurant: Output<'getRestaurant'> | undefined;
   business: boolean;
   openSessions?: (() => void) | undefined;
+  openTableOrders?: ((table: string) => void) | undefined;
 }) {
   const [data, setData] = useState(initial);
   const [cursor, setCursor] = useState<string>();
@@ -304,7 +312,7 @@ export default function TableAdmin({
         management={management}
         owner={owner}
         restaurant={restaurant}
-        openSessions={openSessions}
+        openTableOrders={openTableOrders}
         refresh={() => load(cursor)}
       />
       <div className="live-actions">

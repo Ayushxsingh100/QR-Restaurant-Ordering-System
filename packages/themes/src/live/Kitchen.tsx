@@ -41,6 +41,7 @@ const copy = {
     past: ['is now cooking', 'is ready to serve', 'is served', 'was refused'],
     all: 'All stations',
     station: 'Station',
+    priority: 'Priority',
     other: 'हिन्दी',
     soundOn: 'Sound on',
     soundOff: 'Sound off',
@@ -68,7 +69,8 @@ const copy = {
     partial: 'Some dishes changed. Check the order before trying again.',
     error: 'Could not update the order. Please try again.',
     readError: 'Could not load orders. Retrying…',
-    offline: 'You’re offline. Reconnect to see new orders.',
+    offline: 'You’re offline. The visible tickets may be out of date.',
+    reconnected: 'Connection restored. Tickets are up to date.',
     more: 'More kitchen options',
     history: 'Order history',
     recovery: 'Recovery options',
@@ -86,6 +88,7 @@ const copy = {
     past: ['अब बन रहा है', 'परोसने को तैयार', 'परोस दिया गया', 'मना किया गया'],
     all: 'सभी स्टेशन',
     station: 'स्टेशन',
+    priority: 'प्राथमिकता',
     other: 'English',
     soundOn: 'आवाज़ चालू',
     soundOff: 'आवाज़ बंद',
@@ -113,7 +116,8 @@ const copy = {
     partial: 'कुछ व्यंजन बदले हैं। फिर से कोशिश करने से पहले ऑर्डर देखें।',
     error: 'ऑर्डर बदल नहीं सका। फिर से कोशिश करें।',
     readError: 'ऑर्डर लोड नहीं हो सके। फिर से कोशिश हो रही है…',
-    offline: 'आप ऑफ़लाइन हैं। नए ऑर्डर देखने के लिए कनेक्ट करें।',
+    offline: 'आप ऑफ़लाइन हैं। दिख रहे ऑर्डर पुराने हो सकते हैं।',
+    reconnected: 'कनेक्शन वापस आ गया। ऑर्डर अपडेट हो गए हैं।',
     more: 'रसोई के अन्य विकल्प',
     history: 'पिछले ऑर्डर',
     recovery: 'रिकवरी विकल्प',
@@ -217,7 +221,7 @@ function Ticket({
         <p className={late ? 'k2-late' : ''}>
           <StatusDot state={late ? 'late' : actionStage} />
           {late ? translate.late : translate.states[actionStage]}
-          {order.priority && <span aria-label="Priority"> ★</span>}
+          {order.priority && <span> · {translate.priority}</span>}
         </p>
       </header>
       <ul className="k2-lines">
@@ -419,9 +423,12 @@ function KitchenBoard({
     ['submitted', 'accepted', 'in_progress', 'ready'].includes(status),
   );
   const stations = [
-    ...new Set(all.flatMap((order) => order.lines.map((line) => line.station))),
+    ...new Set([
+      ...(station ? [station] : []),
+      ...all.flatMap((order) => order.lines.map((line) => line.station)),
+    ]),
   ].sort();
-  const selectedStation = stations.includes(station) ? station : '';
+  const selectedStation = station;
   const filtered = all.filter(
     (order) =>
       !selectedStation ||
@@ -432,6 +439,7 @@ function KitchenBoard({
     .sort(
       (a, b) =>
         stage(a.status) - stage(b.status) ||
+        Number(b.priority) - Number(a.priority) ||
         a.createdAt.localeCompare(b.createdAt),
     );
   const totals = new Map<string, number>();
@@ -582,7 +590,7 @@ function KitchenBoard({
         translate={t}
         station={selectedStation}
         role={role}
-        busy={busy || !online}
+        busy={busy || !online || request.disconnected}
         change={change}
       />
     );
@@ -708,7 +716,12 @@ function KitchenBoard({
           {t.offline}
         </p>
       )}
-      {request.error != null && (
+      {online && request.reconnected && (
+        <p role="status" className="k2-warning">
+          {t.reconnected}
+        </p>
+      )}
+      {online && request.disconnected && (
         <div role="alert" className="k2-warning">
           {t.readError}{' '}
           <DesignButton onClick={request.reload}>{t.retry}</DesignButton>
@@ -802,7 +815,7 @@ function KitchenBoard({
           {notice && notice.operations.length > 0 && (
             <DesignButton
               onClick={() => undo(notice)}
-              disabled={busy || !online}
+              disabled={busy || !online || request.disconnected}
             >
               {t.undo}
             </DesignButton>

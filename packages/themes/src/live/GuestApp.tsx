@@ -134,8 +134,19 @@ function DishSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState('');
   const [quantity, setQuantity] = useState(initial?.quantity ?? 1);
-  const [variantId, setVariant] = useState(initial?.variantId ?? '');
-  const [optionIds, setOptions] = useState<string[]>(initial?.optionIds ?? []);
+  const [variantId, setVariant] = useState(
+    item.variants.some((entry) => entry.id === initial?.variantId)
+      ? (initial?.variantId ?? '')
+      : '',
+  );
+  const [optionIds, setOptions] = useState<string[]>(
+    item.modifierGroups.flatMap((group) =>
+      group.options
+        .filter((option) => initial?.optionIds.includes(option.id))
+        .slice(0, group.maximum)
+        .map(({ id }) => id),
+    ),
+  );
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -205,7 +216,11 @@ function DishSheet({
             <button
               type="button"
               className="g-sheet-close"
-              aria-label={t('Back to menu', 'मेनू पर वापस')}
+              aria-label={
+                initial
+                  ? t('Back to cart', 'कार्ट पर वापस')
+                  : t('Back to menu', 'मेनू पर वापस')
+              }
               onClick={() => dialog.current?.close()}
             >
               <X aria-hidden="true" />
@@ -265,6 +280,12 @@ function DishSheet({
                     <input
                       type="checkbox"
                       checked={optionIds.includes(option.id)}
+                      disabled={
+                        !optionIds.includes(option.id) &&
+                        group.options.filter((choice) =>
+                          optionIds.includes(choice.id),
+                        ).length >= group.maximum
+                      }
                       onChange={(event) =>
                         setOptions(
                           event.currentTarget.checked
@@ -300,7 +321,8 @@ function DishSheet({
             quantity={quantity}
             name={item.name}
             t={t}
-            change={(next) => setQuantity(Math.max(1, next))}
+            minimum={1}
+            change={setQuantity}
           />
           <button type="submit" className="live-primary" disabled={locked}>
             <span>
@@ -327,6 +349,7 @@ export default function GuestApp({
 }) {
   const [items, setItems] = useState(menu.menu.items);
   const [cursor, setCursor] = useState(menu.menu.nextCursor);
+  const [revision, setRevision] = useState(menu.menu.revision);
   const [query, setQuery] = useState('');
   const [diet, setDiet] = useState('');
   const [current, setCurrent] = useState('');
@@ -349,6 +372,7 @@ export default function GuestApp({
     menuPrice(amount, restaurant.currency, language);
   const pendingJoin = useRef<Promise<void> | undefined>(undefined);
   const main = useRef<HTMLDivElement>(null);
+  const menuScroll = useRef(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const task = useTask();
   const admission = useTask();
@@ -461,9 +485,14 @@ export default function GuestApp({
   }, [joining]);
 
   function go(next: GuestScreen) {
+    if (next === screen) return;
+    if (screen === 'menu') menuScroll.current = window.scrollY;
     setScreen(next);
     requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
+      window.scrollTo({
+        top: next === 'menu' ? menuScroll.current : 0,
+        behavior: 'instant',
+      });
       main.current?.focus({ preventScroll: true });
     });
   }
@@ -500,7 +529,12 @@ export default function GuestApp({
         );
       return rest.length < 30 ? [...rest, line] : rest;
     });
-    setNotice(line.name + t(' added to the cart.', ' कार्ट में जोड़ा गया।'));
+    setNotice(
+      line.name +
+        (replacing
+          ? t(' updated in your cart.', ' कार्ट में बदलाव सहेजे गए।')
+          : t(' added to your cart.', ' कार्ट में जोड़ा गया।')),
+    );
     if (ordering && !guestToken && !closed) join();
   }
   const change = (line: CartLine, quantity: number) =>
@@ -614,6 +648,18 @@ export default function GuestApp({
           onChange={(event) => setQuery(event.currentTarget.value)}
         />
       </label>
+      {(query || diet) && (
+        <button
+          type="button"
+          className="v2-text"
+          onClick={() => {
+            setQuery('');
+            setDiet('');
+          }}
+        >
+          {t('Clear search and filters', 'खोज और फ़िल्टर हटाएँ')}
+        </button>
+      )}
       <div
         className="g-diets"
         role="group"
@@ -738,7 +784,7 @@ export default function GuestApp({
             void task.run(async () => {
               try {
                 const next = await api('publicMenu', {
-                  body: { qrToken, cursor, revision: menu.menu.revision },
+                  body: { qrToken, cursor, revision },
                 });
                 setItems((previous) => [...previous, ...next.menu.items]);
                 setCursor(next.menu.nextCursor);
@@ -746,9 +792,12 @@ export default function GuestApp({
                 if (
                   error instanceof ApiError &&
                   error.code === 'STALE_REVISION'
-                )
-                  reload();
-                else throw error;
+                ) {
+                  const fresh = await api('publicMenu', { body: { qrToken } });
+                  setItems(fresh.menu.items);
+                  setCursor(fresh.menu.nextCursor);
+                  setRevision(fresh.menu.revision);
+                } else throw error;
               }
             })
           }
@@ -811,6 +860,14 @@ export default function GuestApp({
   );
   const notices: ReactNode = (
     <>
+      {ordering && !closed && menu.guest.canJoin && (
+        <p className="live-muted">
+          {t(
+            'Choose your dishes, then send your cart to the kitchen.',
+            'व्यंजन चुनें, फिर कार्ट से रसोई में भेजें।',
+          )}
+        </p>
+      )}
       {fallback && (
         <p className="live-notice" role="status">
           {t(
@@ -956,9 +1013,39 @@ export default function GuestApp({
             items.find((item) => item.id === itemId)?.imageUrl ?? null
           }
           lock={setLocked}
-          edit={(line) => {
-            const item = items.find((entry) => entry.id === line.itemId);
-            if (item) setSheet({ item, line });
+          edit={async (line, refresh) => {
+            let item = items.find((entry) => entry.id === line.itemId);
+            if (refresh || !item) {
+              let page = await api('publicMenu', { body: { qrToken } });
+              const refreshed = [...page.menu.items];
+              while (
+                !refreshed.some((entry) => entry.id === line.itemId) &&
+                page.menu.nextCursor
+              ) {
+                page = await api('publicMenu', {
+                  body: {
+                    qrToken,
+                    cursor: page.menu.nextCursor,
+                    revision: page.menu.revision,
+                  },
+                });
+                refreshed.push(...page.menu.items);
+              }
+              setItems(refreshed);
+              setRevision(page.menu.revision);
+              setCursor(page.menu.nextCursor);
+              item = refreshed.find((entry) => entry.id === line.itemId);
+            }
+            if (!item)
+              throw new ApiError(
+                'CONFLICT',
+                line.name +
+                  t(
+                    ' is unavailable. Remove it to continue.',
+                    ' उपलब्ध नहीं है। आगे बढ़ने के लिए इसे हटाएँ।',
+                  ),
+              );
+            setSheet({ item, line });
           }}
           join={join}
           go={go}

@@ -49,7 +49,7 @@ export function ReportCards({ report }: { report: Report }) {
         <dd>{report.orders}</dd>
       </div>
       <div>
-        <dt>Operational ordered value</dt>
+        <dt>Value of orders placed</dt>
         <dd>{money(report.orderedMinor, report.currency)}</dd>
       </div>
       <div>
@@ -170,8 +170,10 @@ export function ReportDetails({ report }: { report: Report }) {
             <div>
               <dt>Customer rating</dt>
               <dd>
-                {report.feedback.average ?? '—'}/5 · {report.feedback.count}{' '}
-                responses
+                {report.feedback.average == null
+                  ? 'No ratings yet'
+                  : report.feedback.average + '/5'}{' '}
+                · {report.feedback.count} responses
               </dd>
             </div>
           </dl>
@@ -793,7 +795,7 @@ export default function BusinessWorkspace({
   initialTab = 'overview',
 }: Access & {
   owner: boolean;
-  openOperations: () => void;
+  openOperations: (page?: 'orders' | 'service', table?: string) => void;
   initialTab?: 'overview' | 'support';
 }) {
   const [tab, setTab] = useState<string>(initialTab);

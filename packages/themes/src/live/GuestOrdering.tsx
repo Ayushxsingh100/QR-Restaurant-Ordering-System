@@ -103,18 +103,20 @@ export function Stepper({
   name,
   t,
   disabled = false,
+  minimum = 0,
 }: {
   quantity: number;
   change: (next: number) => void;
   name: string;
   t: Translate;
   disabled?: boolean;
+  minimum?: number;
 }) {
   return (
     <div className="g-stepper">
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || quantity <= minimum}
         onClick={() => change(quantity - 1)}
         aria-label={t('Remove one ', 'एक घटाएँ ') + name}
       >
@@ -170,7 +172,7 @@ export default function GuestOrdering({
   ordering: boolean;
   photo: (itemId: string) => string | null;
   lock: (locked: boolean) => void;
-  edit: (line: CartLine) => void;
+  edit: (line: CartLine, refresh: boolean) => Promise<void>;
   join: () => void;
   go: (screen: GuestScreen) => void;
   onClosed: () => void;
@@ -185,12 +187,17 @@ export default function GuestOrdering({
     key: string;
   }>();
   const attempt = useRef<typeof pending>(undefined);
-  const quoting = useRef(false);
+  const sending = useRef(false);
   const [receipt, setReceipt] = useState<Output<'orderSubmission'>>();
   const [cursor, setCursor] = useState<string>();
+  const [menuChanged, setMenuChanged] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const task = useTask();
   const requests = useTask();
+  const asking = useRef(false);
+  const [sentRequest, setSentRequest] = useState<
+    Record<string, Output<'requestService'>>
+  >({});
   const say = (pair: readonly [string, string, ...string[]]) =>
     t(pair[0], pair[1]);
   const orderRead = usePolling(
@@ -262,6 +269,7 @@ export default function GuestOrdering({
         attempt.current = undefined;
         setPending(undefined);
         setReview(undefined);
+        setMenuChanged(true);
       }
       throw error;
     }
@@ -288,27 +296,41 @@ export default function GuestOrdering({
       join();
       return;
     }
-    if (attempt.current || (quote && review)) {
-      const request =
-        attempt.current ?? submission(review!.quote, review!.lines);
-      void task.run(() => place(request));
-      return;
-    }
-    if (quoting.current) return;
-    quoting.current = true;
+    if (sending.current) return;
+    sending.current = true;
     void task.run(async () => {
       try {
+        const retry =
+          attempt.current ??
+          (quote && review ? submission(quote, review.lines) : undefined);
+        if (retry) {
+          await place(retry);
+          return;
+        }
         const selected = lines();
         const current = await api('orderQuote', {
           token,
           body: { lines: selected },
         });
         // Send immediately unless the server price differs from what was shown.
-        if (current.totalMinor !== estimated || current.currency !== currency)
+        if (
+          current.totalMinor !== estimated ||
+          current.currency !== currency ||
+          current.lines.some(
+            (line, index) => line.unitMinor !== cart[index]?.total,
+          )
+        )
           setReview({ quote: current, lines: selected });
         else await place(submission(current, selected));
+      } catch (error) {
+        if (
+          error instanceof ApiError &&
+          ['CONFLICT', 'STALE_REVISION'].includes(error.code)
+        )
+          setMenuChanged(true);
+        throw error;
       } finally {
-        quoting.current = false;
+        sending.current = false;
       }
     });
   }
@@ -392,7 +414,7 @@ export default function GuestOrdering({
           ) : (
             <>
               <ul className="g-card g-lines g-cart-lines">
-                {cart.map((line) => (
+                {cart.map((line, index) => (
                   <li key={line.key}>
                     <DishThumb url={photo(line.itemId)} size={64} />
                     <div>
@@ -405,14 +427,29 @@ export default function GuestOrdering({
                         </small>
                       )}
                       <small>
-                        {price(line.total)} {t('each', 'प्रति')}
+                        {quote?.lines[index] &&
+                        (quote.currency !== currency ||
+                          quote.lines[index].unitMinor !== line.total) ? (
+                          <>
+                            <del>{price(line.total)}</del>{' '}
+                            {price(
+                              quote.lines[index].unitMinor,
+                              quote.currency,
+                            )}
+                          </>
+                        ) : (
+                          price(line.total)
+                        )}{' '}
+                        {t('each', 'प्रति')}
                       </small>
                       <div className="g-line-tools">
                         <button
                           type="button"
                           className="v2-text"
                           disabled={Boolean(pending) || task.busy}
-                          onClick={() => editLine(line)}
+                          onClick={() =>
+                            void task.run(() => editLine(line, menuChanged))
+                          }
                           aria-label={t('Edit ', 'बदलें ') + line.name}
                         >
                           <Pencil size={14} aria-hidden="true" />
@@ -433,7 +470,11 @@ export default function GuestOrdering({
                       </div>
                     </div>
                     <div className="g-line-end">
-                      <b>{price(line.total * line.quantity)}</b>
+                      <b>
+                        {quote?.lines[index]
+                          ? price(quote.lines[index].lineMinor, quote.currency)
+                          : price(line.total * line.quantity)}
+                      </b>
                       <Stepper
                         quantity={line.quantity}
                         name={line.name}
@@ -481,6 +522,15 @@ export default function GuestOrdering({
                 </div>
               </dl>
               <OrderError error={task.error} t={t} />
+              {task.error instanceof ApiError &&
+                task.error.code === 'CONFLICT' && (
+                  <p className="live-muted">
+                    {t(
+                      'Edit or remove the affected dish, then send your cart again.',
+                      'बदले हुए व्यंजन को सुधारें या हटाएँ, फिर कार्ट भेजें।',
+                    )}
+                  </p>
+                )}
               {quote && (
                 <p role="status" className="live-notice">
                   {t(
@@ -728,9 +778,14 @@ export default function GuestOrdering({
           </p>
           <div className="g-services">
             {services.map(({ kind, Icon, title, note }) => {
-              const latest = requestRead.data?.items.find(
+              const loaded = requestRead.data?.items.find(
                 (item) => item.kind === kind,
               );
+              const sent = sentRequest[kind];
+              const latest =
+                sent && (!loaded || sent.createdAt > loaded.createdAt)
+                  ? sent
+                  : loaded;
               const waiting =
                 latest && ['requested', 'acknowledged'].includes(latest.status);
               return (
@@ -740,18 +795,31 @@ export default function GuestOrdering({
                   className="g-service"
                   data-state={latest && serviceLabels[latest.status][2]}
                   disabled={requests.busy || waiting || !token}
-                  onClick={() =>
+                  onClick={() => {
+                    if (!token || waiting || asking.current) return;
+                    asking.current = true;
                     void requests.run(
                       async () => {
-                        await api('requestService', {
-                          token: token!,
-                          body: { kind },
-                        });
-                        requestRead.reload();
+                        try {
+                          const sent = await api('requestService', {
+                            token,
+                            body: { kind },
+                          });
+                          setSentRequest((previous) => ({
+                            ...previous,
+                            [kind]: sent,
+                          }));
+                          requestRead.reload();
+                        } finally {
+                          asking.current = false;
+                        }
                       },
-                      t('Request received', 'अनुरोध मिल गया'),
-                    )
-                  }
+                      t(
+                        'Request sent to the restaurant team',
+                        'स्टाफ़ को अनुरोध भेज दिया गया',
+                      ),
+                    );
+                  }}
                 >
                   <span className="g-service-icon" aria-hidden="true">
                     <Icon size={26} />

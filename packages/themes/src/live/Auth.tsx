@@ -531,7 +531,7 @@ export function Auth({
               )}
               <button className="live-primary" disabled={task.busy}>
                 {task.busy
-                  ? 'Please wait?'
+                  ? 'Please wait…'
                   : challenge
                     ? 'Continue'
                     : screen === 'invite'

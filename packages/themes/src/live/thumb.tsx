@@ -5,16 +5,18 @@ import { mediaUrl } from './api.ts';
 /** The uploaded photograph of one dish, or the same neutral mark for none. */
 export function DishThumb({
   url,
+  localPreview,
   size,
   eager = false,
   className = '',
 }: {
   url: string | null | undefined;
+  localPreview?: string | undefined;
   size?: number;
   eager?: boolean;
   className?: string;
 }) {
-  const image = mediaUrl(url);
+  const image = localPreview ?? mediaUrl(url);
   const [failed, setFailed] = useState<string>();
   return (
     <span

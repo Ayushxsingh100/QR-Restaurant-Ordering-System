@@ -85,6 +85,8 @@ export function Workbench<T extends string>({
 }) {
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const mobileToggle = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
   const [query, setQuery] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const entries = groups.flatMap((group) => group.entries);
@@ -92,9 +94,26 @@ export function Workbench<T extends string>({
   const matches = entries.filter((entry) =>
     entry.label.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  useEffect(() => {
+    if (mobile) {
+      const activeButton = navigation.current?.querySelector<HTMLButtonElement>(
+        'button[aria-current="page"]',
+      );
+      (
+        activeButton ??
+        navigation.current?.querySelector<HTMLButtonElement>(
+          'button.workbench-find',
+        )
+      )?.focus();
+    }
+  }, [mobile]);
+  function closeNavigation() {
+    setMobile(false);
+    mobileToggle.current?.focus();
+  }
   function navigate(id: T) {
     select(id);
-    setMobile(false);
+    if (mobile) closeNavigation();
     dialog.current?.close();
   }
   function openSearch() {
@@ -120,11 +139,15 @@ export function Workbench<T extends string>({
       <button
         type="button"
         className="workbench-scrim"
-        onClick={() => setMobile(false)}
+        onClick={closeNavigation}
         aria-label="Close navigation"
       />
       <nav
+        ref={navigation}
         className="workbench-nav"
+        onKeyDown={(event) => {
+          if (mobile && event.key === 'Escape') closeNavigation();
+        }}
         id="management-navigation"
         aria-label={label}
       >
@@ -200,8 +223,9 @@ export function Workbench<T extends string>({
           </button>
           <button
             type="button"
+            ref={mobileToggle}
             className="workbench-mobile-toggle"
-            aria-label="Open navigation"
+            aria-label={mobile ? 'Close navigation menu' : 'Open navigation'}
             aria-expanded={mobile}
             aria-controls="management-navigation"
             onClick={() => setMobile(!mobile)}
@@ -331,6 +355,10 @@ export function Dialog({
     element?.showModal();
     return () => element?.close();
   }, []);
+  function dismiss() {
+    dialog.current?.close();
+    close();
+  }
   return (
     <dialog
       ref={dialog}
@@ -339,12 +367,12 @@ export function Dialog({
       onCancel={(event) => {
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
-        close();
+        dismiss();
       }}
     >
       <header>
         <h2 id={heading}>{title}</h2>
-        <button type="button" aria-label={'Close ' + title} onClick={close}>
+        <button type="button" aria-label={'Close ' + title} onClick={dismiss}>
           <X size={18} aria-hidden="true" />
         </button>
       </header>

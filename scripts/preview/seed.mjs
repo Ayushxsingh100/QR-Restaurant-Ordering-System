@@ -12,6 +12,7 @@ const accounts = {
   founder: 'founder@example.test',
   owner: 'owner@example.test',
   kitchen: 'kitchen@example.test',
+  manager: 'manager@example.test',
   waiter: 'waiter@example.test',
 };
 
@@ -312,6 +313,7 @@ export async function seed({ app, db, root, origin }) {
     token: founder,
   });
   for (const [kind, name] of [
+    ['manager', 'Anika Rao'],
     ['kitchen', 'Neha Verma'],
     ['waiter', 'Ravi Kumar'],
   ]) {
@@ -468,7 +470,7 @@ export async function seed({ app, db, root, origin }) {
   async function order(
     number,
     wanted,
-    { to = 'submitted', age = 0, days = 0 } = {},
+    { to = 'submitted', age = 0, days = 0, priority = false } = {},
   ) {
     const token = await guest(number);
     const lines = wanted.map(([name, quantity = 1, instructions = '']) => {
@@ -507,6 +509,7 @@ export async function seed({ app, db, root, origin }) {
         body: { action, version: current.version },
       });
     };
+    if (priority) await act('priority');
     if (to !== 'submitted') await act('accept');
     if (to === 'cooking')
       for (let position = 0; position < current.lines.length; position += 1) {
@@ -574,7 +577,7 @@ export async function seed({ app, db, root, origin }) {
       ['Achari Paneer Tikka', 1, 'Less spicy, please'],
       ['Mango Lassi', 2],
     ],
-    { age: 2 },
+    { age: 2, priority: true },
   );
   await order(
     2,
