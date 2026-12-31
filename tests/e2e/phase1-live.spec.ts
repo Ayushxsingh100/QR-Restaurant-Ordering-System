@@ -405,7 +405,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       .resize(480)
       .jpeg()
       .toBuffer();
-    await staff.getByLabel('Choose image (up to 2 MiB)').setInputFiles({
+    await staff.getByLabel('Choose photo (up to 2 MB)').setInputFiles({
       name: 'fixture-paneer.jpg',
       mimeType: 'image/jpeg',
       buffer: image,
@@ -420,7 +420,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await expect(staff.getByText('Menu item created.')).toBeVisible();
     await staff.getByRole('button', { name: 'Close New menu item' }).click();
     await expect(
-      staff.getByRole('switch', { name: 'Available Tandoori Paneer' }),
+      staff.getByRole('switch', { name: 'Accept orders for Tandoori Paneer' }),
     ).toBeChecked();
     if (await staffNavigation.isVisible()) await staffNavigation.click();
     await staff.getByRole('button', { name: 'Tables & QR' }).click();

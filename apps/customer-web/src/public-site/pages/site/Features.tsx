@@ -87,7 +87,7 @@ export default class Features extends React.Component {
             <p className="lede">Tap the controls to see how each one works.</p>
           </div>
         </div>
-        <section className="paper grp">
+        <section className="grp tone-warm">
           <div className="wrap">
             <h2 className="h2">For guests</h2>
             <div className="rows">
@@ -184,7 +184,7 @@ export default class Features extends React.Component {
             </div>
           </div>
         </section>
-        <section className="dark grp">
+        <section className="grp tone-green">
           <div className="wrap">
             <h2 className="h2">For the kitchen</h2>
             <div className="rows">
@@ -274,7 +274,7 @@ export default class Features extends React.Component {
             </div>
           </div>
         </section>
-        <section className="steel grp">
+        <section className="grp tone-warm">
           <div className="wrap">
             <h2 className="h2">For waiters</h2>
             <div className="rows">
@@ -314,7 +314,7 @@ export default class Features extends React.Component {
             </div>
           </div>
         </section>
-        <section className="white grp">
+        <section className="grp tone-green">
           <div className="wrap">
             <h2 className="h2">For owners</h2>
             <div className="rows">

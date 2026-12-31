@@ -750,7 +750,7 @@
   flex-direction: column;
   gap: 20px;
 }
-.df .bleed > img {
+.df .bleed img {
   width: 112%;
   max-width: none;
   border-radius: 18px 0 0 18px;
@@ -1614,7 +1614,7 @@
     width: 100%;
     padding-block: 40px 56px;
   }
-  .df .bleed > img {
+  .df .bleed img {
     width: auto;
     height: 420px;
     margin: 36px 0 0 var(--gut);
@@ -3337,7 +3337,7 @@
   .df .hero .in2 {
     min-height: clamp(800px, 112cqw, 920px);
   }
-  .df .bleed > img {
+  .df .bleed img {
     width: calc(100% - var(--gut));
     height: clamp(420px, 58cqw, 520px);
   }
@@ -3372,4 +3372,135 @@
 .df .lab .lnk {
   min-height: 44px;
   margin-block: -9px;
+}
+
+/* supplied photographs: device cut-out and table scenes */
+.df .stage img.ph.device,
+.df .phones img.device {
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 22px 26px rgba(29, 29, 31, 0.35));
+}
+.df .stage img.scene,
+.df .wait .ph.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 49% 50%;
+  border-radius: 0;
+  box-shadow: none;
+}
+.df .stage img.scene {
+  position: absolute;
+  inset: 0;
+}
+.df .wait .ph.scene {
+  padding-top: 0;
+}
+.df .stage:has(img.scene) {
+  height: auto;
+  aspect-ratio: 1;
+}
+.df .kit > picture {
+  display: contents;
+}
+.df .kit > picture > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@container (max-width:860px) {
+  .df .wait .ph.scene {
+    height: auto;
+    aspect-ratio: 1;
+  }
+  .df .bleed img.scene {
+    width: calc(100% - var(--gut));
+    height: auto;
+    aspect-ratio: 1;
+    object-position: 49% 50%;
+  }
+  .df .kit > picture > img {
+    position: static;
+    height: auto;
+    aspect-ratio: 3/2;
+  }
+}
+@container (max-width:620px) {
+  .df .own img.scene {
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 49% 50%;
+  }
+}
+
+/* features: cards and the late badge on light sections */
+.df .grp .toast,
+.df .grp .tick {
+  box-shadow: 0 0 0 1px var(--line);
+}
+.df .grp .late i {
+  color: #fff;
+}
+
+/* features: two alternating gradients so neighbouring sections read apart */
+.df .grp.tone-warm {
+  background: linear-gradient(160deg, #fff4e3 0%, #ffd9a8 100%);
+}
+.df .grp.tone-green {
+  background: linear-gradient(160deg, #d8efe1 0%, #a6d6ba 100%);
+}
+.df .grp.tone-warm .rows .r {
+  border-color: #e8bd85;
+}
+.df .grp.tone-green .rows .r {
+  border-color: #7fbb99;
+}
+.df .grp .rows .r p {
+  color: #3f3f45;
+}
+.df .grp .who li {
+  background: #fff;
+}
+
+/* phones: the flat screenshots, cropped from the top left so they stay readable */
+.df picture.shot {
+  display: contents;
+}
+@container (max-width:620px) {
+  .df .stage:has(img.scene),
+  .df .wait .ph.scene {
+    height: 420px;
+    aspect-ratio: auto;
+  }
+  .df .stage img.scene,
+  .df .wait .ph.scene img {
+    object-position: 0 0;
+  }
+  .df .bleed img.scene,
+  .df .own img.scene {
+    height: 420px;
+    aspect-ratio: auto;
+    object-fit: cover;
+    object-position: 0 0;
+  }
+}
+
+/* WebKit: give these two pictures a real box, not display:contents sizing */
+.df .bleed > picture.shot {
+  display: block;
+  min-width: 0;
+}
+.df .bleed picture img {
+  display: block;
+}
+.df .wait .ph.scene {
+  position: relative;
+  display: block;
+}
+.df .wait .ph.scene img {
+  position: absolute;
+  inset: 0;
 }

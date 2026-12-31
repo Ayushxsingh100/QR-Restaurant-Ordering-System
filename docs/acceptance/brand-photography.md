@@ -22,3 +22,17 @@ The Pexels License permits commercial use and editing. It restricts resale of un
 | `dishes/achari-paneer-tikka`  | Achari paneer tikka. Sample menu. Change: cropped square                                                                                                                    | [Anil Sharma](https://www.pexels.com/photo/grilled-paneer-tikka-with-spices-and-sauces-33430556/)                 |
 
 Product screenshots under `dineflow/screens` are existing DineFlow captures. The bundled Figtree and Mukta font licence files continue to apply.
+
+## Supplied replacements, 30 December 2026
+
+The owner supplied five images, which replace the earlier files listed below. Their source and licence are not recorded here and need the owner's confirmation before a public release. They are composed pictures, so the screens in them are illustrations and not exact product captures.
+
+| Supplied file                             | Used for                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------- |
+| `Hero-section.png`                        | `photos/pass-wide` and `photos/pass-phone` (homepage hero)                |
+| `Kitchen Dashboard with Chai and Samosas` | `photos/kitchen-screen*` (homepage kitchen section) and `screens/kitchen` |
+| `Kesar_Clay_iPad_Live_Service`            | `screens/waiter`                                                          |
+| `Kesar_Clay_iPad_Today_Dashboard`         | `screens/owner-today`                                                     |
+| `Kesar & Clay iPhone menu`                | `screens/guest-menu`                                                      |
+
+`photos/kitchen` is unchanged and still used by the kitchen sign-in page.

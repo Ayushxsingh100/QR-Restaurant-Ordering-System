@@ -40,6 +40,7 @@ export default function Product() {
               alt="A dish page with menu details and ordering options"
             />
             <img
+              className="device"
               src={asset('screens/guest-menu.webp')}
               alt="The menu with categories and dish photos"
             />
@@ -64,18 +65,31 @@ export default function Product() {
             </p>
           </div>
         </div>
-        <img
-          src={asset('screens/kitchen.webp')}
-          alt="The kitchen screen with orders for tables 1, 4, 6, 2 and 3"
-        />
+        <picture className="shot">
+          <source
+            media="(max-width: 620px)"
+            srcSet={asset('screens/kitchen-flat.webp')}
+          />
+          <img
+            className="scene"
+            src={asset('screens/kitchen.webp')}
+            alt="The kitchen screen with orders for tables 1, 4, 6, 2 and 3"
+          />
+        </picture>
       </section>
       <section className="white" id="waiters">
         <div className="wrap wait">
-          <div className="ph steel">
-            <img
-              src={asset('screens/waiter.webp')}
-              alt="The waiter’s phone with two tables ready to serve"
-            />
+          <div className="ph steel scene">
+            <picture className="shot">
+              <source
+                media="(max-width: 620px)"
+                srcSet={asset('screens/waiter-flat.webp')}
+              />
+              <img
+                src={asset('screens/waiter.webp')}
+                alt="The waiter’s Live service screen with tables ready to serve"
+              />
+            </picture>
           </div>
           <div className="t">
             <h2 className="h2">Waiters go where they are needed</h2>
@@ -102,10 +116,17 @@ export default function Product() {
               see.
             </p>
           </div>
-          <img
-            src={asset('screens/owner-today.webp')}
-            alt="The owner’s Today page with tables, order totals, popular dishes and busy hours"
-          />
+          <picture className="shot">
+            <source
+              media="(max-width: 620px)"
+              srcSet={asset('screens/owner-today-flat.webp')}
+            />
+            <img
+              className="scene"
+              src={asset('screens/owner-today.webp')}
+              alt="The owner’s Today page with tables, order totals, popular dishes and busy hours"
+            />
+          </picture>
           <p className="small">
             Screens show sample data from a sample restaurant.
           </p>

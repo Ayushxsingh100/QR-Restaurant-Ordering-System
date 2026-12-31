@@ -2,6 +2,8 @@ const widths = {
   'pass-wide': [640, 960, 1600, 2400],
   'pass-phone': [640, 960, 1080],
   kitchen: [640, 960, 1600, 2400],
+  'kitchen-screen': [640, 960, 1600, 2400],
+  'kitchen-screen-phone': [640, 960, 1410],
   'table-code': [640, 960, 1600],
   'table-plate': [640, 960, 1375],
   'cafe-booth': [640, 960, 1288],

@@ -30,9 +30,9 @@ export default class Home extends React.Component {
       ],
       [
         'The waiter serves',
-        'When the kitchen marks it ready, the table shows up on the waiter’s phone.',
+        'When the kitchen marks it ready, the table shows up on the waiter’s screen.',
         asset('screens/waiter.webp'),
-        'Waiter’s phone listing tables ready to serve',
+        'Waiter’s Live service screen listing tables ready to serve',
       ],
       [
         'You see the day',
@@ -46,8 +46,8 @@ export default class Home extends React.Component {
       l,
       img: (S[i] ?? S[0]!)[2],
       alt: (S[i] ?? S[0]!)[3],
-      phone: i === 0 || i === 2,
-      wide: i === 1 || i === 3,
+      device: i === 0,
+      flat: [null, 'kitchen', 'waiter', 'owner-today'][i],
       steps: S.map((s, k) => ({
         n: k + 1,
         title: s[0],
@@ -61,6 +61,7 @@ export default class Home extends React.Component {
   override render() {
     const v = this.renderVals();
     const phone = brandPhoto('pass-phone', '100vw');
+    const kitchenPhone = brandPhoto('kitchen-screen-phone', '100vw');
     return (
       <div className="df">
         <section className="hero">
@@ -74,7 +75,7 @@ export default class Home extends React.Component {
               className="bg"
               {...brandPhoto('pass-wide', '100vw')}
               fetchPriority="high"
-              alt="Dosa, curry and salad arranged on a restaurant kitchen counter"
+              alt="A Kesar & Clay table card and ordering phone beside chai, samosas and paneer"
             />
           </picture>
           <div className="in2">
@@ -116,19 +117,37 @@ export default class Home extends React.Component {
               </div>
             </div>
             <div className="stage">
-              {v.phone && <img className="ph" src={v.img} alt={v.alt} />}
-              {v.wide && <img className="wide" src={v.img} alt={v.alt} />}
+              <picture className="shot">
+                {v.flat && (
+                  <source
+                    media="(max-width: 620px)"
+                    srcSet={asset(`screens/${v.flat}-flat.webp`)}
+                  />
+                )}
+                <img
+                  className={v.device ? 'ph device' : 'scene'}
+                  src={v.img}
+                  alt={v.alt}
+                />
+              </picture>
             </div>
           </div>
         </section>
 
         <section className="photo kit">
-          <img
-            {...brandPhoto('kitchen', '100vw')}
-            loading="lazy"
-            decoding="async"
-            alt="A cook spooning sauce from a pan over plates at the kitchen pass"
-          />
+          <picture>
+            <source
+              media="(max-width: 860px)"
+              srcSet={kitchenPhone.srcSet}
+              sizes={kitchenPhone.sizes}
+            />
+            <img
+              {...brandPhoto('kitchen-screen', '100vw')}
+              loading="lazy"
+              decoding="async"
+              alt="A tablet showing the kitchen order screen on a restaurant table"
+            />
+          </picture>
           <div className="wrap">
             <div className="t">
               <h2 className="h2">
