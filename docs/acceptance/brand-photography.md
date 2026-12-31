@@ -36,3 +36,5 @@ The owner supplied five images, which replace the earlier files listed below. Th
 | `Kesar & Clay iPhone menu`                | `screens/guest-menu`                                                      |
 
 `photos/kitchen` is unchanged and still used by the kitchen sign-in page.
+
+The prices on the phone in `Hero-section.png` were edited to match the sample menu (samosas ₹150, total ₹430). On screens up to 620 px wide, the kitchen, waiter and Today images use the earlier flat screenshots (`screens/*-flat.webp`).
