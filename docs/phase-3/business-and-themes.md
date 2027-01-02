@@ -18,8 +18,8 @@ Owners can choose permitted themes and edit the branding fields delegated by the
 
 ## Compiled Theme SDK
 
-1. Start with [StudioStarter.tsx](../../packages/themes/src/live/menu/StudioStarter.tsx) and the existing customer menu and intent contracts. Build your own React component tree, typography and CSS. Preserve accessible interaction and typed intents for dish selection and ordering.
-2. Declare a unique theme ID, semantic version and supported SDK version in [catalogue.ts](../../packages/themes/src/catalogue.ts). Add a static lazy import to the [compiled registry](../../packages/themes/src/live/menu/registry.tsx). The SDK validates registered manifests and selects only the assigned renderer at runtime.
+1. A compiled customer theme is a layout preset on the shared ordering experience: list, grid or compact dishes, a heading style and an optional dark scheme. Add the preset in the [compiled registry](../../packages/themes/src/live/menu/registry.tsx) and keep extra CSS scoped to `.g-app[data-theme='<id>']` in [guest.css](../../packages/themes/src/live/guest.css). Menu, cart, tracking and table service are shared, so a theme cannot break them.
+2. Declare a unique theme ID, semantic version and supported SDK version in [catalogue.ts](../../packages/themes/src/catalogue.ts). Register the preset under the same ID. The SDK validates registered manifests and applies only the assigned preset at runtime; an unknown or unreadable theme falls back to the bundled emergency presentation.
 3. Run `pnpm --filter @dineflow/customer-web dev` for local preview with live API configuration, and assign the compiled theme to a test restaurant in Founder Theme Studio. Run `pnpm typecheck`, `pnpm test` and `pnpm build` before publishing a source release. Publish the reviewed application build and select its compiled version in the console.
 
 Keep theme CSS scoped to the theme. Use supported tokens, typed properties and configuration for presentation. The server retains all authority over membership, QR sessions, pricing and order state. Stored configuration cannot supply executable JavaScript, TypeScript or HTML.

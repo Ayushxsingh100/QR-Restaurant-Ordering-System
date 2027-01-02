@@ -51,6 +51,7 @@ export interface Runtime {
   readonly optimizeImage?: OptimizeImage;
   readonly founderPasskeys?: boolean;
   readonly standaloneOnly?: boolean;
+  readonly workspaceDiscovery?: boolean;
   readonly passkeyStorage?: boolean;
   readonly operationsRealtime?: (
     scope: Scope,
@@ -133,6 +134,7 @@ export function setFlag(
     | 'notification_recipient'
     | 'technical_worker'
     | 'push_worker'
+    | 'workspace_actor'
     | 'passkey_identity'
     | 'passkey_credential',
   value: string,

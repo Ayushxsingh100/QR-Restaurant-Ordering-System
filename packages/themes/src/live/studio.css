@@ -1,0 +1,171 @@
+/* Theme Studio: controls beside an accurate preview of the guest menu. */
+.df-live .studio-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap);
+  min-width: 0;
+}
+.df-live .studio-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.df-live .studio-title p {
+  color: var(--df-muted);
+  font-size: 0.85rem;
+}
+.df-live .studio-device {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+@media (max-width: 360px) {
+  .df-live .studio-device button {
+    padding: 0 10px;
+  }
+  .df-live .studio-layers li {
+    grid-template-columns: minmax(0, 1fr) 40px 40px 60px;
+  }
+  .df-live .v2-look-options [role='group'] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .df-live .v2-look-options strong {
+    grid-column: 1 / -1;
+  }
+}
+.df-live .studio-device button[aria-pressed='true'],
+.df-live .v2-look-options button[aria-pressed='true'],
+.df-live .studio-inspector-tabs button[aria-pressed='true'],
+.df-live .studio-layer-select[aria-pressed='true'] {
+  border-color: var(--df-accent);
+  background: var(--df-accent-soft);
+}
+.df-live .live-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--df-gap);
+}
+@media (min-width: 1000px) {
+  .df-live .live-studio-grid {
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  }
+}
+.df-live .studio-inspector,
+.df-live .studio-canvas {
+  min-width: 0;
+}
+.df-live .v2-swatches button {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+.df-live .v2-look-tokens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.df-live .v2-look-options [role='group'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+.df-live .studio-layers ol {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+.df-live .studio-layers li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px 72px;
+  gap: 4px;
+}
+.df-live .studio-layers li > button {
+  padding: 0 6px;
+}
+.df-live .studio-layer-select {
+  justify-content: flex-start;
+}
+.df-live .studio-layer-hidden > span {
+  align-self: center;
+  grid-column: 1 / 4;
+  color: var(--df-muted);
+}
+.df-live .studio-layer-always {
+  align-self: center;
+  color: var(--df-muted);
+  font-size: 0.78rem;
+}
+.df-live .studio-layers .studio-layer-switch {
+  grid-column: 4;
+}
+.df-live .studio-layer-switch::after {
+  content: 'Hidden';
+  font-size: 0.78rem;
+}
+.df-live .studio-layer-switch[aria-checked='true']::after {
+  content: 'Shown';
+}
+.df-live .studio-canvas {
+  padding: 16px;
+  border-radius: var(--df-r2);
+  background: var(--df-served-soft);
+}
+.df-live .studio-canvas .visual-preview {
+  width: 100%;
+  margin-inline: auto;
+}
+.df-live .studio-canvas .visual-preview.mobile {
+  max-width: 390px;
+}
+.df-live .studio-canvas .visual-preview.tablet {
+  max-width: 640px;
+}
+.df-live .studio-canvas .g-app.visual-preview-frame {
+  min-height: 0;
+  padding-bottom: 16px;
+  overflow: hidden;
+  border: 1px solid var(--df-line-2);
+  border-radius: 20px;
+}
+.df-live .studio-canvas .g-app :is(.g-categories, .g-cart-bar) {
+  position: static;
+}
+.df-live .studio-canvas .g-app .g-search {
+  min-height: 48px;
+}
+.df-live .studio-preview-block {
+  position: relative;
+  min-width: 0;
+}
+.df-live .studio-preview-select {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  width: 100%;
+  opacity: 0;
+}
+.df-live
+  .studio-preview-block:is(:hover, :focus-within, [data-selected='true']) {
+  outline: 2px dashed var(--df-focus);
+  outline-offset: -2px;
+}
+.df-live .studio-canvas .g-photo > *,
+.df-live .studio-canvas .g-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.df-live .studio-canvas .g-cart-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--df-r2);
+  font-weight: 800;
+}

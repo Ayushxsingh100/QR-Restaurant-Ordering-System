@@ -340,8 +340,9 @@
   .business-style[data-workspace-template='street-market']
   .workbench-tools
   button {
-  color: var(--street-ink);
-  background: var(--street-paper);
+  color: var(--street-nav-text);
+  border-color: transparent;
+  background: transparent;
   max-width: 100%;
   white-space: normal;
 }

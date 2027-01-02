@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const surfaces = [
-  [4171, 'DineFlow QR'],
+  [4171, 'From the table straight to the kitchen'],
   [4172, 'Restaurant administration'],
   [4173, 'Kitchen display'],
   [4174, 'Founder administration'],

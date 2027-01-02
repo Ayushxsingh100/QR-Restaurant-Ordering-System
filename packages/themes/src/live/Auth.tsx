@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { brandPhoto, sampleTablePhotoAlt } from '../brand-photography.ts';
 import { api, ApiError, staffSessionEnded } from './api.ts';
 import type { Output } from './api.ts';
 import {
@@ -12,7 +13,8 @@ import {
   Workspace,
 } from './ui.tsx';
 import type { AppSurface } from './ui.tsx';
-import { ChefHat, Eye, EyeOff, LayoutGrid, Utensils } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import './public-auth.css';
 import qrcode from 'qrcode-generator';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
@@ -105,9 +107,29 @@ export function Auth({
   surface: Exclude<AppSurface, 'customer'>;
   children: (token: string, tools: AccountTools) => ReactNode;
 }) {
+  const params = new URLSearchParams(window.location.search);
+  const authMode = params.get('auth');
+  const [inviteToken] = useState(
+    () =>
+      new URLSearchParams(window.location.hash.slice(1)).get('invite') ?? '',
+  );
   const [screen, setScreen] = useState<
     'login' | 'invite' | 'recover' | 'recovery-code'
-  >('login');
+  >(() =>
+    authMode === 'invite' && surface !== 'founder'
+      ? 'invite'
+      : authMode === 'recover'
+        ? 'recover'
+        : 'login',
+  );
+  useEffect(() => {
+    if (inviteToken)
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search,
+      );
+  }, [inviteToken]);
   const [challenge, setChallenge] = useState<Challenge>();
   const [setupUri, setSetupUri] = useState('');
   const [session, setSession] = useState<Session>();
@@ -323,35 +345,40 @@ export function Auth({
     );
   }
 
-  const story = {
-    kitchen: {
-      title: 'A clear view of every order.',
-      detail: 'See what�s new, what�s cooking, and what�s ready to serve.',
-      icon: ChefHat,
-    },
-    founder: {
-      title: 'Every restaurant, one workspace.',
-      detail: 'Manage restaurants, onboarding, and the menus guests see.',
-      icon: LayoutGrid,
-    },
-    'restaurant-admin': {
-      title: 'Your restaurant, at a glance.',
-      detail: 'Manage your menu and team, or pick up where service left off.',
-      icon: Utensils,
-    },
-  }[surface];
-  const StoryIcon = story.icon;
+  const waiter =
+    surface === 'restaurant-admin' && params.get('role') === 'waiter';
+  const [photo, photoAlt]: [Parameters<typeof brandPhoto>[0], string] =
+    screen === 'invite'
+      ? ['table-code', sampleTablePhotoAlt]
+      : surface === 'kitchen'
+        ? ['kitchen', 'A cook spooning sauce from a pan at the kitchen pass']
+        : waiter
+          ? [
+              'dining-room',
+              'A restaurant dining room with pendant lights and set tables',
+            ]
+          : [
+              'table-plate',
+              'Grilled skewers on rice beside a sample DineFlow table card',
+            ];
+  const loginTitle = needsFounder
+    ? 'Founder sign in'
+    : surface === 'kitchen'
+      ? 'Kitchen sign in'
+      : waiter
+        ? 'Waiter sign in'
+        : 'Restaurant sign in';
   return (
     <Workspace surface={surface} signIn>
-      <div className="product-auth">
-        <aside className="auth-story" aria-label="About this workspace">
-          <StoryIcon size={34} strokeWidth={1.35} aria-hidden="true" />
-          <div>
-            <p>{story.title}</p>
-            <span>{story.detail}</span>
-          </div>
-        </aside>
-        <div className="live-auth">
+      <div className="product-auth brand-auth">
+        <div className="brand-auth-form">
+          <a href="/" aria-label="DineFlow home">
+            <img
+              src="/dineflow/logo/dineflow-lockup-light.svg"
+              width={160}
+              alt="DineFlow"
+            />
+          </a>
           {event && (
             <p className="live-notice" role="status">
               {event}
@@ -367,9 +394,7 @@ export function Auth({
                   ? 'Accept staff invitation'
                   : screen === 'recover'
                     ? 'Recover your account'
-                    : needsFounder
-                      ? 'Founder sign in'
-                      : 'Staff sign in'
+                    : loginTitle
             }
           >
             <form
@@ -404,7 +429,8 @@ export function Auth({
                   if (screen === 'invite') {
                     await api('acceptInvite', {
                       body: {
-                        invitationToken: value(data, 'invitationToken'),
+                        invitationToken:
+                          inviteToken || value(data, 'invitationToken'),
                         password,
                       },
                     });
@@ -466,15 +492,17 @@ export function Auth({
               ) : (
                 <>
                   {screen === 'invite' ? (
-                    <Field
-                      label="Invitation token"
-                      name="invitationToken"
-                      type="password"
-                      required
-                      autoComplete="off"
-                      minLength={43}
-                      maxLength={43}
-                    />
+                    inviteToken ? null : (
+                      <Field
+                        label="Invitation code"
+                        name="invitationToken"
+                        type="password"
+                        required
+                        autoComplete="off"
+                        minLength={43}
+                        maxLength={43}
+                      />
+                    )
                   ) : (
                     <Field
                       label="Email address"
@@ -502,13 +530,15 @@ export function Auth({
                 </>
               )}
               <button className="live-primary" disabled={task.busy}>
-                {challenge
-                  ? 'Continue'
-                  : screen === 'invite'
-                    ? 'Accept invitation'
-                    : screen === 'recover'
-                      ? 'Change password'
-                      : 'Sign in'}
+                {task.busy
+                  ? 'Please wait…'
+                  : challenge
+                    ? 'Continue'
+                    : screen === 'invite'
+                      ? 'Accept invitation'
+                      : screen === 'recover'
+                        ? 'Change password'
+                        : 'Sign in'}
               </button>
               {passkeys && !challenge && screen === 'login' && (
                 <button
@@ -542,6 +572,12 @@ export function Auth({
               )}
             </form>
             <TaskStatus task={task} />
+            {screen === 'recover' && (
+              <p>
+                Enter the recovery code you saved from your account. If you no
+                longer have it, ask your administrator for help.
+              </p>
+            )}
             <div className="live-actions live-auth-nav">
               {challenge || screen !== 'login' ? (
                 <button type="button" onClick={resetChallenge}>
@@ -561,7 +597,19 @@ export function Auth({
               )}
             </div>
           </Panel>
+          <a className="brand-auth-back" href="/sign-in">
+            Other sign-in options
+          </a>
         </div>
+        {!needsFounder && (
+          <img
+            className="brand-auth-image"
+            data-photo={photo}
+            {...brandPhoto(photo, '(max-width: 860px) 100vw, 50vw')}
+            loading={photo === 'kitchen' ? 'lazy' : undefined}
+            alt={photoAlt}
+          />
+        )}
       </div>
     </Workspace>
   );

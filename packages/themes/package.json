@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./catalogue": "./src/catalogue.ts",
-    "./phase1": "./src/live/entry.tsx"
+    "./phase1": "./src/live/entry.tsx",
+    "./brand-photography": "./src/brand-photography.ts"
   },
   "dependencies": {
     "@dineflow/contracts": "workspace:*",

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 
 const servers = [
   ['customer-web', 4171],
@@ -21,7 +22,8 @@ export default defineConfig({
     },
   ],
   webServer: servers.map(([app, port]) => ({
-    command: `pnpm --filter @dineflow/${app} run preview --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `node ../../node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port ${port} --strictPort`,
+    cwd: fileURLToPath(new URL(`./apps/${app}/`, import.meta.url)),
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 30_000,

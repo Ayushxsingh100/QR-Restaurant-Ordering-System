@@ -1,9 +1,14 @@
 import { lazy, Suspense, useState } from 'react';
-import { api } from './api.ts';
+import { api, menuPrice } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
 import { BulkQr } from './FloorTools.tsx';
+import { TableSession } from './Operations.tsx';
+import { usePolling } from './poll.ts';
+import { allRoomTables } from './room.ts';
+import type { RoomTable } from './room.ts';
 import {
   Check,
+  Dialog,
   Field,
   form,
   Loading,
@@ -103,6 +108,125 @@ function TableEditor({
   );
 }
 
+function tableStatus(table: Table, room: RoomTable | undefined) {
+  if (!table.active) return { state: 'off', label: 'Inactive' };
+  if (!table.available) return { state: 'off', label: 'Ordering off' };
+  if (room?.session?.unfinished)
+    return { state: 'cooking', label: 'Order in progress' };
+  if (room?.session) return { state: 'new', label: 'Seated' };
+  return { state: 'ready', label: 'Available' };
+}
+
+function TableCards({
+  token,
+  scope,
+  tables,
+  management,
+  owner,
+  restaurant,
+  openTableOrders,
+  refresh,
+}: Access & {
+  tables: Table[];
+  management: boolean;
+  owner: boolean;
+  restaurant: Output<'getRestaurant'> | undefined;
+  openTableOrders?: ((table: string) => void) | undefined;
+  refresh: () => void;
+}) {
+  const [selected, setSelected] = useState('');
+  const live = usePolling(
+    (signal) => allRoomTables(token, scope, signal),
+    scope.branchId,
+    12000,
+    { token, scope },
+  );
+  const open = tables.find((table) => table.id === selected);
+  const room = live.data?.find((table) => table.id === selected);
+  return (
+    <>
+      <ul className="table-cards">
+        {tables.map((table) => {
+          const current = live.data?.find((entry) => entry.id === table.id);
+          const status = tableStatus(table, current);
+          return (
+            <li key={table.id}>
+              <button
+                type="button"
+                data-state={status.state}
+                onClick={() => setSelected(table.id)}
+              >
+                <strong>{table.label}</strong>
+                <span className="df-status" data-state={status.state}>
+                  {status.label}
+                </span>
+                <small>
+                  {table.seats} seats
+                  {current?.session &&
+                    ' · ' +
+                      current.session.orderCount +
+                      (current.session.orderCount === 1
+                        ? ' order · '
+                        : ' orders · ') +
+                      menuPrice(
+                        current.session.orderedMinor,
+                        current.session.currency,
+                      )}
+                </small>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {open && (
+        <Dialog title={open.label} close={() => setSelected('')}>
+          {live.pending && <Loading label="Checking dining session" />}
+          {live.disconnected && (
+            <p role="status">Dining session updates are paused.</p>
+          )}
+          {room && (
+            <section aria-label={'Dining session for ' + open.label}>
+              <h3>Dining session</h3>
+              <TableSession
+                token={token}
+                scope={scope}
+                table={room}
+                role={management ? 'manager' : 'waiter'}
+                refresh={live.reload}
+                history={
+                  openTableOrders ? () => openTableOrders(open.id) : undefined
+                }
+              />
+            </section>
+          )}
+          {management && (
+            <>
+              <Suspense fallback={<Loading label="Loading QR tools" />}>
+                <QrCard
+                  token={token}
+                  scope={scope}
+                  table={open}
+                  owner={owner}
+                  brand={restaurant?.branding}
+                />
+              </Suspense>
+              <details>
+                <summary>Edit table</summary>
+                <TableEditor
+                  token={token}
+                  scope={scope}
+                  table={open}
+                  refresh={refresh}
+                />
+              </details>
+            </>
+          )}
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 export default function TableAdmin({
   token,
   scope,
@@ -112,6 +236,7 @@ export default function TableAdmin({
   restaurant,
   business,
   openSessions,
+  openTableOrders,
 }: Access & {
   initial: Output<'listTables'>;
   management: boolean;
@@ -119,10 +244,10 @@ export default function TableAdmin({
   restaurant: Output<'getRestaurant'> | undefined;
   business: boolean;
   openSessions?: (() => void) | undefined;
+  openTableOrders?: ((table: string) => void) | undefined;
 }) {
   const [data, setData] = useState(initial);
   const [cursor, setCursor] = useState<string>();
-  const [selected, setSelected] = useState('');
   const page = useTask();
   const load = (next?: string) =>
     void page.run(async () => {
@@ -151,7 +276,7 @@ export default function TableAdmin({
       <TaskStatus task={page} />
       {openSessions && (
         <button type="button" onClick={openSessions}>
-          Manage live tables
+          Open live service
         </button>
       )}
       {!management && (
@@ -180,43 +305,16 @@ export default function TableAdmin({
         </details>
       )}
       {!ordered.length && <p>No tables on this page.</p>}
-      <div className="live-grid">
-        {ordered.map((table) => (
-          <details
-            key={table.id}
-            open={selected === table.id}
-            onToggle={(e) => {
-              if (e.currentTarget.open) setSelected(table.id);
-              else
-                setSelected((current) => (current === table.id ? '' : current));
-            }}
-          >
-            <summary>
-              {table.label} · {table.seats} seats ·{' '}
-              {table.active ? 'Active' : 'Inactive'}
-            </summary>
-            {management && (
-              <TableEditor
-                token={token}
-                scope={scope}
-                table={table}
-                refresh={() => load(cursor)}
-              />
-            )}
-            {management && selected === table.id && (
-              <Suspense fallback={<Loading label="Loading QR tools" />}>
-                <QrCard
-                  token={token}
-                  scope={scope}
-                  table={table}
-                  owner={owner}
-                  brand={restaurant?.branding}
-                />
-              </Suspense>
-            )}
-          </details>
-        ))}
-      </div>
+      <TableCards
+        token={token}
+        scope={scope}
+        tables={ordered}
+        management={management}
+        owner={owner}
+        restaurant={restaurant}
+        openTableOrders={openTableOrders}
+        refresh={() => load(cursor)}
+      />
       <div className="live-actions">
         {cursor && (
           <button disabled={page.busy} onClick={() => load()}>

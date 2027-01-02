@@ -1,0 +1,924 @@
+/*
+ * Restaurant, waiter and founder screens. Tokens and base components come
+ * from system.css; this file only lays those components out.
+ */
+
+/* ---------- Page titles and shell helpers ---------- */
+.df-live .product-page-title,
+.df-live .v2-heading-row,
+.df-live .v2-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.df-live .product-page-title > p,
+.df-live .v2-heading > p {
+  color: var(--df-muted);
+}
+.df-live .workspace-switch > summary,
+.df-live .location-manual > summary {
+  font-size: 0.88rem;
+}
+
+/* ---------- Metrics ---------- */
+.df-live .live-operation-summary,
+.df-live .founder-summary,
+.df-live .today-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.df-live .today-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.df-live .live-operation-summary > div,
+.df-live .founder-summary > div,
+.df-live .today-metric {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+  background: var(--df-paper);
+}
+.df-live :is(.live-operation-summary, .founder-summary) dt,
+.df-live .today-metric h3 {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--df-muted);
+}
+.df-live :is(.live-operation-summary, .founder-summary) dd,
+.df-live .today-metric strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.df-live .today-metric small {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--df-muted);
+}
+
+/* ---------- Today ---------- */
+.df-live .today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap);
+}
+.df-live .today-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--df-late);
+  border-radius: var(--df-r2);
+  background: var(--df-late-soft);
+  color: var(--df-late);
+}
+.df-live .today-alert > div {
+  flex: 1 1 200px;
+}
+.df-live .today-alert p {
+  color: var(--df-ink);
+}
+.df-live .today-filters {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.df-live .today-filters button {
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 12px;
+  border-left-width: 4px;
+}
+.df-live .today-filters strong {
+  font-size: 1.25rem;
+}
+.df-live .today-filters [data-state='new'] {
+  border-left-color: var(--df-new);
+}
+.df-live .today-filters [data-state='cooking'] {
+  border-left-color: var(--df-cook);
+}
+.df-live .today-filters [data-state='ready'] {
+  border-left-color: var(--df-ready);
+}
+.df-live .today-filters [data-state='late'] {
+  border-left-color: var(--df-late);
+}
+.df-live .today-filters button[aria-pressed='true'] {
+  border-color: var(--df-ink);
+  background: var(--df-paper-2);
+  box-shadow: 0 0 0 1px var(--df-ink);
+}
+@media (max-width: 560px) {
+  .df-live .today-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.df-live .today-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--df-gap);
+}
+@media (min-width: 1100px) {
+  .df-live .today-columns {
+    grid-template-columns: minmax(0, 7fr) minmax(280px, 4fr);
+  }
+}
+.df-live .today-side {
+  display: grid;
+  gap: var(--df-gap);
+  min-width: 0;
+}
+.df-live .today-side > .live-panel {
+  margin: 0;
+}
+
+/* ---------- Table cards ---------- */
+.df-live .table-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr));
+  gap: 10px;
+}
+.df-live .table-cards li {
+  display: grid;
+  min-width: 0;
+}
+.df-live .table-cards li[data-muted='true'] {
+  opacity: 0.35;
+}
+.df-live .table-cards button {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--df-r2);
+  border-top: 4px solid var(--df-line-2);
+  text-align: left;
+}
+.df-live .table-cards button[data-state='new'] {
+  border-top-color: var(--df-new);
+}
+.df-live .table-cards button[data-state='cooking'] {
+  border-top-color: var(--df-cook);
+}
+.df-live .table-cards button[data-state='ready'] {
+  border-top-color: var(--df-ready);
+}
+.df-live .table-cards button[data-state='late'] {
+  border-color: var(--df-late);
+  background: var(--df-late-soft);
+}
+.df-live .table-cards strong {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+.df-live .table-cards small {
+  color: var(--df-muted);
+  font-weight: 600;
+}
+.df-live .table-cards em {
+  font-size: 0.82rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+/* ---------- Ranked dishes and hours ---------- */
+.df-live .today-ranked li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--df-line);
+}
+.df-live .today-ranked li > div:not(.df-thumb) {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.df-live .today-ranked div span {
+  font-size: 0.82rem;
+  color: var(--df-muted);
+}
+.df-live .today-ranked li > span:last-child {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.df-live .today-rank {
+  width: 16px;
+  font-weight: 800;
+  color: var(--df-muted);
+}
+.df-live .today-bars,
+.df-live .business-columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  overflow-x: auto;
+}
+.df-live .today-bars li {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--df-muted);
+}
+.df-live .today-bars i {
+  width: 100%;
+  max-width: 34px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--df-line-2);
+}
+.df-live .today-bars i[data-peak='true'] {
+  background: var(--df-accent);
+}
+
+/* ---------- Analytics charts ---------- */
+.df-live .business-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  align-items: start;
+  gap: var(--df-gap);
+}
+.df-live .business-chart-grid > .live-panel {
+  margin: 0;
+  padding: var(--df-pad);
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+}
+.df-live .business-chart {
+  display: grid;
+  gap: 12px;
+}
+.df-live .business-chart li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+.df-live .business-chart li > .df-thumb {
+  grid-column: 1;
+  grid-row: span 2;
+}
+.df-live .business-chart li > span:not(.df-thumb) {
+  grid-column: 2;
+  font-weight: 700;
+}
+.df-live .business-chart li:not(:has(.df-thumb)) > span:not(.df-thumb) {
+  grid-column: 1 / 3;
+}
+.df-live .business-chart strong {
+  grid-column: 3;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--df-muted);
+}
+.df-live .business-chart i {
+  grid-column: 2 / -1;
+  height: 8px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--df-accent);
+}
+.df-live .business-chart li:not(:has(.df-thumb)) > i {
+  grid-column: 1 / -1;
+}
+.df-live .business-columns {
+  height: 210px;
+  padding-bottom: 2px;
+}
+.df-live .business-columns li {
+  flex: 1 0 34px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'value' 'bar' 'label';
+  justify-items: center;
+  gap: 4px;
+  height: 100%;
+}
+.df-live .business-columns strong {
+  grid-area: value;
+  font-size: 0.8rem;
+}
+.df-live .business-columns i {
+  grid-area: bar;
+  align-self: end;
+  width: 100%;
+  max-width: 36px;
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--df-accent);
+}
+.df-live .business-columns span {
+  grid-area: label;
+  font-size: 0.72rem;
+  color: var(--df-muted);
+  white-space: nowrap;
+}
+.df-live .live-actions button[aria-pressed='true'] {
+  border-color: var(--df-accent);
+  background: var(--df-accent-soft);
+}
+
+/* ---------- Feedback ---------- */
+.df-live .feedback-overview {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.df-live .feedback-overview strong {
+  font-size: 2rem;
+  font-weight: 800;
+}
+.df-live .feedback-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 10px;
+}
+.df-live .feedback-list > li {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+}
+.df-live .feedback-list header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ---------- Order dialog and detail dialogs ---------- */
+.df-live .product-dialog.detail-dialog {
+  width: min(94vw, 620px);
+  overflow-y: auto;
+}
+.df-live .today-order {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+}
+.df-live .today-order header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.df-live .today-order li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+.df-live .today-order em {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+  color: var(--df-cook);
+}
+
+/* ---------- Live tickets (live service and waiter) ---------- */
+.df-live .live-order-feed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap);
+}
+.df-live .order-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+.df-live .queue-lanes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--df-gap);
+}
+@media (min-width: 1100px) {
+  .df-live .queue-lanes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .df-live .waiter-workspace .queue-lanes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.df-live .queue-lane {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+.df-live .live-ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+.df-live .queue-lane .live-ticket-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.df-live .live-ticket {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--df-line);
+  border-top: 5px solid var(--df-line-2);
+  border-radius: var(--df-r2);
+  background: var(--df-paper);
+}
+.df-live .live-ticket[data-state='new'] {
+  border-top-color: var(--df-new);
+}
+.df-live .live-ticket[data-state='cooking'] {
+  border-top-color: var(--df-cook);
+}
+.df-live .live-ticket[data-state='ready'] {
+  border-top-color: var(--df-ready);
+}
+.df-live .live-ticket[data-state='late'] {
+  border-color: var(--df-late);
+}
+.df-live .live-ticket > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.df-live .live-ticket h3 {
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.df-live .ticket-reference {
+  font-size: 0.8rem;
+  color: var(--df-muted);
+}
+.df-live .ticket-age {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.df-live .live-ticket-items > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--df-line);
+}
+.df-live .live-ticket-items > li > :not(.df-thumb) {
+  grid-column: 2;
+  min-width: 0;
+  justify-self: start;
+}
+.df-live .live-ticket-items > li > .df-thumb {
+  grid-row: span 3;
+  align-self: start;
+}
+.df-live .live-instructions {
+  padding: 6px 8px;
+  border-radius: var(--df-r1);
+  background: var(--df-cook-soft);
+  color: var(--df-cook);
+  font-style: normal;
+  font-weight: 750;
+}
+.df-live .live-ticket-flag {
+  font-weight: 800;
+  color: var(--df-late);
+}
+.df-live .live-ticket .live-actions > * {
+  flex: 1 1 130px;
+}
+.df-live .live-kitchen-empty {
+  color: var(--df-muted);
+}
+
+/* ---------- Service requests and dining sessions ---------- */
+.df-live .service-workspace,
+.df-live .waiter-workspace,
+.df-live .service-handheld {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap);
+  min-width: 0;
+}
+.df-live .service-handheld {
+  --df-control: 56px;
+}
+.df-live .ops-requests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.df-live .ops-requests > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+.df-live .ops-requests li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px;
+  border: 1px solid var(--df-line);
+  border-left: 5px solid var(--df-new);
+  border-radius: var(--df-r2);
+  background: var(--df-paper);
+}
+.df-live .ops-requests li[data-status='acknowledged'] {
+  border-left-color: var(--df-cook);
+}
+.df-live .ops-requests li[data-status='completed'] {
+  border-left-color: var(--df-line-2);
+}
+.df-live .ops-requests li > div > strong {
+  display: block;
+}
+.df-live .ops-requests li > button {
+  grid-column: 1 / -1;
+}
+.df-live .ops-table {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--df-line);
+  border-left: 5px solid var(--df-line-2);
+  border-radius: var(--df-r2);
+}
+.df-live .ops-table[data-state='occupied'] {
+  border-left-color: var(--df-new);
+}
+.df-live .ops-table[data-state='free'] {
+  border-left-color: var(--df-ready);
+}
+.df-live .detail-dialog .ops-table {
+  border-left-width: 1px;
+}
+.df-live .detail-dialog .ops-table > h3 {
+  display: none;
+}
+
+/* ---------- Menu management ---------- */
+.df-live .menu-list-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.df-live .menu-add {
+  justify-self: start;
+}
+.df-live .menu-rows > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 90px 130px auto;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--df-line);
+}
+.df-live .menu-rows div:not(.df-thumb) {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.df-live .menu-rows small {
+  color: var(--df-muted);
+}
+.df-live .menu-rows b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.df-live .menu-rows li[data-off='true'] .df-thumb {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.df-live .menu-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--df-control);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.df-live .menu-switch input {
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--df-line-2);
+  cursor: pointer;
+}
+.df-live .menu-switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.12s;
+}
+.df-live .menu-switch input:checked {
+  background: var(--df-ready);
+}
+.df-live .menu-switch input:checked::after {
+  transform: translateX(16px);
+}
+@media (max-width: 640px) {
+  .df-live .menu-list-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .df-live .menu-rows > li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .df-live .menu-rows > li > .df-thumb {
+    grid-row: span 2;
+  }
+  .df-live .menu-rows .menu-switch {
+    grid-column: 2;
+  }
+  .df-live .menu-rows > li > button {
+    grid-column: 3;
+  }
+}
+.df-live .menu-photo-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.df-live .menu-photo-field > div:not(.df-thumb) {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.df-live .menu-advanced > * + * {
+  margin-top: var(--df-gap);
+}
+
+/* ---------- QR ---------- */
+.df-live .live-qr-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.df-live .live-qr-print {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  max-width: 300px;
+  padding: 16px;
+  border: 1px solid #d8d8d2;
+  border-radius: var(--df-r2);
+  background: #fff;
+  color: #141414;
+  text-align: center;
+}
+.df-live .live-qr-print figcaption {
+  display: grid;
+}
+.df-live .live-qr-print figcaption span {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+.df-live .live-qr-print img {
+  object-fit: contain;
+}
+.df-live .live-qr {
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.df-live .business-print-set {
+  display: none;
+}
+@media print {
+  body:has(.live-qr-print) * {
+    visibility: hidden;
+  }
+  body:has(.live-qr-print) .live-qr-print,
+  body:has(.live-qr-print) .live-qr-print * {
+    visibility: visible;
+  }
+  body:has(.live-qr-print) .df-live .live-qr-print {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    break-inside: avoid;
+  }
+  body:has(dialog[open] .live-qr-print) .df-live dialog[open] {
+    position: static;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+  body:has(.business-print-set) .df-live .business-print-set {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    visibility: visible;
+  }
+  body:has(.business-print-set) .df-live .business-print-set .live-qr-print {
+    position: static;
+    margin: 8px;
+    visibility: visible;
+  }
+}
+
+/* ---------- Forms: hours, profile, staff, notifications ---------- */
+.df-live .live-hours {
+  display: grid;
+  gap: 8px;
+}
+.df-live .profile-advanced {
+  border-top: 1px solid var(--df-line);
+}
+.df-live .product-overview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: var(--df-gap);
+}
+.df-live .staff-role {
+  text-transform: capitalize;
+}
+.df-live td.staff-role {
+  display: table-cell;
+  background: none;
+  color: var(--df-ink);
+  font-size: 0.93rem;
+}
+.df-live .product-table tbody th {
+  color: var(--df-ink);
+  font-size: 0.93rem;
+  vertical-align: middle;
+}
+.df-live .notification-panel {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+}
+.df-live .workbench-header-actions .notification-disclosure {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.df-live .workbench-header-actions .notification-disclosure > summary {
+  margin: 0;
+  padding: 0 8px;
+}
+.df-live .workbench-header-actions .notification-disclosure > summary::before {
+  display: none;
+}
+.df-live .workbench-header-actions .notification-panel {
+  position: absolute;
+  right: 0;
+  top: 48px;
+  z-index: 20;
+  width: min(360px, 92vw);
+  max-height: min(60vh, 530px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+  background: var(--df-paper);
+  box-shadow: var(--df-shadow);
+  font-weight: 500;
+}
+@media (max-width: 560px) {
+  .df-live .workbench-header-actions .notification-disclosure span {
+    display: none;
+  }
+}
+.df-live .live-steps {
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+/* ---------- Founder ---------- */
+.df-live .v2-card,
+.df-live .v2-onboard-card,
+.df-live .v2-restaurant-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--df-gap);
+  padding: var(--df-pad);
+  border: 1px solid var(--df-line);
+  border-radius: var(--df-r2);
+  background: var(--df-paper);
+}
+.df-live .v2-founder-directory {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--df-gap);
+}
+.df-live .v2-directory-tools,
+.df-live .v2-dir-filters,
+.df-live .v2-directory-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.df-live .v2-directory-tools > :first-child {
+  flex: 1 1 260px;
+}
+.df-live .v2-dir-filters button[aria-pressed='true'] {
+  border-color: var(--df-accent);
+  background: var(--df-accent-soft);
+}
+.df-live .v2-directory-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.df-live .v2-directory-cards > * {
+  min-width: 0;
+}
+.df-live .v2-venue-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--df-r1);
+  background: var(--df-accent-soft);
+  color: var(--df-accent);
+  font-weight: 800;
+}
+.df-live .v2-venue-status {
+  justify-self: start;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: var(--df-muted);
+}
+.df-live .founder-health {
+  display: grid;
+  gap: var(--df-gap);
+}
+.df-live .founder-directory-link {
+  justify-self: start;
+}
+.df-live .v2-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.df-live .v2-swatches button[aria-pressed='true'] {
+  box-shadow: 0 0 0 2px var(--df-ink);
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 420px) {
+  .df-live {
+    --df-pad: 14px;
+    --df-gap: 12px;
+  }
+}
+
+/* ---------- Founder onboarding ---------- */
+.df-live .live-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  list-style-position: inside;
+  padding: 0;
+  color: var(--df-muted);
+}
+.df-live .live-steps li[aria-current] {
+  color: var(--df-ink);
+  font-weight: 800;
+}

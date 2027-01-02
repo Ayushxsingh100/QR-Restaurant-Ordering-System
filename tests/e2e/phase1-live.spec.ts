@@ -333,7 +333,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.goto(at('restaurant') + '/?live=1');
     await staff.getByRole('button', { name: 'Accept invitation' }).click();
     await staff
-      .getByLabel('Invitation token')
+      .getByLabel('Invitation code')
       .fill(receipt.ownerInvitation.invitationToken);
     await staff.getByLabel('Password', { exact: true }).fill(password);
     const acceptance = staff.waitForResponse((response) =>
@@ -381,6 +381,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       .selectOption({ label: 'Small plates' });
     await staff.getByLabel('Price', { exact: true }).fill('325');
     await staff.getByLabel('Dietary classification').selectOption('vegetarian');
+    await staff.getByText('Advanced options', { exact: true }).click();
     await staff.getByLabel('Allergens (comma separated)').fill('Milk');
     await staff
       .getByLabel('Description')
@@ -404,12 +405,11 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       .resize(480)
       .jpeg()
       .toBuffer();
-    await staff.getByLabel('Choose image (up to 2 MiB)').setInputFiles({
+    await staff.getByLabel('Choose photo (up to 2 MB)').setInputFiles({
       name: 'fixture-paneer.jpg',
       mimeType: 'image/jpeg',
       buffer: image,
     });
-    await staff.getByRole('button', { name: 'Upload image' }).click();
     await expect(
       staff.getByText('Image uploaded. Save the item to attach it.'),
     ).toBeVisible();
@@ -417,12 +417,11 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await staff.getByLabel('Variant name 1').fill('Large');
     await staff.getByLabel('Price adjustment').fill('75');
     await staff.getByRole('button', { name: 'Create item' }).click();
+    await expect(staff.getByText('Menu item created.')).toBeVisible();
+    await staff.getByRole('button', { name: 'Close New menu item' }).click();
     await expect(
-      staff
-        .getByRole('row')
-        .filter({ hasText: 'Tandoori Paneer' })
-        .getByText('Available', { exact: true }),
-    ).toBeVisible();
+      staff.getByRole('switch', { name: 'Accept orders for Tandoori Paneer' }),
+    ).toBeChecked();
     if (await staffNavigation.isVisible()) await staffNavigation.click();
     await staff.getByRole('button', { name: 'Tables & QR' }).click();
     await staff.getByText('Add table', { exact: true }).click();
@@ -437,10 +436,8 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     const table = phase1Endpoints.createTable.response.parse(
       await (await tableResponse).json(),
     );
-    await staff.getByText('Table 08 · 4 seats · Active').click();
-    await staff
-      .getByRole('button', { name: 'Check QR status and preview' })
-      .click();
+    const tableCard = staff.getByRole('button', { name: /^Table 08/ });
+    await tableCard.click();
     await expect(
       staff.getByRole('img', { name: 'Scannable QR for Table 08' }),
     ).toBeVisible();
@@ -457,6 +454,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     );
     await reflow(staff);
     if (info.project.name === 'desktop') await accessibility(staff);
+    await staff.getByRole('button', { name: 'Close Table 08' }).click();
     await staff.getByText('Add table', { exact: true }).click();
     await capture(staff, info, 'restaurant-tables');
 
@@ -477,18 +475,18 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       ).json(),
     );
     await guest.goto(link.url);
+    await guest.getByRole('button', { name: 'Enter table PIN' }).click();
     await guest.getByLabel('Temporary guest PIN').fill(dining.joinPin ?? '');
     await guest.getByRole('button', { name: 'Join table' }).click();
-    await expect(
-      guest.getByText(/Guest access granted for Table 08/),
-    ).toBeVisible();
-    await guest.getByText('Details and options').click();
+    await expect(guest.getByText('Joined Table 08')).toBeVisible();
+    await guest.getByRole('button', { name: 'Open Tandoori Paneer' }).click();
     await expect(guest.getByText('Allergens: Milk')).toBeVisible();
-    await guest.getByLabel('Variant').selectOption({ index: 1 });
-    await guest.getByRole('button', { name: 'Add to cart preview' }).click();
+    await guest.getByRole('radio', { name: /Large/ }).check();
+    await guest.getByRole('button', { name: /^Add to order/ }).click();
+    await guest.getByRole('button', { name: /View cart/ }).click();
     await expect(guest.getByText(/Estimated total.*400/)).toBeVisible();
     await expect(
-      guest.getByText(/Order submission becomes available in Phase 2/),
+      guest.getByText(/Order submission is not available yet/),
     ).toBeVisible();
 
     let revision = 0;
@@ -552,7 +550,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       await expect(
         guest.getByRole('heading', { name: 'Tandoori Paneer' }),
       ).toBeVisible();
-      await expect(guest.locator('.menu-photo')).toHaveJSProperty(
+      await expect(guest.locator('.menu-photo img')).toHaveJSProperty(
         'complete',
         true,
       );
@@ -560,6 +558,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
       if (info.project.name === 'desktop') await accessibility(guest);
       await capture(guest, info, 'customer-' + item.id);
     }
+    await tableCard.click();
     await staff
       .getByText('QR security (only if compromised)', { exact: true })
       .click();
@@ -587,7 +586,7 @@ test('four Phase 1 shells complete a live API and database workflow', async ({
     await capture(kitchen, info, 'kitchen-display');
     await kitchen.getByRole('button', { name: 'Sign out' }).click();
     await expect(
-      kitchen.getByRole('heading', { name: 'Staff sign in' }),
+      kitchen.getByRole('heading', { name: 'Kitchen sign in' }),
     ).toBeVisible();
   } finally {
     await backend.close();
@@ -888,6 +887,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     } finally {
       resumeCapabilities();
     }
+    await page.getByRole('button', { name: 'Enter table PIN' }).click();
     await page.getByLabel('Temporary guest PIN').fill(pin);
     const admitted = page.waitForResponse((response) =>
       response.url().endsWith('/v1/public/guests/join'),
@@ -899,19 +899,16 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     await page.getByRole('button', { name: 'हिन्दी' }).click();
     await expect(page.getByText('कार्ट', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'English', exact: true }).click();
-    await page.getByText('Details and options').click();
     await page
-      .getByLabel('Variant', { exact: true })
-      .selectOption({ index: 1 });
+      .getByRole('button', { name: /^Open / })
+      .first()
+      .click();
+    await page.getByRole('radio', { name: /Large/ }).check();
     await page.getByRole('checkbox', { name: /Mint/ }).check();
-    await page.getByLabel('Quantity', { exact: true }).fill('2');
-    await page.getByLabel('Special instructions').fill('No garnish');
-    await page
-      .getByRole('button', { name: 'Add to cart', exact: true })
-      .click();
-    await page
-      .getByRole('button', { name: 'Review order', exact: true })
-      .click();
+    await page.getByRole('button', { name: /^Add one / }).click();
+    await page.getByLabel('Cooking instructions').fill('No garnish');
+    await page.getByRole('button', { name: /^Add to order/ }).click();
+    await page.getByRole('button', { name: /View cart/ }).click();
     await expect(page.getByText(/Order total.*620/)).toBeVisible();
     await reflow(page);
 
@@ -926,11 +923,9 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     ).toBeVisible();
 
     backend.dropNextOrderResponse();
-    await page
-      .getByRole('button', { name: 'Place order', exact: true })
-      .click();
+    await page.getByRole('button', { name: /^Send to kitchen/ }).click();
     await expect(
-      page.getByRole('button', { name: 'Retry same order' }),
+      page.getByRole('button', { name: /^Retry same order/ }),
     ).toBeEnabled();
     await expect(page.getByText(/Order received · DF-/)).toHaveCount(0);
     const confirmed = page.waitForResponse(
@@ -938,7 +933,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
         response.url().endsWith('/v1/public/guests/orders') &&
         response.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Retry same order' }).click();
+    await page.getByRole('button', { name: /^Retry same order/ }).click();
     const order = phase1Endpoints.orderSubmission.response.parse(
       await (await confirmed).json(),
     );
@@ -972,6 +967,7 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     await expect(
       page.getByText('Order received · ' + order.reference),
     ).toBeVisible();
+    const track = page.getByRole('status').filter({ hasText: order.reference });
     await expect(
       kitchen.getByRole('article', { name: 'Order ' + order.reference }),
     ).toBeVisible({ timeout: 15000 });
@@ -1107,15 +1103,16 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
       .getByRole('button', { name: 'Mark item served' })
       .click();
     await expect(
-      page.getByText(order.reference + ' · Served', { exact: true }),
-    ).toBeVisible({ timeout: 16000 });
+      track.getByRole('listitem').filter({ hasText: 'Served' }),
+    ).toHaveAttribute('aria-current', 'step', { timeout: 16000 });
+    await page.getByRole('button', { name: /^Table service/ }).click();
 
     const water = page.waitForResponse(
       (response) =>
         response.url().endsWith('/v1/public/guests/service-requests') &&
         response.request().method() === 'POST',
     );
-    await page.getByRole('button', { name: 'Water', exact: true }).click();
+    await page.getByRole('button', { name: /^Request water/ }).click();
     const requested = phase1Endpoints.requestService.response.parse(
       await (await water).json(),
     );
@@ -1166,9 +1163,9 @@ test('Phase 2 persists a QR order through kitchen and service with safe retries'
     await service
       .getByRole('button', { name: 'Complete request', exact: true })
       .click();
-    await expect(page.getByText('Water · Completed')).toBeVisible({
-      timeout: 20000,
-    });
+    await expect(
+      page.getByRole('button', { name: /^Request water.*Completed/ }),
+    ).toBeVisible({ timeout: 20000 });
     const bill = await call(
       'requestService',
       undefined,

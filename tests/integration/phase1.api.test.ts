@@ -129,7 +129,11 @@ async function request<K extends Phase1Operation>(
 }
 
 async function migrate() {
-  for (const name of ['0001_foundation', '0002_phase1']) {
+  for (const name of [
+    '0001_foundation',
+    '0002_phase1',
+    '0008_workspace_discovery',
+  ]) {
     const sql = await readFile(
       new URL(`../../infrastructure/migrations/${name}.sql`, import.meta.url),
       'utf8',
@@ -230,6 +234,7 @@ beforeAll(async () => {
     [founderEmail, await hashPassword(passphrase), digest(setupCode)],
   );
   const runtime: Runtime = {
+    workspaceDiscovery: true,
     run: roleRun('dineflow_runtime'),
     lookup: roleRun('dineflow_lookup'),
     key,
@@ -321,6 +326,24 @@ afterAll(async () => {
   await runtimePool?.end();
   await lookupPool?.end();
   await pool?.end();
+});
+
+it('discovers only the locations granted to the authenticated staff identity', async () => {
+  await request('staffWorkspaces', { error: [401, 'AUTHENTICATION_REQUIRED'] });
+  await request('staffWorkspaces', {
+    token: founder,
+    error: [403, 'FORBIDDEN'],
+  });
+  const ownerLocations = await request('staffWorkspaces', { token: owner });
+  expect(ownerLocations.items.map((item) => item.branchId).sort()).toEqual(
+    [a.branch, branchB].sort(),
+  );
+  const managerLocations = await request('staffWorkspaces', { token: manager });
+  expect(managerLocations.items).toMatchObject([
+    { restaurantId: a.id, branchId: a.branch, roles: ['manager'] },
+  ]);
+  const otherLocations = await request('staffWorkspaces', { token: second });
+  expect(otherLocations.items.map((item) => item.restaurantId)).toEqual([b.id]);
 });
 
 it('requires a founder factor, rejects OTP/challenge replay and revokes authenticated sessions', async () => {

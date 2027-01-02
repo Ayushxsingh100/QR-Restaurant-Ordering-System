@@ -13,6 +13,7 @@ import type { Output, Scope } from './api.ts';
 import { Auth } from './Auth.tsx';
 import type { AccountTools } from './Auth.tsx';
 import { ContextPicker, initialWorkspace } from './Restaurant.tsx';
+import { useWorkspaces, WorkspaceChoices } from './WorkspaceDiscovery.tsx';
 import {
   ErrorNotice,
   Field,
@@ -26,7 +27,8 @@ import {
 import { usePolling } from './poll.ts';
 import { resolveWorkspaceTemplate } from './BusinessDesign.tsx';
 import { DesignButton, StatusDot, kitchenLateMinutes } from './design-v2.tsx';
-import './kitchen-v2.css';
+import { DishThumb } from './thumb.tsx';
+import './kitchen.css';
 
 const Notifications = lazy(() => import('./Notifications.tsx'));
 const OrderFeed = lazy(() => import('./OrderFeed.tsx'));
@@ -39,6 +41,7 @@ const copy = {
     past: ['is now cooking', 'is ready to serve', 'is served', 'was refused'],
     all: 'All stations',
     station: 'Station',
+    priority: 'Priority',
     other: 'हिन्दी',
     soundOn: 'Sound on',
     soundOff: 'Sound off',
@@ -66,7 +69,8 @@ const copy = {
     partial: 'Some dishes changed. Check the order before trying again.',
     error: 'Could not update the order. Please try again.',
     readError: 'Could not load orders. Retrying…',
-    offline: 'You’re offline. Reconnect to see new orders.',
+    offline: 'You’re offline. The visible tickets may be out of date.',
+    reconnected: 'Connection restored. Tickets are up to date.',
     more: 'More kitchen options',
     history: 'Order history',
     recovery: 'Recovery options',
@@ -84,6 +88,7 @@ const copy = {
     past: ['अब बन रहा है', 'परोसने को तैयार', 'परोस दिया गया', 'मना किया गया'],
     all: 'सभी स्टेशन',
     station: 'स्टेशन',
+    priority: 'प्राथमिकता',
     other: 'English',
     soundOn: 'आवाज़ चालू',
     soundOff: 'आवाज़ बंद',
@@ -111,7 +116,8 @@ const copy = {
     partial: 'कुछ व्यंजन बदले हैं। फिर से कोशिश करने से पहले ऑर्डर देखें।',
     error: 'ऑर्डर बदल नहीं सका। फिर से कोशिश करें।',
     readError: 'ऑर्डर लोड नहीं हो सके। फिर से कोशिश हो रही है…',
-    offline: 'आप ऑफ़लाइन हैं। नए ऑर्डर देखने के लिए कनेक्ट करें।',
+    offline: 'आप ऑफ़लाइन हैं। दिख रहे ऑर्डर पुराने हो सकते हैं।',
+    reconnected: 'कनेक्शन वापस आ गया। ऑर्डर अपडेट हो गए हैं।',
     more: 'रसोई के अन्य विकल्प',
     history: 'पिछले ऑर्डर',
     recovery: 'रिकवरी विकल्प',
@@ -200,31 +206,35 @@ function Ticket({
   return (
     <article
       className="k2-ticket"
+      data-state={late ? 'late' : ['new', 'cooking', 'ready'][actionStage]}
       aria-label={'Order ' + order.reference}
       data-order-version={order.version}
     >
       <header className="k2-ticket-header">
-        <h2>{order.tableLabel}</h2>
         <div>
-          <time dateTime={order.createdAt}>
-            {minutes} {translate.minutes}
-          </time>
-          <p className={late ? 'k2-late' : ''}>
-            <StatusDot state={late ? 'late' : actionStage} />
-            {late ? translate.late : translate.states[actionStage]}
-          </p>
+          <h2>{order.tableLabel}</h2>
+          <small>{order.reference}</small>
         </div>
+        <time dateTime={order.createdAt}>
+          <b>{minutes}</b> {translate.minutes}
+        </time>
+        <p className={late ? 'k2-late' : ''}>
+          <StatusDot state={late ? 'late' : actionStage} />
+          {late ? translate.late : translate.states[actionStage]}
+          {order.priority && <span> · {translate.priority}</span>}
+        </p>
       </header>
       <ul className="k2-lines">
         {lines.map((line) => (
-          <li key={line.id}>
-            <strong>{line.quantity}</strong>
+          <li key={line.id} data-status={line.status}>
+            <DishThumb url={line.imageUrl} size={64} eager />
+            <strong>{line.quantity}×</strong>
             <div>
               <b>{line.name}</b>
               {line.choices.length > 0 && (
                 <small>{line.choices.join(' · ')}</small>
               )}
-              {line.instructions && <small>{line.instructions}</small>}
+              {line.instructions && <em>{line.instructions}</em>}
             </div>
           </li>
         ))}
@@ -304,7 +314,7 @@ function KitchenBoard({
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
-  changeLocation: (scope: Scope) => void;
+  changeLocation: () => void;
 }) {
   const [lang, setLanguage] = useState<Language>('en');
   const [themeOverride, setDark] = useState<boolean>();
@@ -413,9 +423,12 @@ function KitchenBoard({
     ['submitted', 'accepted', 'in_progress', 'ready'].includes(status),
   );
   const stations = [
-    ...new Set(all.flatMap((order) => order.lines.map((line) => line.station))),
+    ...new Set([
+      ...(station ? [station] : []),
+      ...all.flatMap((order) => order.lines.map((line) => line.station)),
+    ]),
   ].sort();
-  const selectedStation = stations.includes(station) ? station : '';
+  const selectedStation = station;
   const filtered = all.filter(
     (order) =>
       !selectedStation ||
@@ -426,9 +439,11 @@ function KitchenBoard({
     .sort(
       (a, b) =>
         stage(a.status) - stage(b.status) ||
+        Number(b.priority) - Number(a.priority) ||
         a.createdAt.localeCompare(b.createdAt),
     );
   const totals = new Map<string, number>();
+  const photos = new Map<string, string | null | undefined>();
   for (const order of filtered)
     if (stage(order.status) < 2)
       for (const line of order.lines)
@@ -436,8 +451,10 @@ function KitchenBoard({
           (!selectedStation || line.station === selectedStation) &&
           line.status !== 'voided' &&
           line.status !== 'served'
-        )
+        ) {
           totals.set(line.name, (totals.get(line.name) ?? 0) + line.quantity);
+          photos.set(line.name, line.imageUrl);
+        }
 
   async function withProgress(task: () => Promise<void>) {
     if (working.current) return false;
@@ -573,7 +590,7 @@ function KitchenBoard({
         translate={t}
         station={selectedStation}
         role={role}
-        busy={busy || !online}
+        busy={busy || !online || request.disconnected}
         change={change}
       />
     );
@@ -666,7 +683,9 @@ function KitchenBoard({
               </DesignButton>
               <details>
                 <summary>{t.switch}</summary>
-                <ContextPicker onSelect={changeLocation} initial={scope} />
+                <DesignButton onClick={changeLocation}>
+                  Choose a location
+                </DesignButton>
               </details>
               <DesignButton onClick={tools.recovery}>{t.recovery}</DesignButton>
               <Field
@@ -697,7 +716,12 @@ function KitchenBoard({
           {t.offline}
         </p>
       )}
-      {request.error != null && (
+      {online && request.reconnected && (
+        <p role="status" className="k2-warning">
+          {t.reconnected}
+        </p>
+      )}
+      {online && request.disconnected && (
         <div role="alert" className="k2-warning">
           {t.readError}{' '}
           <DesignButton onClick={request.reload}>{t.retry}</DesignButton>
@@ -773,6 +797,7 @@ function KitchenBoard({
                   .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
                   .map(([name, count]) => (
                     <li key={name}>
+                      <DishThumb url={photos.get(name)} size={44} eager />
                       <span>{name}</span>
                       <strong>{count}</strong>
                     </li>
@@ -790,7 +815,7 @@ function KitchenBoard({
           {notice && notice.operations.length > 0 && (
             <DesignButton
               onClick={() => undo(notice)}
-              disabled={busy || !online}
+              disabled={busy || !online || request.disconnected}
             >
               {t.undo}
             </DesignButton>
@@ -831,7 +856,9 @@ function AuthorizedBoard({
     <Panel title="Open a kitchen location">
       <ReadStatus {...request} />
       {request.error != null && (
-        <ContextPicker onSelect={props.changeLocation} initial={scope} />
+        <button type="button" onClick={props.changeLocation}>
+          Choose another location
+        </button>
       )}
       <div className="live-actions">
         <button type="button" onClick={props.tools.recovery}>
@@ -878,6 +905,7 @@ function KitchenWorkspace({
   automation,
   business,
   undoAvailable,
+  workspaceDiscovery,
 }: {
   token: string;
   tools: AccountTools;
@@ -885,8 +913,16 @@ function KitchenWorkspace({
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
+  workspaceDiscovery: boolean;
 }) {
-  const [scope, select] = useState<Scope | undefined>(initialWorkspace);
+  const legacyLink = initialWorkspace();
+  const workspaces = useWorkspaces(
+    token,
+    'kitchen',
+    workspaceDiscovery,
+    legacyLink,
+  );
+  const { scope } = workspaces;
   return scope && ordering ? (
     <AuthorizedBoard
       key={scope.restaurantId + scope.branchId}
@@ -896,12 +932,16 @@ function KitchenWorkspace({
       automation={automation}
       business={business}
       undoAvailable={undoAvailable}
-      changeLocation={select}
+      changeLocation={workspaces.switchWorkspace}
     />
   ) : (
     <div className="live-form">
       <Panel title="Open a kitchen location">
-        <ContextPicker onSelect={select} />
+        <WorkspaceChoices
+          workspaces={workspaces}
+          requestedLocation={legacyLink}
+        />
+        {workspaces.legacy && <ContextPicker onSelect={workspaces.select} />}
         <div className="live-actions">
           <button type="button" onClick={tools.recovery}>
             Recovery options
@@ -921,11 +961,13 @@ export default function KitchenApp({
   automation,
   business,
   undoAvailable,
+  workspaceDiscovery,
 }: {
   ordering: boolean;
   automation: boolean;
   business: boolean;
   undoAvailable: boolean;
+  workspaceDiscovery: boolean;
 }) {
   return (
     <Auth surface="kitchen" inlineTools>
@@ -937,6 +979,7 @@ export default function KitchenApp({
           automation={automation}
           business={business}
           undoAvailable={undoAvailable}
+          workspaceDiscovery={workspaceDiscovery}
         />
       )}
     </Auth>

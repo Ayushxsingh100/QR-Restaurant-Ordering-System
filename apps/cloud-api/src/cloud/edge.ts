@@ -17,6 +17,7 @@ const forwardedHeaders = [
   'idempotency-key',
   'sec-fetch-site',
   'x-dineflow-branch',
+  'x-dineflow-media',
 ];
 const responseHeaders = [
   'cache-control',
@@ -60,6 +61,7 @@ function readPayload(request: Request, limit: number) {
 export function edgeHandler(
   getApp: () => Promise<Awaited<ReturnType<typeof buildApp>>>,
   gatewayKey: string,
+  revision?: string,
 ) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(gatewayKey))
     throw new Error('Configure a separate DineFlow gateway key');
@@ -103,6 +105,8 @@ export function edgeHandler(
         ...(payload ? { payload } : {}),
       });
       const output = new Headers();
+      if (revision && (path === '/health/ready' || path === '/v1/capabilities'))
+        output.set('X-DineFlow-Release', revision);
       for (const name of responseHeaders) {
         const value = result.headers[name];
         if (typeof value === 'string') output.set(name, value);

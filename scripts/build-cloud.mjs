@@ -10,6 +10,9 @@ const output = join(root, 'dist', 'cloud');
 const edge = join(output, 'supabase', 'functions', 'dineflow');
 const pages = join(output, 'pages');
 const project = process.env.DINEFLOW_SUPABASE_PROJECT ?? '';
+const revision = process.env.DINEFLOW_RELEASE_SHA;
+if (revision !== undefined && !/^[a-f0-9]{40}$/.test(revision))
+  throw new Error('DINEFLOW_RELEASE_SHA must be the full Git commit SHA');
 if (project && !/^[a-z0-9]{20}$/.test(project))
   throw new Error(
     'DINEFLOW_SUPABASE_PROJECT must be a Supabase project reference',
@@ -26,7 +29,9 @@ await build({
       'let handler;',
       'Deno.serve(async (request) => {',
       'const { createSupabaseHandler } = await import("./apps/cloud-api/src/cloud/supabase.ts");',
-      'handler ??= createSupabaseHandler(Deno.env.toObject());',
+      'handler ??= createSupabaseHandler(Deno.env.toObject(), ' +
+        (JSON.stringify(revision) ?? 'undefined') +
+        ');',
       'return handler(request);',
       '});',
     ].join('\n'),
@@ -108,6 +113,20 @@ await writeFile(
     '/restaurant /restaurant/ 308',
     '/kitchen /kitchen/ 308',
     '/founder /founder/ 308',
+    '/product /index.html 200',
+    '/features /index.html 200',
+    '/how-it-works /index.html 200',
+    '/try-demo /index.html 200',
+    '/demo /index.html 200',
+    '/contact /index.html 200',
+    '/sign-in /index.html 200',
+    '/sign-in/* /index.html 200',
+    '/invite /index.html 200',
+    '/forgot-password /index.html 200',
+    '/reset-password /index.html 200',
+    '/verify /index.html 200',
+    '/workspace /index.html 200',
+    '/setup /index.html 200',
     '',
   ].join('\n'),
 );

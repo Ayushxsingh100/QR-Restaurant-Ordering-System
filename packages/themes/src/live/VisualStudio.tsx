@@ -1,5 +1,5 @@
 import { contrast } from '../frontend/contrast.ts';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Layers3, Monitor, Smartphone, Tablet, Paintbrush } from 'lucide-react';
 import { defaultVisualTheme, visualThemeConfig } from '@dineflow/contracts';
 import { api } from './api.ts';
@@ -15,6 +15,8 @@ import {
   useTask,
   value,
 } from './ui.tsx';
+import './guest.css';
+import './studio.css';
 import { downloadText } from './BusinessDesign.tsx';
 import VisualLayout from './menu/VisualLayout.tsx';
 import { Photo } from '../frontend/primitives.tsx';
@@ -23,6 +25,7 @@ import { themeName } from './themeMetadata.ts';
 type Release = Output<'visualHistory'>['items'][number];
 type Config = Release['config'];
 type Section = Config['sections'][number];
+type Target = { id: string; name: string };
 const sections: Section[] = [
   'welcome',
   'banner',
@@ -77,16 +80,18 @@ const defaults: Config = {
 function ThemeAssignment({
   token,
   current,
+  target,
 }: {
   token: string;
   current: Release;
+  target: Target | undefined;
 }) {
   const [scope, setScope] = useState<{
     restaurantId: string;
     branchId: string;
   }>();
   const [revision, setRevision] = useState<number>();
-  const [tenantId, setTenantId] = useState('');
+  const [tenantId, setTenantId] = useState(target?.id ?? '');
   const [search, setSearch] = useState('');
   const [branchId, setBranchId] = useState('');
   const [manual, setManual] = useState(false);
@@ -129,7 +134,7 @@ function ThemeAssignment({
               (selected.branchId ? read.branch : read.restaurant)?.revision ??
                 0,
             );
-          }, 'Assignment scope loaded.');
+          }, 'Review the restaurant and location, then assign this version.');
         } else
           void task.run(async () => {
             try {
@@ -204,7 +209,13 @@ function ThemeAssignment({
             {tenantId &&
               !directory.data?.items.some(
                 (tenant) => tenant.id === tenantId,
-              ) && <option value={tenantId}>Selected restaurant</option>}
+              ) && (
+                <option value={tenantId}>
+                  {tenantId === target?.id
+                    ? target.name
+                    : 'Selected restaurant'}
+                </option>
+              )}
             {directory.data?.items
               .filter((tenant) => !tenant.archived)
               .map((tenant) => (
@@ -237,7 +248,7 @@ function ThemeAssignment({
       <div className="live-actions">
         <button disabled={task.busy}>
           {revision === undefined
-            ? 'Load assignment scope'
+            ? 'Review assignment'
             : 'Assign selected version'}
         </button>
         {revision !== undefined && (
@@ -267,7 +278,15 @@ function ThemeAssignment({
   );
 }
 
-export default function VisualStudio({ token }: { token: string }) {
+export default function VisualStudio({
+  token,
+  target,
+  onDirtyChange,
+}: {
+  token: string;
+  onDirtyChange: (dirty: boolean) => void;
+  target?: Target | undefined;
+}) {
   const [cursor, setCursor] = useState<string>();
   const library = useRead(
     (signal) =>
@@ -277,6 +296,7 @@ export default function VisualStudio({ token }: { token: string }) {
   const [selected, setSelected] = useState<Release>();
   const [historyCursor, setHistoryCursor] = useState<string>();
   const versions = useRef<HTMLDetailsElement>(null);
+  const settings = useRef<HTMLDetailsElement>(null);
   const history = useRead(
     (signal) =>
       selected
@@ -306,6 +326,28 @@ export default function VisualStudio({ token }: { token: string }) {
   const [device, setDevice] = useState('mobile');
   const task = useTask();
   const config = frames.current;
+  const dirty =
+    name !== (selected?.name ?? 'Menu look') ||
+    base !==
+      (selected
+        ? selected.base.themeId + '@' + selected.base.version
+        : 'modern-minimal@1') ||
+    exclusive !== (selected?.exclusiveRestaurantId ?? '') ||
+    JSON.stringify(visualThemeConfig.parse(config)) !==
+      JSON.stringify(visualThemeConfig.parse(selected?.config ?? defaults));
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+  }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    if (!dirty) return;
+    const confirmLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', confirmLeave);
+    return () => window.removeEventListener('beforeunload', confirmLeave);
+  }, [dirty]);
   function edit(next: Config) {
     setFrames((old) => ({
       past: [...old.past.slice(-29), old.current],
@@ -314,6 +356,11 @@ export default function VisualStudio({ token }: { token: string }) {
     }));
   }
   function choose(release?: Release, duplicate = false) {
+    if (
+      task.busy ||
+      (dirty && !window.confirm('Discard your unsaved theme changes?'))
+    )
+      return;
     setSelected(duplicate ? undefined : release);
     setHistoryCursor(undefined);
     setName(release ? release.name + (duplicate ? ' copy' : '') : 'Menu look');
@@ -354,6 +401,7 @@ export default function VisualStudio({ token }: { token: string }) {
   function selectComponent(section: Section) {
     setComponent(section);
     setStudioPanel('design');
+    if (settings.current) settings.current.open = true;
   }
   function wrapBlocks(blocks: Record<Section, import('react').ReactNode>) {
     const selectable = (section: Section) => (
@@ -384,9 +432,25 @@ export default function VisualStudio({ token }: { token: string }) {
       <header className="studio-title">
         <div>
           <h2>Menu look</h2>
-          {selected && (
+          <p role="status">
+            {selected
+              ? selected.name +
+                ' · Version ' +
+                selected.version +
+                ' · ' +
+                {
+                  draft: 'Saved draft',
+                  published: 'Published',
+                  archived: 'Archived',
+                  withdrawn: 'Withdrawn',
+                }[selected.status]
+              : 'New theme'}
+            {dirty && ' · Unsaved changes'}
+          </p>
+          {target && (
             <p>
-              {selected.name} · Version {selected.version} · {selected.status}
+              Assignment target: {target.name}. Select a published version to
+              review its assignment.
             </p>
           )}
         </div>
@@ -438,22 +502,21 @@ export default function VisualStudio({ token }: { token: string }) {
             className="live-primary"
             disabled={task.busy || !library.data || !name.trim() || !base}
           >
-            Save <span className="sr-only">visual draft</span>
+            Save visual draft
           </button>
+          {selected?.status === 'draft' && dirty && (
+            <span className="live-muted">Save edits before publishing.</span>
+          )}
           {selected?.status === 'draft' && (
             <Confirm
               text="Publish visual version"
-              disabled={
-                task.busy ||
-                JSON.stringify(config) !== JSON.stringify(selected.config) ||
-                name !== selected.name ||
-                base !== selected.base.themeId + '@' + selected.base.version
-              }
+              disabled={task.busy || dirty}
               action={() => release('publish')}
             />
           )}
         </div>
       </header>
+      <TaskStatus task={task} />
       <ReadStatus {...library} />
       <div className="live-studio-grid">
         <div className="live-form studio-inspector">
@@ -714,7 +777,7 @@ export default function VisualStudio({ token }: { token: string }) {
             </ul>
           </details>
 
-          <details className="v2-look-advanced">
+          <details className="v2-look-advanced" ref={settings}>
             <summary>Theme settings</summary>
             <h3>
               <Paintbrush size={16} aria-hidden="true" /> Properties
@@ -794,10 +857,13 @@ export default function VisualStudio({ token }: { token: string }) {
                 {component && <strong>{componentNames[component]}</strong>}
                 <div className="live-grid">
                   {Object.entries(choices)
+                    // Stored values without a visible effect are kept, not shown.
                     .filter(
                       ([property]) =>
-                        !component ||
-                        sectionSettings[component].includes(property),
+                        property !== 'checkout' &&
+                        property !== 'scheme' &&
+                        (!component ||
+                          sectionSettings[component].includes(property)),
                     )
                     .map(([property, options]) => (
                       <Select
@@ -808,9 +874,16 @@ export default function VisualStudio({ token }: { token: string }) {
                           edit({ ...config, [property]: e.currentTarget.value })
                         }
                       >
-                        {options.map((option) => (
-                          <option key={option}>{option}</option>
-                        ))}
+                        {options
+                          .filter(
+                            (option) =>
+                              property !== 'navigation' ||
+                              option !== 'menu' ||
+                              config.navigation === 'menu',
+                          )
+                          .map((option) => (
+                            <option key={option}>{option}</option>
+                          ))}
                       </Select>
                     ))}
                 </div>
@@ -914,7 +987,6 @@ export default function VisualStudio({ token }: { token: string }) {
                 />
               </div>
             </details>
-            <TaskStatus task={task} />
             {selected && (
               <div className="live-actions">
                 {selected.status !== 'withdrawn' && (
@@ -931,71 +1003,97 @@ export default function VisualStudio({ token }: { token: string }) {
         <div className="live-form studio-canvas">
           <div className={'visual-preview ' + device}>
             <p className="live-muted">Sample menu preview</p>
-            <div
-              className="live-guest visual-preview-frame"
+            <article
+              className="g-app visual-preview-frame"
+              data-layout={config.cards}
               data-visual-header={config.header}
             >
-              <header className="guest-header">
-                <strong>Eleven &amp; Olive</strong>
-                {config.header !== 'centered' && <span>Table 4</span>}
+              <header className="g-header">
+                <span className="g-logo" aria-hidden="true">
+                  E
+                </span>
+                <div className="g-venue">
+                  <h1>Eleven &amp; Olive</h1>
+                  <p>Seasonal kitchen</p>
+                </div>
+                <span className="g-table">Table 4</span>
               </header>
-              {config.navigation !== 'none' && (
+              {config.navigation === 'full' && (
                 <div className="visual-nav">
                   <span>Menu</span>
-                  {config.navigation === 'full' && (
-                    <>
-                      <span>Cart</span>
-                      <span>Contact</span>
-                    </>
-                  )}
+                  <span>Contact</span>
                 </div>
               )}
-              <VisualLayout
-                config={config}
-                blocks={wrapBlocks({
-                  welcome: (
-                    <div className="visual-example-hero">
-                      <div>
+              <div className="g-content">
+                <VisualLayout
+                  config={config}
+                  blocks={wrapBlocks({
+                    welcome: (
+                      <div className="g-welcome">
+                        <h2>Eleven &amp; Olive</h2>
                         <p>Seasonal food, made to share.</p>
                       </div>
-                      <Photo index={0} className="studio-hero-photo" />
-                    </div>
-                  ),
-                  banner: <p className="live-notice">Weekend specials</p>,
-                  categories: (
-                    <div className="v2-preview-categories">
-                      <strong>Small plates</strong>
-                      <span>Mains</span>
-                      <span>Drinks</span>
-                    </div>
-                  ),
-                  filters: (
-                    <span className="v2-preview-search">Search menu</span>
-                  ),
-                  menu: (
-                    <ul className="customer-menu-entries">
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          <strong>Tandoori Paneer</strong>
-                          <span>₹325</span>
-                        </div>
-                      </li>
-                      <li className="customer-dish">
-                        <div className="dish-description">
-                          <strong>Aubergine Chaat</strong>
-                          <span>₹285</span>
-                        </div>
-                      </li>
-                    </ul>
-                  ),
-                  cart: (
-                    <strong className="v2-preview-cart">
-                      Review your order
-                    </strong>
-                  ),
-                })}
-              />
-            </div>
+                    ),
+                    banner: (
+                      <div className="g-banner">
+                        <p>Weekend specials</p>
+                      </div>
+                    ),
+                    categories: (
+                      <div className="g-categories">
+                        <button type="button" aria-current="true" tabIndex={-1}>
+                          Small plates
+                        </button>
+                        <button type="button" tabIndex={-1}>
+                          Mains
+                        </button>
+                      </div>
+                    ),
+                    filters: (
+                      <div className="g-filters">
+                        <span className="g-search">Search dishes</span>
+                      </div>
+                    ),
+                    menu: (
+                      <div className="g-menu">
+                        <section className="g-course">
+                          <h2>Small plates</h2>
+                          <ul>
+                            {(
+                              [
+                                ['Tandoori Paneer', '₹325'],
+                                ['Aubergine Chaat', '₹285'],
+                              ] as const
+                            ).map(([dish, cost], index) => (
+                              <li className="g-dish" key={dish}>
+                                <div className="g-dish-text">
+                                  <h3>{dish}</h3>
+                                  <b>{cost}</b>
+                                </div>
+                                <div className="g-dish-side">
+                                  <span className="g-photo">
+                                    <Photo index={index} />
+                                  </span>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </section>
+                      </div>
+                    ),
+                    cart: (
+                      <span
+                        className="live-primary g-cart-bar"
+                        data-style={config.cart}
+                      >
+                        <span>View cart · 2 items</span>
+                        <span>₹610</span>
+                      </span>
+                    ),
+                  })}
+                />
+              </div>
+            </article>
           </div>
           {selected && (
             <details className="studio-versions" ref={versions}>
@@ -1030,9 +1128,12 @@ export default function VisualStudio({ token }: { token: string }) {
               )}
               {selected.status === 'published' && (
                 <ThemeAssignment
-                  key={selected.themeId + '@' + selected.version}
+                  key={
+                    selected.themeId + '@' + selected.version + ':' + target?.id
+                  }
                   token={token}
                   current={selected}
+                  target={target}
                 />
               )}
             </details>

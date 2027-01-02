@@ -1,21 +1,33 @@
-import { lazy, Suspense } from 'react';
 import { presentationSchema, themeKey } from '@dineflow/theme-engine';
 import { customerThemeCatalogue, emergencyManifest } from '../../catalogue.ts';
 import { studioStarterManifest } from '../../catalogue.ts';
 import { contrast } from '../../frontend/contrast.ts';
 import type { Output } from '../api.ts';
-import { Loading } from '../ui.tsx';
-import type { ThemeBlocks } from './layout.ts';
 
-const views = {
-  [studioStarterManifest.id]: lazy(() => import('./StudioStarter.tsx')),
-  'modern-minimal': lazy(() => import('./Modern.tsx')),
-  'royal-luxury': lazy(() => import('./Royal.tsx')),
-  'traditional-indian': lazy(() => import('./Traditional.tsx')),
-  'fast-food': lazy(() => import('./Fast.tsx')),
-  'cafe-classic': lazy(() => import('./Cafe.tsx')),
-  'urban-dark': lazy(() => import('./Urban.tsx')),
+/*
+ * A compiled theme is a reviewed layout preset. Colours and density arrive from
+ * the published release; ordering behaviour is shared so no theme can break it.
+ * Add a theme by registering its manifest in the catalogue and a preset here,
+ * with any extra styling scoped to `.g-app[data-theme='<id>']` in guest.css.
+ */
+export interface ThemePreset {
+  layout: 'list' | 'grid' | 'compact';
+  headings: 'sans' | 'serif' | 'condensed';
+  scheme?: 'dark';
+}
+const presets: Record<string, ThemePreset> = {
+  [studioStarterManifest.id]: { layout: 'list', headings: 'sans' },
+  'modern-minimal': { layout: 'list', headings: 'sans' },
+  'royal-luxury': { layout: 'list', headings: 'serif' },
+  'traditional-indian': { layout: 'grid', headings: 'serif' },
+  'fast-food': { layout: 'grid', headings: 'condensed' },
+  'cafe-classic': { layout: 'compact', headings: 'serif' },
+  'urban-dark': { layout: 'grid', headings: 'sans', scheme: 'dark' },
 };
+const standard: ThemePreset = { layout: 'list', headings: 'sans' };
+
+export const themePreset = (themeId: string): ThemePreset =>
+  Object.hasOwn(presets, themeId) ? presets[themeId]! : standard;
 
 export function liveTheme(theme: Output<'publicMenu'>['theme']) {
   const key = themeKey(theme.themeId, theme.version);
@@ -34,30 +46,4 @@ export function liveTheme(theme: Output<'publicMenu'>['theme']) {
       ? compiled.id
       : emergencyManifest.id;
   return { themeId, fallback: themeId === emergencyManifest.id };
-}
-
-export function ThemeLayout({
-  themeId,
-  blocks,
-}: {
-  themeId: string;
-  blocks: ThemeBlocks;
-}) {
-  const View = Object.hasOwn(views, themeId)
-    ? views[themeId as keyof typeof views]
-    : undefined;
-  if (!View)
-    return (
-      <>
-        {blocks.hero}
-        {blocks.filters}
-        {blocks.categories}
-        {blocks.menu}
-      </>
-    );
-  return (
-    <Suspense fallback={<Loading label="Loading menu design" />}>
-      <View blocks={blocks} />
-    </Suspense>
-  );
 }

@@ -3,6 +3,7 @@ import { api } from './api.ts';
 import type { Body, Output, Scope } from './api.ts';
 import { usePolling } from './poll.ts';
 import { kitchenLateMinutes } from './design-v2.tsx';
+import { DishThumb } from './thumb.tsx';
 import {
   Field,
   form,
@@ -69,6 +70,7 @@ function Card({
   scope,
   refresh,
   now,
+  stale,
 }: {
   order: Order;
   role: StaffRole;
@@ -78,6 +80,7 @@ function Card({
   scope: Scope;
   refresh: () => void;
   now: number;
+  stale: boolean;
 }) {
   const task = useTask();
   const [reasonFor, setReasonFor] = useState<'reject' | 'cancel'>();
@@ -90,6 +93,7 @@ function Card({
     order.status !== 'ready' &&
     now - Date.parse(order.createdAt) >= kitchenLateMinutes * 60 * 1000;
   function action(next: Action, reason?: string) {
+    if (stale || task.busy) return;
     void task.run(async () => {
       try {
         await api('orderAction', {
@@ -108,6 +112,7 @@ function Card({
     });
   }
   function item(id: string, next: ItemAction) {
+    if (stale || task.busy) return;
     void task.run(async () => {
       try {
         await api('kitchenTicketProcessing', {
@@ -120,9 +125,19 @@ function Card({
       }
     });
   }
+  const state = overdue
+    ? 'late'
+    : order.status === 'submitted'
+      ? 'new'
+      : order.status === 'ready'
+        ? 'ready'
+        : active
+          ? 'cooking'
+          : 'served';
   return (
     <article
       className={'live-ticket' + (overdue ? ' live-ticket-overdue' : '')}
+      data-state={state}
       aria-label={'Order ' + order.reference}
     >
       <header>
@@ -131,27 +146,30 @@ function Card({
           <span className="ticket-reference">{order.reference}</span>
         </div>
         <div>
-          <strong>{states[order.status]}</strong>
-          <p>
+          <p className="ticket-age">
             {active ? (
               <Age timestamp={order.createdAt} now={now} />
             ) : (
               new Date(order.createdAt).toLocaleString()
             )}
           </p>
+          <strong className="df-status" data-state={state}>
+            {states[order.status]}
+          </strong>
         </div>
       </header>
       {(order.priority || overdue) && (
         <p className="live-ticket-flag">
           {order.priority ? 'Priority ' : ''}
-          {overdue ? 'Overdue' : ''}
+          {overdue ? 'Overdue. Nobody has finished this order.' : ''}
         </p>
       )}
       <ul className="live-ticket-items">
         {order.lines
           .filter((line) => !station || line.station === station)
           .map((line) => (
-            <li key={line.id}>
+            <li key={line.id} data-status={line.status}>
+              <DishThumb url={line.imageUrl} size={56} eager />
               <div>
                 <strong>
                   {line.quantity} × {line.name}
@@ -175,7 +193,7 @@ function Card({
                 <div className="live-actions">
                   {prepares && line.status === 'queued' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'prepare')}
                     >
                       Start preparation
@@ -183,7 +201,7 @@ function Card({
                   )}
                   {prepares && line.status === 'preparing' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'ready')}
                     >
                       Mark ready
@@ -191,7 +209,7 @@ function Card({
                   )}
                   {!kitchen && serves && line.status === 'ready' && (
                     <button
-                      disabled={task.busy}
+                      disabled={task.busy || stale}
                       onClick={() => item(line.id, 'serve')}
                     >
                       Mark item served
@@ -207,12 +225,15 @@ function Card({
           <>
             <button
               className="live-primary"
-              disabled={task.busy}
+              disabled={task.busy || stale}
               onClick={() => action('accept')}
             >
               Accept order
             </button>
-            <button disabled={task.busy} onClick={() => setReasonFor('reject')}>
+            <button
+              disabled={task.busy || stale}
+              onClick={() => setReasonFor('reject')}
+            >
               Reject order
             </button>
           </>
@@ -220,13 +241,16 @@ function Card({
         {!kitchen &&
           management &&
           ['submitted', 'accepted', 'in_progress'].includes(order.status) && (
-            <button disabled={task.busy} onClick={() => setReasonFor('cancel')}>
+            <button
+              disabled={task.busy || stale}
+              onClick={() => setReasonFor('cancel')}
+            >
               Cancel order
             </button>
           )}
         {!kitchen && management && active && (
           <button
-            disabled={task.busy}
+            disabled={task.busy || stale}
             aria-pressed={order.priority}
             onClick={() => action('priority')}
           >
@@ -236,7 +260,7 @@ function Card({
         {!kitchen && serves && order.status === 'ready' && (
           <button
             className="live-primary"
-            disabled={task.busy}
+            disabled={task.busy || stale}
             onClick={() => action('serve')}
           >
             Serve entire order
@@ -253,7 +277,7 @@ function Card({
         >
           <Field label="Reason" name="reason" required maxLength={240} />
           <div className="live-actions">
-            <button className="live-danger" disabled={task.busy}>
+            <button className="live-danger" disabled={task.busy || stale}>
               {labels[reasonFor]}
             </button>
             <button type="button" onClick={() => setReasonFor(undefined)}>
@@ -376,6 +400,7 @@ export default function OrderFeed({
         scope={scope}
         refresh={request.reload}
         now={now}
+        stale={request.disconnected}
       />
     );
   }
@@ -436,6 +461,9 @@ export default function OrderFeed({
             )}
             {!kitchen && (
               <>
+                {initialTable && (
+                  <input type="hidden" name="tableId" value={initialTable} />
+                )}
                 <Select label="Status filter" name="status">
                   <option value="">All statuses</option>
                   {Object.entries(states).map(([value, label]) => (
@@ -444,11 +472,6 @@ export default function OrderFeed({
                     </option>
                   ))}
                 </Select>
-                <Field
-                  label="Table ID filter"
-                  name="tableId"
-                  defaultValue={initialTable}
-                />
                 <Field label="From date" name="from" type="date" />
                 <Field label="Before date" name="until" type="date" />
               </>
@@ -460,16 +483,18 @@ export default function OrderFeed({
       <p
         role="status"
         className={
-          request.error || notice || !kitchen
-            ? 'live-kitchen-status'
+          request.disconnected || request.reconnected || notice
+            ? 'live-notice'
             : 'sr-only'
         }
       >
         {request.pending
           ? 'Loading orders…'
-          : request.error
-            ? 'Connection interrupted. Retrying automatically.'
-            : 'Order connection verified'}
+          : request.disconnected
+            ? 'Order updates are paused. The visible orders may be out of date. Retrying automatically.'
+            : request.reconnected
+              ? 'Connection restored. Orders are up to date.'
+              : 'Order connection verified'}
         {notice ? ' · ' + notice : ''}
       </p>
       <ReadStatus {...request} />
@@ -480,7 +505,7 @@ export default function OrderFeed({
             : 'No matching order history.'}
         </p>
       )}
-      {kitchen && filters.view === 'active' ? (
+      {role !== 'waiter' && filters.view === 'active' ? (
         <div className="queue-lanes">
           {lanes.map(({ title, orders }) => (
             <section key={title} className="queue-lane" aria-label={title}>

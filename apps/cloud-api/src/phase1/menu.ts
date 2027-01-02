@@ -1,3 +1,4 @@
+import { photoSigner } from './photos.ts';
 import type {
   menuCategory,
   menuItem,
@@ -374,8 +375,16 @@ export const menuHandlers: Handlers<
     return authorized(ctx, async ({ db }) => {
       requireStandalone((await readRestaurant(db)).mode);
       const { revision } = await menuClock(db, false);
+      const listed = await itemsIn(db, ctx.query.cursor, ctx.query.limit);
+      const sign = await photoSigner(db);
       return {
-        ...(await itemsIn(db, ctx.query.cursor, ctx.query.limit)),
+        ...listed,
+        ...(sign && {
+          items: listed.items.map((item) => ({
+            ...item,
+            imageUrl: sign(item.imageId),
+          })),
+        }),
         revision,
         categories: await categoriesIn(db, false),
       };

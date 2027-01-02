@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { api, ApiError, mediaUrl } from './api.ts';
 import type { Output, Scope } from './api.ts';
@@ -116,40 +116,55 @@ export default function QrCard({
     setStatus('Active QR');
   }
 
+  function preview() {
+    void task.run(async () => {
+      setCard(undefined);
+      setStatus('Status unchecked');
+      try {
+        await receive(await api('getQr', { token, params }));
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'NOT_FOUND')
+          setStatus('No retrievable active QR');
+        else throw error;
+      }
+    });
+  }
+  useEffect(() => {
+    if (table.active) preview();
+    // The preview is read once per table; reading never changes the QR.
+  }, [table.id, table.active]);
+
   return (
     <section
       className="live-qr-tools"
       aria-label={'QR tools for ' + table.label}
     >
-      <h3>Table QR</h3>
+      <h3>Permanent table QR</h3>
       <p role="status">{table.active ? status : 'Table inactive'}</p>
-      <div className="live-actions">
+      <TaskStatus task={task} />
+      {card && table.active ? (
+        <Printable
+          card={card}
+          label={table.label}
+          brand={brand?.displayName ?? 'DineFlow QR'}
+        />
+      ) : (
         <button
           type="button"
           disabled={!table.active || task.busy}
-          onClick={() =>
-            void task.run(async () => {
-              setCard(undefined);
-              setStatus('Status unchecked');
-              try {
-                await receive(await api('getQr', { token, params }));
-              } catch (error) {
-                if (error instanceof ApiError && error.code === 'NOT_FOUND')
-                  setStatus('No retrievable active QR');
-                else throw error;
-              }
-            })
-          }
+          onClick={preview}
         >
-          Check QR status and preview
+          Show QR
         </button>
-        {owner && (
-          <details>
-            <summary>QR security (only if compromised)</summary>
-            <p>
-              Keep the printed QR for every visit. Replacing or revoking it will
-              invalidate the old card.
-            </p>
+      )}
+      {owner && (
+        <details>
+          <summary>QR security (only if compromised)</summary>
+          <p>
+            Keep the printed QR for every visit. Replacing or revoking it will
+            invalidate the old card.
+          </p>
+          <div className="live-actions">
             <Confirm
               text="Regenerate QR and invalidate previous cards"
               disabled={!table.active || task.busy}
@@ -172,16 +187,8 @@ export default function QrCard({
                 }, 'QR revoked.')
               }
             />
-          </details>
-        )}
-      </div>
-      <TaskStatus task={task} />
-      {card && table.active && (
-        <Printable
-          card={card}
-          label={table.label}
-          brand={brand?.displayName ?? 'DineFlow QR'}
-        />
+          </div>
+        </details>
       )}
     </section>
   );

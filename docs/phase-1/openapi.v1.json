@@ -252,6 +252,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
           }
         ],
         "responses": {
@@ -411,6 +421,17 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": ["label", "quantity", "orderedMinor"],
@@ -615,6 +636,16 @@
             }
           },
           {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
+          },
+          {
             "name": "from",
             "in": "query",
             "required": true,
@@ -792,6 +823,17 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": ["label", "quantity", "orderedMinor"],
@@ -5559,6 +5601,17 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": ["label", "quantity", "orderedMinor"],
@@ -11754,6 +11807,16 @@
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9._-]+$"
             }
+          },
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
           }
         ],
         "requestBody": {
@@ -11951,6 +12014,17 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -12041,6 +12115,16 @@
           }
         ],
         "parameters": [
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
@@ -12187,6 +12271,17 @@
                                   "type": "string",
                                   "format": "date-time",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "imageUrl": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -12664,6 +12759,16 @@
             }
           },
           {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "required": false,
@@ -12876,6 +12981,17 @@
                                   "type": "string",
                                   "format": "date-time",
                                   "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "imageUrl": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
                                 }
                               },
                               "required": [
@@ -13021,6 +13137,16 @@
               "minLength": 16,
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          },
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
             }
           }
         ],
@@ -13170,6 +13296,17 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -13307,6 +13444,16 @@
               "minLength": 16,
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9._-]+$"
+            }
+          },
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
             }
           }
         ],
@@ -13451,6 +13598,17 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -13568,6 +13726,16 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "X-DineFlow-Media",
+            "in": "header",
+            "required": false,
+            "description": "Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.",
+            "schema": {
+              "type": "string",
+              "enum": ["1"]
             }
           }
         ],
@@ -13718,6 +13886,17 @@
                             "type": "string",
                             "format": "date-time",
                             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -15471,6 +15650,136 @@
                   },
                   "required": ["actorId", "kind", "expiresAt"],
                   "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Sanitized error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT",
+                        "AUTHENTICATION_REQUIRED",
+                        "INVALID_CREDENTIALS",
+                        "MFA_REQUIRED",
+                        "FORBIDDEN",
+                        "NOT_FOUND",
+                        "CONFLICT",
+                        "STALE_REVISION",
+                        "CAPABILITY_UNAVAILABLE",
+                        "SESSION_CLOSED",
+                        "INVALID_JOIN",
+                        "RATE_LIMITED",
+                        "TOO_LARGE",
+                        "UNAVAILABLE",
+                        "INTERNAL_ERROR"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "requestId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["code", "message", "requestId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/workspaces": {
+      "get": {
+        "operationId": "staffWorkspaces",
+        "description": "Active restaurant staff session. Returns locations for the authenticated identity.",
+        "x-dineflow-access": "staff",
+        "x-implementation-status": "requires-workspace-discovery-migration",
+        "security": [
+          {
+            "opaqueBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "restaurantId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "branchId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "restaurantName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "branchName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "timezone": {
+                            "type": "string",
+                            "maxLength": 64
+                          },
+                          "roles": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": ["owner", "manager", "kitchen", "waiter"]
+                            }
+                          }
+                        },
+                        "required": [
+                          "restaurantId",
+                          "branchId",
+                          "restaurantName",
+                          "branchName",
+                          "timezone",
+                          "roles"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["items"],
+                  "additionalProperties": false
+                },
+                "example": {
+                  "items": [
+                    {
+                      "restaurantId": "10000000-0000-4000-8000-000000000001",
+                      "branchId": "10000000-0000-4000-8000-000000000002",
+                      "restaurantName": "Eleven & Olive",
+                      "branchName": "Dehradun",
+                      "timezone": "Asia/Kolkata",
+                      "roles": ["owner"]
+                    }
+                  ]
                 }
               }
             }
@@ -18180,6 +18489,17 @@
                               }
                             ]
                           },
+                          "imageUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "visible": {
                             "type": "boolean"
                           },
@@ -18721,6 +19041,17 @@
                         }
                       ]
                     },
+                    "imageUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "visible": {
                       "type": "boolean"
                     },
@@ -19210,6 +19541,17 @@
                           "type": "string",
                           "format": "uuid",
                           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "imageUrl": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uri"
                         },
                         {
                           "type": "null"

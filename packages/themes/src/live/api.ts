@@ -57,7 +57,10 @@ export async function api<K extends Phase1Operation>(
   for (const [name, value] of Object.entries(options.query ?? {})) {
     if (value != null) url.searchParams.set(name, String(value));
   }
-  const headers = new Headers({ Accept: 'application/json' });
+  const headers = new Headers({
+    Accept: 'application/json',
+    'X-DineFlow-Media': '1',
+  });
   if (options.token) headers.set('Authorization', 'Bearer ' + options.token);
   if (options.branchId) headers.set('X-DineFlow-Branch', options.branchId);
   if (options.idempotencyKey)
@@ -135,7 +138,19 @@ export async function api<K extends Phase1Operation>(
   return validated.data as Output<K>;
 }
 
-export function mediaUrl(value: string | null) {
+/*
+ * Polled records carry a freshly signed URL every time. Reusing the first one
+ * while its five-minute grant is valid keeps photographs from reloading.
+ */
+const signed = new Map<string, { url: string; at: number }>();
+function reusable(url: URL) {
+  const known = signed.get(url.pathname);
+  if (known && Date.now() - known.at < 240_000) return known.url;
+  signed.set(url.pathname, { url: url.href, at: Date.now() });
+  return url.href;
+}
+
+export function mediaUrl(value: string | null | undefined) {
   if (!value) return undefined;
   const url = new URL(value);
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname);
@@ -146,7 +161,7 @@ export function mediaUrl(value: string | null) {
   )
     return undefined;
   return url.protocol === 'https:' || (loopback && url.protocol === 'http:')
-    ? url.href
+    ? reusable(url)
     : undefined;
 }
 

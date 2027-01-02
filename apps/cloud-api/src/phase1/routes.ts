@@ -16,6 +16,7 @@ import { authHandlers } from './auth.ts';
 import { passkeyHandlers } from './passkeys.ts';
 import { diningHandlers } from './dining.ts';
 import { mediaScope, mediaType, readMedia, upload } from './media.ts';
+import { withPhotos } from './photos.ts';
 import { menuHandlers } from './menu.ts';
 import { organizationHandlers } from './organization.ts';
 import { phaseErrorResponse, routeStatus } from './route-errors.ts';
@@ -84,7 +85,9 @@ function rate(key: Phase1Operation) {
     key === 'verifyMfa'
   )
     return 12;
-  if (key === 'publicMenu' || key === 'publicMedia') return 45;
+  if (key === 'publicMenu') return 45;
+  // One menu view loads every dish photo, and a venue shares one address.
+  if (key === 'publicMedia') return 600;
   if (key === 'uploadMedia') return 10;
   return 120;
 }
@@ -135,7 +138,8 @@ export async function registerPhase1(
             key,
             key === 'capabilities' ||
             (runtime &&
-              ((key === 'operationsRealtime' && runtime.operationsRealtime) ||
+              ((key === 'staffWorkspaces' && runtime.workspaceDiscovery) ||
+                (key === 'operationsRealtime' && runtime.operationsRealtime) ||
                 (runtime.founderPasskeys &&
                   founderPasskeyOperations.some(
                     (operation) => operation === key,
@@ -234,13 +238,20 @@ export async function registerPhase1(
               await setScope(db, scope);
               return readMedia(runtime, db, mediaId);
             });
-            return reply.type(mediaType(data)).send(Buffer.from(data));
+            // The URL carries a five-minute grant, so it may be reused until then.
+            return reply
+              .header('Cache-Control', 'private, max-age=300')
+              .type(mediaType(data))
+              .send(Buffer.from(data));
           }
 
           const handler = handlers[key as RoutedOperation] as unknown as (
             input: Context<K>,
           ) => Promise<unknown>;
-          const result = await handler(context as Context<K>);
+          const result =
+            singleHeader(request, 'x-dineflow-media') === '1'
+              ? await withPhotos(runtime, () => handler(context as Context<K>))
+              : await handler(context as Context<K>);
           const response = endpoint.response.safeParse(result);
           if (!response.success)
             throw new PhaseError(

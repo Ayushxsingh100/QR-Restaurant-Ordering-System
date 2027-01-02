@@ -58,6 +58,27 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
       },
     });
   }
+  if (
+    [
+      'guestOrders',
+      'orderSubmission',
+      'staffOrders',
+      'orderAction',
+      'kitchenTicketProcessing',
+      'kitchenUndo',
+      'businessSummary',
+      'businessAnalytics',
+    ].includes(operationId)
+  ) {
+    params.push({
+      name: 'X-DineFlow-Media',
+      in: 'header',
+      required: false,
+      description:
+        'Send 1 to add signed, five-minute dish photo URLs (imageUrl) to order lines or ranked dishes.',
+      schema: { type: 'string', enum: ['1'] },
+    });
+  }
   if (endpoint.query) {
     const query = schema(endpoint.query);
     for (const [name, property] of Object.entries(query.properties ?? {})) {
@@ -93,22 +114,27 @@ for (const [operationId, endpoint] of Object.entries(phase1Endpoints)) {
   paths[endpoint.path] ??= {};
   paths[endpoint.path][endpoint.method.toLowerCase()] = {
     operationId,
-    description: authorization[endpoint.access],
+    description:
+      operationId === 'staffWorkspaces'
+        ? 'Active restaurant staff session. Returns locations for the authenticated identity.'
+        : authorization[endpoint.access],
     'x-dineflow-access': endpoint.access,
     'x-implementation-status':
-      operationId === 'operationsRealtime'
-        ? 'requires-cloud-realtime-configuration'
-        : founderPasskeyOperations.includes(operationId)
-          ? 'requires-founder-passkey-migration-and-https'
-          : phase1Implemented.includes(operationId)
-            ? 'implemented'
-            : Object.hasOwn(orderingEndpoints, operationId)
-              ? 'requires-ordering-migration'
-              : Object.hasOwn(businessEndpoints, operationId)
-                ? 'requires-business-migration'
-                : Object.hasOwn(automationEndpoints, operationId)
-                  ? 'requires-automation-migration'
-                  : 'planned',
+      operationId === 'staffWorkspaces'
+        ? 'requires-workspace-discovery-migration'
+        : operationId === 'operationsRealtime'
+          ? 'requires-cloud-realtime-configuration'
+          : founderPasskeyOperations.includes(operationId)
+            ? 'requires-founder-passkey-migration-and-https'
+            : phase1Implemented.includes(operationId)
+              ? 'implemented'
+              : Object.hasOwn(orderingEndpoints, operationId)
+                ? 'requires-ordering-migration'
+                : Object.hasOwn(businessEndpoints, operationId)
+                  ? 'requires-business-migration'
+                  : Object.hasOwn(automationEndpoints, operationId)
+                    ? 'requires-automation-migration'
+                    : 'planned',
     security: endpoint.access === 'public' ? [] : [{ opaqueBearer: [] }],
     ...(params.length ? { parameters: params } : {}),
     ...(endpoint.body

@@ -30,6 +30,8 @@
     }
     handle {
         root * /srv/dineflow/current/apps/customer-web/dist
+        @publicPage path /product /features /how-it-works /try-demo /demo /contact /sign-in /sign-in/* /invite /forgot-password /reset-password /verify /workspace /setup
+        rewrite @publicPage /index.html
         file_server
     }
 }

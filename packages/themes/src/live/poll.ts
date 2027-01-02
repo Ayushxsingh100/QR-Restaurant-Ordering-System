@@ -16,6 +16,8 @@ export function usePolling<T>(
     identity: string;
     data?: T;
     error?: unknown;
+    disconnected?: boolean;
+    reconnected?: boolean;
   }>({ identity: '' });
   useEffect(() => {
     const controller = new AbortController();
@@ -32,7 +34,13 @@ export function usePolling<T>(
       invalidated = false;
       try {
         const data = await read(controller.signal);
-        if (!controller.signal.aborted) setState({ identity, data });
+        if (!controller.signal.aborted && navigator.onLine)
+          setState((previous) => ({
+            identity,
+            data,
+            reconnected:
+              previous.identity === identity && previous.disconnected === true,
+          }));
         if (live && cloudExecution && !connected) {
           const snapshot = JSON.stringify(data);
           backoff = previous === snapshot ? Math.min(backoff * 2, 4) : 1;
@@ -46,6 +54,8 @@ export function usePolling<T>(
           setState((previous) => ({
             ...(previous.identity === identity ? previous : { identity }),
             error,
+            disconnected: true,
+            reconnected: false,
           }));
       } finally {
         pending = false;
@@ -70,6 +80,14 @@ export function usePolling<T>(
     const visible = () => {
       if (!document.hidden) void refresh();
     };
+    const offline = () =>
+      setState((previous) => ({
+        ...(previous.identity === identity ? previous : { identity }),
+        disconnected: true,
+        reconnected: false,
+      }));
+    if (!navigator.onLine) offline();
+    window.addEventListener('offline', offline);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', visible);
     const unsubscribe =
@@ -90,6 +108,7 @@ export function usePolling<T>(
       controller.abort();
       unsubscribe?.();
       window.clearTimeout(timer);
+      window.removeEventListener('offline', offline);
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', visible);
     };
@@ -100,6 +119,8 @@ export function usePolling<T>(
     data: current?.data,
     error: current?.error,
     pending: !current,
+    disconnected: Boolean(current?.disconnected),
+    reconnected: Boolean(current?.reconnected),
     reload: () => setEpoch((value) => value + 1),
   };
 }

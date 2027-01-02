@@ -14,6 +14,18 @@ export const phase1Fixtures = {
     accessToken: 'synthetic-placeholder-never-authenticates',
     expiresAt: '2030-01-01T12:05:00Z',
   } satisfies z.output<typeof phase1Endpoints.operationsRealtime.response>,
+  staffWorkspaces: {
+    items: [
+      {
+        restaurantId: '10000000-0000-4000-8000-000000000001',
+        branchId: '10000000-0000-4000-8000-000000000002',
+        restaurantName: 'Eleven & Olive',
+        branchName: 'Dehradun',
+        timezone: 'Asia/Kolkata',
+        roles: ['owner'],
+      },
+    ],
+  } satisfies z.output<typeof phase1Endpoints.staffWorkspaces.response>,
   login: {
     status: 'mfa-verification',
     challenge: 'a'.repeat(43),

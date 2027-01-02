@@ -5,7 +5,11 @@ import type { Output, Scope } from './api.ts';
 import { AccountActions, Auth } from './Auth.tsx';
 import type { AccountTools } from './Auth.tsx';
 import { uploadImage } from './uploadImage.ts';
+import { SetupNavigation, SetupReadiness } from './RestaurantSetup.tsx';
+import type { SetupStep } from './RestaurantSetup.tsx';
+import { useWorkspaces, WorkspaceChoices } from './WorkspaceDiscovery.tsx';
 import { BusinessStyle } from './BusinessDesign.tsx';
+import { invitationLink } from './sharing.ts';
 import {
   BranchFields,
   BrandingFields,
@@ -50,7 +54,8 @@ type Page =
   | 'operations'
   | 'business'
   | 'automation'
-  | 'appearance';
+  | 'appearance'
+  | 'setup';
 
 export function initialWorkspace() {
   const params = new URLSearchParams(window.location.search);
@@ -59,64 +64,6 @@ export function initialWorkspace() {
   return restaurantId.success && branchId.success
     ? { restaurantId: restaurantId.data, branchId: branchId.data }
     : undefined;
-}
-
-function LocationSwitch({
-  token,
-  scope,
-  change,
-  owner,
-}: {
-  token: string;
-  scope: Scope;
-  change: (next: Scope) => void;
-  owner: boolean;
-}) {
-  const request = useRead(
-    (signal) =>
-      owner
-        ? api('listBranches', {
-            token,
-            params: scope,
-            branchId: scope.branchId,
-            query: { limit: 50 },
-            signal,
-          })
-        : Promise.resolve(undefined),
-    scope.restaurantId + ':' + scope.branchId + ':' + owner,
-  );
-  return (
-    <details className="workspace-switch">
-      <summary>Switch location</summary>
-      {owner && <ReadStatus {...request} />}
-      {request.data && (
-        <Select
-          label="Location"
-          value={scope.branchId}
-          onChange={(e) =>
-            change({ ...scope, branchId: e.currentTarget.value })
-          }
-        >
-          {!request.data.items.some(
-            (location) => location.id === scope.branchId,
-          ) && <option value={scope.branchId}>Current location</option>}
-          {request.data.items.map((location) => (
-            <option
-              key={location.id}
-              value={location.id}
-              disabled={!location.active}
-            >
-              {location.name}
-            </option>
-          ))}
-        </Select>
-      )}
-      <details className="location-manual">
-        <summary>Use a workspace reference</summary>
-        <ContextPicker onSelect={change} initial={scope} />
-      </details>
-    </details>
-  );
 }
 
 export function ContextPicker({
@@ -181,10 +128,14 @@ function Profile({
   token,
   scope,
   restaurant,
+  setupSection,
+  onSaved,
 }: {
   token: string;
   scope: Scope;
   restaurant: Restaurant;
+  setupSection: 'profile' | 'branding' | undefined;
+  onSaved: (updated: Restaurant) => void;
 }) {
   const task = useTask();
   const [current, setCurrent] = useState(restaurant);
@@ -194,7 +145,11 @@ function Profile({
   const upload = useTask();
   return (
     <Panel
-      title="Restaurant profile"
+      title={
+        setupSection === 'branding'
+          ? 'Restaurant branding'
+          : 'Restaurant profile'
+      }
       intro={
         current.mode === 'smartdukaan'
           ? 'Connected mode. Menu authority stays with SmartDukaan.'
@@ -207,63 +162,69 @@ function Profile({
         onSubmit={(e) => {
           const body = readProfile(form(e));
           void task.run(async () => {
-            setCurrent(
-              await api('updateRestaurant', {
-                token,
-                params: scope,
-                branchId: scope.branchId,
-                body,
-              }),
-            );
+            const updated = await api('updateRestaurant', {
+              token,
+              params: scope,
+              branchId: scope.branchId,
+              body,
+            });
+            setCurrent(updated);
             setRevision((value) => value + 1);
+            onSaved(updated);
           }, 'Restaurant profile saved.');
         }}
       >
-        <ProfileFields profile={current} lockCurrency />
-        <Hours initial={current.hours} name="Operating hours" />
-        <BrandingFields
-          branding={current.branding}
-          readOnly={current.customization === 'founder-only'}
-          logoId={logo}
-          onLogoChange={setLogo}
-        />
-        {current.customization === 'branding' &&
-          current.mode === 'standalone' && (
-            <fieldset>
-              <legend>Upload a logo</legend>
-              <Field
-                label="Logo image (up to 2 MiB)"
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(event) =>
-                  setLogoFile(event.currentTarget.files?.[0])
-                }
-              />
-              <button
-                type="button"
-                disabled={!logoFile || upload.busy}
-                onClick={() => {
-                  if (logoFile)
-                    void upload.run(
-                      async () =>
-                        setLogo((await uploadImage(logoFile, token, scope)).id),
-                      'Logo uploaded. Save the profile to use it.',
-                    );
-                }}
-              >
-                Upload logo
-              </button>
-              <TaskStatus task={upload} />
-            </fieldset>
+        <div hidden={setupSection === 'branding'}>
+          <ProfileFields profile={current} lockCurrency />
+          <Hours initial={current.hours} name="Operating hours" />
+        </div>
+        <div hidden={setupSection === 'profile'}>
+          <BrandingFields
+            branding={current.branding}
+            readOnly={current.customization === 'founder-only'}
+            logoId={logo}
+            onLogoChange={setLogo}
+          />
+          {current.customization === 'branding' &&
+            current.mode === 'standalone' && (
+              <fieldset>
+                <legend>Upload a logo</legend>
+                <Field
+                  label="Logo image (up to 2 MiB)"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) =>
+                    setLogoFile(event.currentTarget.files?.[0])
+                  }
+                />
+                <button
+                  type="button"
+                  disabled={!logoFile || upload.busy}
+                  onClick={() => {
+                    if (logoFile)
+                      void upload.run(
+                        async () =>
+                          setLogo(
+                            (await uploadImage(logoFile, token, scope)).id,
+                          ),
+                        'Logo uploaded. Save the profile to use it.',
+                      );
+                  }}
+                >
+                  Upload logo
+                </button>
+                <TaskStatus task={upload} />
+              </fieldset>
+            )}
+          {current.customization === 'founder-only' && (
+            <p className="live-muted">
+              Branding changes require Founder administration.
+            </p>
           )}
-        {current.customization === 'founder-only' && (
           <p className="live-muted">
-            Branding changes require Founder administration.
+            Theme versions and assignments are managed in Founder Theme Studio.
           </p>
-        )}
-        <p className="live-muted">
-          Theme versions and assignments are managed in Founder Theme Studio.
-        </p>
+        </div>
         <button className="live-primary" disabled={task.busy || upload.busy}>
           Save profile
         </button>
@@ -404,7 +365,11 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
     scope.branchId + ':' + cursor,
   );
   const task = useTask();
-  const [invitation, setInvitation] = useState<Output<'inviteStaff'>>();
+  const [invitation, setInvitation] = useState<
+    Output<'inviteStaff'> & {
+      role: 'manager' | 'kitchen' | 'waiter';
+    }
+  >();
   const roles = ['manager', 'kitchen', 'waiter'] as const;
   return (
     <Panel
@@ -514,19 +479,19 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
               onSubmit={(e) => {
                 const target = e.currentTarget;
                 const values = form(e);
+                const role = value(values, 'role') as (typeof roles)[number];
                 setInvitation(undefined);
                 void task.run(async () => {
-                  setInvitation(
-                    await api('inviteStaff', {
-                      token,
-                      params: scope,
-                      body: {
-                        name: value(values, 'name'),
-                        email: value(values, 'email'),
-                        role: value(values, 'role') as (typeof roles)[number],
-                      },
-                    }),
-                  );
+                  const receipt = await api('inviteStaff', {
+                    token,
+                    params: scope,
+                    body: {
+                      name: value(values, 'name'),
+                      email: value(values, 'email'),
+                      role,
+                    },
+                  });
+                  setInvitation({ ...receipt, role });
                   target.reset();
                 }, 'Invitation created.');
               }}
@@ -553,6 +518,18 @@ function Staff({ token, scope }: { token: string; scope: Scope }) {
             Expires {new Date(invitation.expiresAt).toLocaleString()}.
           </p>
           <output className="live-secret">{invitation.invitationToken}</output>
+          <button
+            type="button"
+            onClick={() =>
+              void task.run(async () => {
+                await navigator.clipboard.writeText(
+                  invitationLink(invitation.invitationToken, invitation.role),
+                );
+              }, 'Invitation link copied.')
+            }
+          >
+            Copy invitation link
+          </button>
         </div>
       )}
     </Panel>
@@ -564,6 +541,9 @@ function BranchWorkspace({
   account,
   scope,
   change,
+  selectLocation,
+  waiter,
+  locationName,
   ordering,
   business,
   automation,
@@ -571,28 +551,42 @@ function BranchWorkspace({
   token: string;
   account: AccountTools;
   scope: Scope;
-  change: (scope: Scope) => void;
+  change: () => void;
+  selectLocation: (scope: Scope) => void;
+  waiter: boolean;
+  locationName: string | undefined;
   ordering: boolean;
   business: boolean;
   automation: boolean;
 }) {
   const profile = useRead(
     (signal) =>
-      api('getRestaurant', {
-        token,
-        params: scope,
-        branchId: scope.branchId,
-        signal,
-      }),
-    scope.branchId,
+      waiter
+        ? Promise.resolve(undefined)
+        : api('getRestaurant', {
+            token,
+            params: scope,
+            branchId: scope.branchId,
+            signal,
+          }),
+    scope.branchId + ':' + waiter,
   );
   const menu = useRead(
-    (signal) => api('listMenu', { token, params: scope, signal }),
-    scope.branchId,
+    (signal) =>
+      waiter
+        ? Promise.resolve(undefined)
+        : api('listMenu', { token, params: scope, signal }),
+    scope.branchId + ':' + waiter,
   );
   const tables = useRead(
-    (signal) => api('listTables', { token, params: scope, signal }),
-    scope.branchId,
+    (signal) =>
+      api('listTables', {
+        token,
+        params: scope,
+        signal,
+        ...(waiter && ordering ? { query: { limit: 1 } } : {}),
+      }),
+    scope.branchId + ':' + waiter + ':' + ordering,
   );
   const appearance = useRead(
     (signal) =>
@@ -602,10 +596,26 @@ function BranchWorkspace({
     scope.branchId + business,
   );
   const [page, setPage] = useState<Page>();
-  const [operationsPage, setOperationsPage] = useState<'orders' | 'tables'>(
-    'orders',
+  const [savedProfile, setSavedProfile] = useState<Restaurant>();
+  const restaurant = savedProfile ?? profile.data;
+  const [setup, setSetup] = useState<SetupStep | undefined>(() =>
+    new URLSearchParams(window.location.search).get('setup') === '1'
+      ? 'profile'
+      : undefined,
   );
-  const serviceOnly = Boolean(tables.data && !menu.data && !profile.data);
+  const [operations, setOperations] = useState<{
+    page: 'orders' | 'tables' | 'service';
+    table?: string | undefined;
+  }>({ page: 'orders' });
+  function openOperations(
+    page: typeof operations.page = 'orders',
+    table?: string,
+  ) {
+    setOperations({ page, table });
+    setPage('operations');
+  }
+  const serviceOnly =
+    waiter || Boolean(ordering && tables.data && !menu.data && !profile.data);
   const nav: { id: Page; label: string; access: boolean }[] = [
     {
       id: 'business',
@@ -641,13 +651,29 @@ function BranchWorkspace({
       access: automation && Boolean(profile.data),
     },
   ];
-  const available = nav.filter((item) => item.access);
-  const active =
-    available.find((item) => item.id === page)?.id ?? available[0]?.id;
-  const pending = profile.pending || menu.pending || tables.pending;
-  const denied = [profile.error, menu.error, tables.error].every(
-    (error) => error instanceof ApiError && error.code === 'FORBIDDEN',
+  nav.push({
+    id: 'setup',
+    label: 'Restaurant setup',
+    access: Boolean(profile.data) && !waiter,
+  });
+  const available = nav.filter(
+    (item) =>
+      item.access &&
+      (!waiter ||
+        item.id === 'operations' ||
+        (!ordering && item.id === 'tables')),
   );
+  const setupActive = Boolean(setup && profile.data && !waiter);
+  const setupPage = setup === 'branding' ? 'profile' : setup;
+  const active =
+    setupActive && setup === 'ready'
+      ? undefined
+      : (available.find((item) => item.id === (setupActive ? setupPage : page))
+          ?.id ?? available[0]?.id);
+  const pending = profile.pending || menu.pending || tables.pending;
+  const denied = (
+    waiter ? [tables.error] : [profile.error, menu.error, tables.error]
+  ).every((error) => error instanceof ApiError && error.code === 'FORBIDDEN');
   const retry = () => {
     profile.reload();
     menu.reload();
@@ -658,7 +684,9 @@ function BranchWorkspace({
       <Workbench
         label="Restaurant workspace"
         account={<AccountActions tools={account} />}
-        context={profile.data?.branding.displayName}
+        context={
+          restaurant?.branding.displayName || restaurant?.name || locationName
+        }
         actions={
           automation &&
           active && (
@@ -667,9 +695,14 @@ function BranchWorkspace({
             </Suspense>
           )
         }
-        active={active}
+        active={setupActive ? 'setup' : active}
         select={(next) => {
-          if (next === 'operations') setOperationsPage('orders');
+          if (next === 'setup') {
+            setSetup('profile');
+            return;
+          }
+          if (next === 'operations') setOperations({ page: 'orders' });
+          setSetup(undefined);
           setPage(next);
         }}
         groups={[
@@ -688,17 +721,18 @@ function BranchWorkspace({
           {
             label: 'Settings',
             entries: available.filter((item) =>
-              ['profile', 'appearance', 'automation'].includes(item.id),
+              ['profile', 'appearance', 'automation', 'setup'].includes(
+                item.id,
+              ),
             ),
           },
         ]}
         tools={
-          <LocationSwitch
-            token={token}
-            scope={scope}
-            change={change}
-            owner={Boolean(profile.data)}
-          />
+          <div className="live-actions">
+            <button type="button" onClick={change}>
+              Switch location
+            </button>
+          </div>
         }
       >
         <div
@@ -706,8 +740,20 @@ function BranchWorkspace({
             'business-stack' + (serviceOnly ? ' waiter-workspace' : '')
           }
         >
-          {pending && !active && <Loading label="Checking workspace access" />}
-          {!pending && !active && (
+          {setupActive && setup && (
+            <SetupNavigation
+              current={setup}
+              choose={setSetup}
+              close={() => setSetup(undefined)}
+            />
+          )}
+          {setupActive && setup === 'ready' && (
+            <SetupReadiness token={token} scope={scope} />
+          )}
+          {pending && !active && !setupActive && (
+            <Loading label="Checking workspace access" />
+          )}
+          {!pending && !active && !setupActive && (
             <Panel
               title={
                 denied ? 'Access unavailable' : 'Could not open this workspace'
@@ -735,10 +781,7 @@ function BranchWorkspace({
                 token={token}
                 scope={scope}
                 owner={Boolean(profile.data)}
-                openOperations={() => {
-                  setOperationsPage('orders');
-                  setPage('operations');
-                }}
+                openOperations={openOperations}
               />
             )}
             {active === 'appearance' && (
@@ -752,14 +795,25 @@ function BranchWorkspace({
               <Operations
                 token={token}
                 scope={scope}
-                initialPage={operationsPage}
+                initialPage={operations.page}
+                initialTable={operations.table}
               />
             )}
-            {active === 'profile' && profile.data && (
-              <Profile token={token} scope={scope} restaurant={profile.data} />
+            {active === 'profile' && restaurant && (
+              <Profile
+                token={token}
+                scope={scope}
+                restaurant={restaurant}
+                setupSection={
+                  setupActive && (setup === 'profile' || setup === 'branding')
+                    ? setup
+                    : undefined
+                }
+                onSaved={setSavedProfile}
+              />
             )}
             {active === 'branches' && (
-              <Branches token={token} scope={scope} open={change} />
+              <Branches token={token} scope={scope} open={selectLocation} />
             )}
             {active === 'staff' && <Staff token={token} scope={scope} />}
             {active === 'menu' && menu.data && (
@@ -783,11 +837,11 @@ function BranchWorkspace({
                 restaurant={profile.data}
                 business={business}
                 openSessions={
+                  ordering ? () => openOperations('tables') : undefined
+                }
+                openTableOrders={
                   ordering
-                    ? () => {
-                        setOperationsPage('tables');
-                        setPage('operations');
-                      }
+                    ? (table) => openOperations('orders', table)
                     : undefined
                 }
               />
@@ -805,33 +859,61 @@ function Owner({
   ordering,
   business,
   automation,
+  workspaceDiscovery,
 }: {
   token: string;
   account: AccountTools;
   ordering: boolean;
   business: boolean;
   automation: boolean;
+  workspaceDiscovery: boolean;
 }) {
-  const [scope, select] = useState<Scope | undefined>(initialWorkspace);
+  const legacyLink = initialWorkspace();
+  const role = new URLSearchParams(window.location.search).get('role');
+  const workRole =
+    role === 'waiter' ? 'waiter' : role === 'owner' ? 'owner' : 'restaurant';
+  const workspaces = useWorkspaces(
+    token,
+    workRole,
+    workspaceDiscovery,
+    legacyLink,
+  );
+  const { scope } = workspaces;
+  const selected = workspaces.locations.find(
+    (location) =>
+      location.restaurantId === scope?.restaurantId &&
+      location.branchId === scope.branchId,
+  );
   return scope ? (
     <BranchWorkspace
       key={scope.restaurantId + scope.branchId}
       token={token}
       account={account}
       scope={scope}
-      change={select}
+      change={workspaces.switchWorkspace}
+      selectLocation={workspaces.select}
+      waiter={
+        role === 'waiter' ||
+        Boolean(selected?.roles.every((level) => level === 'waiter'))
+      }
+      locationName={selected?.branchName}
       ordering={ordering}
       business={business}
       automation={automation}
     />
   ) : (
-    <Panel
-      title="Open your location"
-      intro="Open the workspace link from your restaurant, or enter the references provided by your manager."
-    >
-      <ContextPicker onSelect={select} />
+    <>
+      <WorkspaceChoices
+        workspaces={workspaces}
+        requestedLocation={legacyLink}
+      />
+      {workspaces.legacy && (
+        <Panel title="Open your location">
+          <ContextPicker onSelect={workspaces.select} />
+        </Panel>
+      )}
       <AccountActions tools={account} />
-    </Panel>
+    </>
   );
 }
 
@@ -839,10 +921,12 @@ export default function RestaurantApp({
   ordering,
   business,
   automation,
+  workspaceDiscovery,
 }: {
   ordering: boolean;
   business: boolean;
   automation: boolean;
+  workspaceDiscovery: boolean;
 }) {
   return (
     <Auth surface="restaurant-admin" inlineTools>
@@ -853,6 +937,7 @@ export default function RestaurantApp({
           ordering={ordering}
           business={business}
           automation={automation}
+          workspaceDiscovery={workspaceDiscovery}
         />
       )}
     </Auth>

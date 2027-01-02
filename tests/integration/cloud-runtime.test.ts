@@ -11,15 +11,18 @@ describe('serverless application adapter', () => {
     const app = await buildApp(false, undefined, true);
     try {
       const key = randomBytes(32).toString('base64url');
-      const handle = edgeHandler(async () => app, key);
+      const revision = 'a'.repeat(40);
+      const handle = edgeHandler(async () => app, key, revision);
       const root = 'https://provider.example.test/functions/v1/dineflow';
       const headers = {
         'x-dineflow-gateway': key,
         'x-dineflow-client-ip': '2001:db8::4',
       };
-      expect(
-        (await handle(new Request(root + '/v1/capabilities'))).status,
-      ).toBe(404);
+      const unauthenticated = await handle(
+        new Request(root + '/v1/capabilities'),
+      );
+      expect(unauthenticated.status).toBe(404);
+      expect(unauthenticated.headers.has('x-dineflow-release')).toBe(false);
       expect(
         (await handle(new Request(root + '/openapi.json', { headers }))).status,
       ).toBe(404);
@@ -28,9 +31,15 @@ describe('serverless application adapter', () => {
       );
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('x-dineflow-release')).toBe(revision);
       expect((await response.json()).capabilities.smartDukaanMenuWrites).toBe(
         'unsupported',
       );
+      const unready = await handle(
+        new Request(root + '/health/ready', { headers }),
+      );
+      expect(unready.headers.get('x-dineflow-release')).toBe(revision);
+      expect(unready.status).toBe(503);
 
       const oversized = await handle(
         new Request(root + '/v1/auth/login', {

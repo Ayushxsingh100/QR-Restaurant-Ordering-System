@@ -31,7 +31,10 @@ const settings = z.object({
   }),
 });
 
-export function createSupabaseHandler(env: NodeJS.ProcessEnv) {
+export function createSupabaseHandler(
+  env: NodeJS.ProcessEnv,
+  revision?: string,
+) {
   const config = settings.parse(env);
   const storage = privateStorage(
     config.DINEFLOW_SUPABASE_PROJECT,
@@ -97,25 +100,31 @@ export function createSupabaseHandler(env: NodeJS.ProcessEnv) {
       throw error;
     }
   }
-  return edgeHandler(() => {
-    if (!app) {
-      if (Date.now() < retryAt)
-        return Promise.reject(new Error('Database startup is cooling down'));
-      app = initialize().catch((error: unknown) => {
-        retryAt = Date.now() + 5_000;
-        app = undefined;
-        const problem =
-          error instanceof Error ? error : new Error('Unknown startup failure');
-        const code =
-          'code' in problem &&
-          typeof problem.code === 'string' &&
-          /^[A-Z0-9_]{1,48}$/.test(problem.code)
-            ? problem.code
-            : problem.name;
-        console.error('DineFlow startup failed', code);
-        throw error;
-      });
-    }
-    return app;
-  }, config.DINEFLOW_GATEWAY_KEY);
+  return edgeHandler(
+    () => {
+      if (!app) {
+        if (Date.now() < retryAt)
+          return Promise.reject(new Error('Database startup is cooling down'));
+        app = initialize().catch((error: unknown) => {
+          retryAt = Date.now() + 5_000;
+          app = undefined;
+          const problem =
+            error instanceof Error
+              ? error
+              : new Error('Unknown startup failure');
+          const code =
+            'code' in problem &&
+            typeof problem.code === 'string' &&
+            /^[A-Z0-9_]{1,48}$/.test(problem.code)
+              ? problem.code
+              : problem.name;
+          console.error('DineFlow startup failed', code);
+          throw error;
+        });
+      }
+      return app;
+    },
+    config.DINEFLOW_GATEWAY_KEY,
+    revision,
+  );
 }
